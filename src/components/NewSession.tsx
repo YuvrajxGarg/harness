@@ -4,6 +4,7 @@ import { api, fmt } from "../api";
 import { Icon } from "./Icon";
 
 const MODES = [
+  { id: "auto", label: "Auto" },
   { id: "default", label: "Ask (read-only)" },
   { id: "acceptEdits", label: "Accept edits" },
   { id: "plan", label: "Plan only" },
@@ -15,7 +16,7 @@ export function NewSession({ onStarted }: { onStarted: (id: string) => void }) {
   const [cwd, setCwd] = useState("");
   const [engine, setEngine] = useState<"claude" | "codex">("claude");
   const [model, setModel] = useState("");
-  const [mode, setMode] = useState("acceptEdits");
+  const [mode, setMode] = useState("auto");
   const [taste, setTaste] = useState(true);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);

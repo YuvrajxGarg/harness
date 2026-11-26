@@ -24,7 +24,7 @@ impl Engine for Codex {
             c.arg("-m").arg(m);
         }
         match req.permission_mode.as_deref() {
-            Some("acceptEdits") => {
+            Some("acceptEdits") | Some("auto") => {
                 c.arg("--full-auto");
             }
             Some("bypassPermissions") => {

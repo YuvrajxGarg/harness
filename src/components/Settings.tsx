@@ -9,7 +9,7 @@ const FIELDS: { key: keyof Settings; label: string; hint: string; dir?: boolean 
   { key: "claude_path", label: "claude binary", hint: "Leave empty to auto-detect" },
   { key: "codex_path", label: "codex binary", hint: "Leave empty to auto-detect" },
   { key: "default_model", label: "Default model", hint: "e.g. opus, sonnet. Empty = CLI default" },
-  { key: "default_permission_mode", label: "Default permission mode", hint: "default, acceptEdits, plan, bypassPermissions" },
+  { key: "default_permission_mode", label: "Default permission mode", hint: "auto, default, acceptEdits, plan, bypassPermissions" },
 ];
 
 export function SettingsView({ info, onSaved }: { info: EngineInfo | null; onSaved: () => void }) {
