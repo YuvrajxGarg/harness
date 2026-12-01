@@ -117,16 +117,36 @@ nav .btn{height:38px;font-size:14px;padding:0 16px}
 .split .n img{height:40px;width:auto}
 .split .n.lead img{height:56px}
 .split .n span{font:10px Silkscreen,monospace;color:var(--mute);margin-top:4px;letter-spacing:.06em}
-.tap{width:150px;background:#0b0b0f;border:6px solid #23232c;border-radius:26px;padding:14px 10px}
-.tap .need{border:1px solid #6b4a12;background:#1d160b;border-radius:12px;padding:9px}
-.tap .need b{font-size:12px;font-weight:500;display:block}
-.tap .need small{font-size:10px;color:#f0a84a}
-.tap .two{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}
-.tap .two span{height:26px;border-radius:8px;display:grid;place-items:center;font-size:11px;border:1px solid #3a3a44}
-.tap .two span.y{background:var(--blue);border-color:var(--blue);color:#06101f;font-weight:600;transition:transform .2s}
-.tap .two span.y.press{transform:scale(.9)}
-.tap .ok{display:none;text-align:center;font-size:12px;color:var(--green);padding:14px 0}
-.tap.done .need{display:none}.tap.done .ok{display:block}
+
+
+/* phone */
+.phone{position:relative;width:236px;background:#0a0a0d;border:7px solid #1f1f27;border-radius:38px;padding:12px 12px 16px;color:var(--ink);overflow:hidden;box-shadow:0 30px 70px -20px #000b,inset 0 0 0 1px #2b2b35;text-align:left}
+.phone .isl{width:70px;height:20px;border-radius:99px;background:#000;margin:0 auto 14px}
+.phone .bn{position:absolute;left:8px;right:8px;top:8px;z-index:2;display:flex;gap:9px;align-items:center;background:#26262fee;backdrop-filter:blur(8px);border:1px solid #34343f;border-radius:16px;padding:9px 10px;font-size:12px;line-height:1.3;transform:translateY(-130%);transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
+.phone.bn-in .bn{transform:none}
+.phone .bn img{height:24px;width:auto}
+.phone .bn small{display:block;color:var(--mute);font-size:11px}
+.phone .bn em{font-style:normal;color:var(--mute);font-size:10px;margin-left:auto;align-self:flex-start}
+.phone h5{margin:2px 0 2px;font-size:19px;font-weight:600;letter-spacing:-.02em}
+.phone .s2{font-size:12px;color:var(--mute);margin-bottom:12px}
+.appr{border:1px solid #5c4214;background:linear-gradient(#21180c,#17120b);border-radius:18px;padding:12px;font-size:13px;line-height:1.35}
+.appr .ah{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.appr .ah img{height:20px;width:auto}
+.appr .ah .chip{margin-left:auto}
+.appr p{color:#e9e6dc}
+.appr code{display:block;font:11px "Geist Mono",monospace;background:#0006;border-radius:8px;padding:6px 8px;margin-top:8px;color:#f0c27a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appr .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.appr .btns span{height:34px;border-radius:11px;display:grid;place-items:center;font-size:13px;font-weight:500;border:1px solid #3d3a33;white-space:nowrap}
+.appr .btns .y{background:var(--blue);border-color:var(--blue);color:#06101f;font-weight:600;transition:transform .15s,box-shadow .15s}
+.phone.press .appr .y{transform:scale(.93);box-shadow:0 0 0 4px #5b9dff44}
+.appr .ok{display:none;margin-top:10px;height:34px;border-radius:11px;background:#10261c;color:var(--green);font-size:13px;font-weight:500;place-items:center}
+.phone.done .appr .btns{display:none}.phone.done .appr .ok{display:grid}
+.phone.done .appr{border-color:#1d5a3f;background:linear-gradient(#0f1f18,#0c1612)}
+.phone .wk{display:flex;gap:9px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:9px 10px;margin-top:8px;font-size:12px}
+.phone .wk img{height:18px;width:auto}
+.phone .wk small{display:block;color:var(--mute);font-size:11px}
+.art.clip{place-items:end center;overflow:hidden;height:250px}
+.art.clip .phone{margin-bottom:-30px}
 
 /* reel */
 .reel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:56px}
@@ -161,14 +181,6 @@ nav .btn{height:38px;font-size:14px;padding:0 16px}
 .steps div{display:flex;gap:8px;align-items:center;color:#6d6c7a;padding:3px 6px;border-radius:6px;transition:.3s}
 .steps div i{width:6px;height:6px;border-radius:50%;background:var(--c)}
 .steps div.on{color:var(--ink);background:#ffffff0d}
-.mini-phone{width:200px;background:#0b0b0f;border:7px solid #1c1c22;border-radius:32px;padding:12px 11px 16px;color:var(--ink);box-shadow:0 30px 60px -20px #000a}
-.mini-phone .nt{width:56px;height:15px;border-radius:99px;background:#000;margin:-4px auto 10px}
-.mini-phone .push{display:flex;gap:8px;align-items:center;background:#22222b;border-radius:12px;padding:8px;font-size:11px;transition:.4s}
-.mini-phone .push img{height:20px;width:auto}
-.mini-phone .push small{display:block;color:var(--mute);font-size:10px}
-.mini-phone .push.out{opacity:0;transform:translateY(-8px)}
-.mini-phone h5{margin:12px 0 2px;font-size:16px;font-weight:600}
-.mini-phone .s2{font-size:10px;color:var(--mute)}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .cal span{font:10px "Geist Mono",monospace;color:var(--mute);text-align:center}
 .cal div{height:44px;border-radius:6px;background:#1a1a21;position:relative;padding:3px}
@@ -188,6 +200,40 @@ nav .btn{height:38px;font-size:14px;padding:0 16px}
 .mate p{font:12px "Geist Mono",monospace;color:var(--mute);margin-top:12px}
 .own{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px;color:var(--mute);font-size:15px}
 .own code{font:13px "Geist Mono",monospace;background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--ink)}
+
+
+/* builder */
+.build{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.ed{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,2.4vw,30px)}
+.ed h3{font-size:22px;margin-bottom:4px}
+.ed .hint{color:var(--mute);font-size:13px;margin-bottom:20px}
+.fl{display:block;font-size:12px;color:var(--mute);margin:16px 0 8px}
+.two-in{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ed input{width:100%;height:42px;border-radius:10px;border:1px solid #2e2e38;background:#0d0d11;color:var(--ink);font:16px Geist,sans-serif;padding:0 12px}
+.ed input:focus{outline:2px solid #5b9dff88;border-color:var(--blue)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{width:46px;height:46px;border-radius:11px;border:1px solid #2a2a33;background:#0d0d11;display:grid;place-items:center;cursor:pointer;padding:0;transition:border-color .15s,transform .15s}
+.opt:hover{transform:translateY(-2px)}
+.opt[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.opt svg{width:30px;height:auto}
+.sw{width:32px;height:32px;border-radius:9px;border:2px solid transparent;cursor:pointer;padding:0;background:var(--c)}
+.sw[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg) inset}
+.seg{display:inline-flex;background:#0d0d11;border:1px solid #2a2a33;border-radius:10px;padding:3px;flex-wrap:wrap}
+.seg button{border:0;background:none;color:var(--mute);font:500 13px Geist,sans-serif;padding:7px 12px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#24242d;color:var(--ink)}
+.rowx{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}
+.prev{border-radius:24px;background:var(--pc);display:flex;flex-direction:column;overflow:hidden;transition:background .3s}
+.prev .big{flex:1;min-height:300px;display:grid;place-items:center;position:relative;background:radial-gradient(#00000018 1.2px,transparent 1.2px) 0 0/16px 16px}
+#bBig{width:100%;display:grid;place-items:center;padding:56px 0 20px}
+.prev .big svg{width:min(190px,46%);height:auto;filter:drop-shadow(0 18px 24px #0004)}
+.prev .tag{position:absolute;left:20px;top:18px;font:12px Silkscreen,monospace;letter-spacing:.08em;background:#0b0b0e;color:#fff;border-radius:99px;padding:5px 11px}
+.prev .shuf{position:absolute;right:16px;top:14px;height:36px;border-radius:10px;border:0;background:#0b0b0e;color:#fff;font:500 13px Geist,sans-serif;padding:0 14px;cursor:pointer}
+.file{background:#0b0b0e;margin:0 14px 14px;border-radius:16px;padding:14px 16px;font:12.5px/1.65 "Geist Mono",monospace;color:#c9c8d4;overflow-x:auto}
+.file .fn{color:var(--mute);margin-bottom:8px;display:block}
+.file .fk{color:var(--blue)}.file .fv{color:var(--green)}
+.say{display:flex;gap:10px;align-items:center;margin:0 14px 14px;background:#0b0b0e;color:#fff;border-radius:14px;padding:10px 12px;font-size:14px}
+.say svg{width:26px;height:auto;flex:none}
+.say b{color:var(--pcl)}
 
 /* price */
 .price{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,72px);align-items:center}
@@ -228,6 +274,7 @@ footer .r{margin-left:auto}
 
 @media(max-width:1080px){.crew{grid-template-columns:repeat(4,minmax(0,1fr))}.reel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){
+.build{grid-template-columns:minmax(0,1fr)}
 .hgrid,.price,.faq{grid-template-columns:minmax(0,1fr)}
 .how{grid-template-columns:minmax(0,1fr)}
 .links{display:none}nav .btn{margin-left:auto}
@@ -288,7 +335,7 @@ footer .r{margin-left:0}
         <div class="txt"><span class="k">SPLIT IT</span><h3>The crew takes a piece each</h3><p>Atlas breaks the goal into threads and hands each to the right agent, on its own branch and worktree.</p></div>
       </div>
       <div class="step" style="--c:var(--blue)">
-        <div class="art"><div class="tap" id="tap"><div class="need"><b>Run the migration?</b><small>Ward needs your approval</small><div class="two"><span>Deny</span><span class="y">Approve</span></div></div><div class="ok">✓ Approved</div></div></div>
+        <div class="art clip"><div class="phone" id="ph1"><div class="isl"></div><div class="appr"><div class="ah"><img class="px" src="assets/ward.png" alt=""><b>Ward</b><span class="chip" style="--c:var(--orange)">Needs you</span></div><p>Run the database migration on staging?</p><code>$ pnpm db:migrate --env staging</code><div class="btns"><span>Deny</span><span class="y">Approve</span></div><div class="ok">✓ Approved. Ward is on it.</div></div></div></div>
         <div class="txt"><span class="k">SIGN IT OFF</span><h3>You only answer the hard bits</h3><p>Approvals and questions land in one place, on your desktop or your phone. Everything else keeps moving.</p></div>
       </div>
     </div>
@@ -312,7 +359,7 @@ footer .r{margin-left:0}
         <div class="cap"><h3>Session replay</h3><p>Scrub through every step a thread took, see each diff, then fork or rewind from any turn.</p></div>
       </div>
       <div class="shot" style="--f:#1fae7a">
-        <div class="stage"><div class="mini-phone"><div class="nt"></div><div class="push" id="push"><img class="px" src="assets/ward.png" alt=""><div><b>Ward needs you</b><small>Approve the migration?</small></div></div><h5>Good evening</h5><div class="s2">2 waiting on you · 1 working</div><div class="tap" style="width:auto;border:0;padding:10px 0 0;background:none" id="tap2"><div class="need"><b>Dark mode toggle</b><small>Needs your approval</small><div class="two"><span>Deny</span><span class="y">Approve</span></div></div><div class="ok">✓ Approved</div></div></div></div>
+        <div class="stage" style="display:flex;justify-content:center;align-items:flex-start;overflow:hidden;padding:28px 24px 0;height:320px"><div class="phone" id="ph2"><div class="isl"></div><div class="bn"><img class="px" src="assets/pixel.png" alt=""><div><b>Pixel has a question</b><small>Rounded or square buttons?</small></div><em>now</em></div><h5>Good evening</h5><div class="s2">1 waiting on you · 2 working</div><div class="appr"><div class="ah"><img class="px" src="assets/forge.png" alt=""><b>Forge</b><span class="chip" style="--c:var(--orange)">Needs you</span></div><p>Dark mode toggle is ready. Merge PR #64?</p><div class="btns"><span>Review</span><span class="y">Merge</span></div><div class="ok">✓ Merged</div></div><div class="wk"><img class="px" src="assets/scout.png" alt=""><div>Compare icon packs<small>Scout · working</small></div></div></div></div>
         <div class="cap"><h3>Phone companion</h3><p>One alert when an agent needs you. Approve from anywhere while the work runs on your own computer.</p></div>
       </div>
       <div class="shot" style="--f:#f5c842">
@@ -332,6 +379,23 @@ footer .r{margin-left:0}
     <h2>Meet the crew. <em class="s">Or draw your own.</em></h2>
     <p class="sub">Each agent is a plain Claude Code agent file with a name, a job and a pixel face. Mention one in any chat to hand it work.</p>
     <div class="crew" id="crewgrid"></div>
+    <div class="build" id="builder">
+      <div class="ed">
+        <h3>Make your own agent</h3>
+        <p class="hint">Every choice here is saved to a real Claude Code agent file. Try it.</p>
+        <div class="two-in"><label><span class="fl" style="margin-top:0">Name</span><input id="bName" value="Nova" maxlength="14" autocomplete="off"></label><label><span class="fl" style="margin-top:0">Role</span><input id="bRole" value="Tester" maxlength="18" autocomplete="off"></label></div>
+        <span class="fl">Face</span><div class="opts" id="bFace"></div>
+        <span class="fl">Colour</span><div class="opts" id="bCol"></div>
+        <span class="fl">Shape</span><div class="opts" id="bShape"></div>
+        <span class="fl">On top</span><div class="opts" id="bHat"></div>
+        <div class="rowx"><div><span class="fl">Model</span><div class="seg" id="bModel"></div></div><div><span class="fl">Permissions</span><div class="seg" id="bPerm"></div></div></div>
+      </div>
+      <div class="prev" id="bPrev">
+        <div class="big"><span class="tag" id="bTag"></span><button class="shuf" id="bShuf" type="button">Shuffle</button><div id="bBig"></div></div>
+        <div class="say"><span id="bMini"></span><span>You: <b id="bAt"></b> <span id="bAsk"></span></span></div>
+        <div class="file"><span class="fn" id="bFn"></span><div id="bFile"></div></div>
+      </div>
+    </div>
     <p class="own">Agents live in <code>~/.claude/agents</code>, so the ones you already have show up too.</p>
   </div>
 </section>
@@ -450,8 +514,7 @@ const tick=()=>{
   updChips.forEach((c,i)=>{const s=(t+i)%3===0?1:0;c.textContent=upd[i][2][s];c.style.setProperty('--c',upd[i][3][s])});
   const v=t%3;$('vn').textContent='v'+(v+1);$('k1').textContent=[20,40,70][v]+'%';$('k2').textContent=[6,4,2][v];$('k3').textContent=[4,2,0][v];$('kb').style.width=[20,40,70][v]+'%';
   const s=t%6;$('sn').textContent=s+1;stepEls.forEach((e,i)=>e.classList.toggle('on',i===s));const pos=8+s*16.8;$('scrub').querySelector('.knob').style.left=pos+'%';$('scrub').querySelector('.fillb').style.width=pos+'%';
-  ['tap','tap2'].forEach((id,j)=>{const el=$(id),ph=(t+j)%4;el.classList.toggle('done',ph===3);el.querySelector('.y').classList.toggle('press',ph===2)});
-  $('push').classList.toggle('out',t%4===3);
+  ['ph1','ph2'].forEach((id,j)=>{const el=$(id),ph=(t+j*2)%4;el.classList.toggle('bn-in',ph<2);el.classList.toggle('press',ph===2);el.classList.toggle('done',ph===3)});
   t++;
 };
 tick();
@@ -465,6 +528,82 @@ if(!reduce){
   document.addEventListener('visibilitychange',()=>document.hidden?stop():start());
   start();
 }
+}
+
+/* agent builder */
+{
+const W=16,H=20,cols=['#f5c842','#f59e3b','#f87171','#f472b6','#a78bfa','#5b9dff','#5fd3e6','#34d399'];
+const mix=(h,t,a)=>{const n=x=>parseInt(h.slice(x,x+2),16),r=[1,3,5].map(n);const k=t==='w'?255:0;return '#'+r.map(v=>Math.round(v+(k-v)*a).toString(16).padStart(2,'0')).join('')};
+const shapes={
+ blob:(x,y)=>((x-7.5)/7)**2+((y-12)/7.6)**2<=1,
+ box:(x,y)=>x>=1&&x<=14&&y>=5&&y<=19&&!((x===1||x===14)&&(y===5||y===19)),
+ ghost:(x,y)=>y<=12?(x-7.5)**2+(y-12)**2<=6.9**2:(x>=1&&x<=14&&(y<=18||[1,2,5,6,9,10,13,14].includes(x))),
+ drop:(x,y)=>y>=10?((x-7.5)/6.9)**2+((y-13.6)/6.2)**2<=1:Math.abs(x-7.5)<=(y-3.2)*1.02
+};
+const E={
+ happy:[[5,11],[5,12],[10,11],[10,12],[5,14],[6,15],[7,15],[8,15],[9,15],[10,14]],
+ grin:[[5,11],[5,12],[10,11],[10,12],[5,14],[6,14],[7,14],[8,14],[9,14],[10,14],[6,15],[7,15],[8,15],[9,15]],
+ cool:[[3,11],[4,11],[5,11],[6,11],[7,11],[8,11],[9,11],[10,11],[11,11],[12,11],[4,12],[5,12],[6,12],[9,12],[10,12],[11,12],[6,15],[7,15],[8,15],[9,15]],
+ wink:[[5,11],[5,12],[9,12],[10,12],[11,12],[5,14],[6,15],[7,15],[8,15],[9,15],[10,14]],
+ sleepy:[[4,12],[5,12],[6,12],[9,12],[10,12],[11,12],[7,15],[8,15]],
+ flat:[[5,11],[5,12],[10,11],[10,12],[5,15],[6,15],[7,15],[8,15],[9,15],[10,15]],
+ wow:[[5,11],[5,12],[10,11],[10,12],[7,14],[8,14],[6,15],[9,15],[7,16],[8,16]],
+ smirk:[[5,11],[5,12],[10,11],[10,12],[6,15],[7,15],[8,15],[9,15],[10,14]]
+};
+const hats={
+ none:[],
+ crown:[[4,1,'g'],[7,1,'g'],[8,1,'g'],[11,1,'g'],[4,2,'g'],[5,2,'g'],[7,2,'g'],[8,2,'g'],[10,2,'g'],[11,2,'g'],[4,3,'g'],[5,3,'g'],[6,3,'g'],[7,3,'r'],[8,3,'r'],[9,3,'g'],[10,3,'g'],[11,3,'g'],[4,4,'g'],[5,4,'g'],[6,4,'g'],[7,4,'g'],[8,4,'g'],[9,4,'g'],[10,4,'g'],[11,4,'g']],
+ wizard:[[9,0,'d'],[8,1,'d'],[9,1,'d'],[7,2,'d'],[8,2,'y'],[9,2,'d'],[6,3,'d'],[7,3,'d'],[8,3,'d'],[9,3,'d'],[10,3,'d'],[3,4,'d'],[4,4,'d'],[5,4,'d'],[6,4,'d'],[7,4,'d'],[8,4,'d'],[9,4,'d'],[10,4,'d'],[11,4,'d'],[12,4,'d']],
+ antenna:[[7,0,'r'],[8,0,'r'],[7,1,'r'],[8,1,'r'],[8,2,'s'],[8,3,'s'],[8,4,'s']],
+ flower:[[10,0,'p'],[9,1,'p'],[10,1,'y'],[11,1,'p'],[10,2,'p'],[10,3,'l'],[10,4,'l']],
+ cap:[[4,3,'d'],[5,3,'d'],[6,3,'d'],[7,3,'d'],[8,3,'d'],[9,3,'d'],[10,3,'d'],[11,3,'d'],[3,4,'d'],[4,4,'d'],[5,4,'d'],[6,4,'d'],[7,4,'d'],[8,4,'d'],[9,4,'d'],[10,4,'d'],[11,4,'d'],[12,4,'d'],[13,4,'d'],[14,4,'d']]
+};
+const draw=(o)=>{
+  const c=cols[o.col],m=shapes[o.shape],inn=(x,y)=>x>=0&&x<W&&y>=0&&y<H&&m(x,y);
+  const feat=new Set(E[o.face].map(([x,y])=>x+','+y));
+  let r='';
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!inn(x,y))continue;let f=c;
+    if(feat.has(x+','+y))f='#1a1512';
+    else if(!inn(x-1,y-1)||!inn(x,y-1))f=mix(c,'w',.32);
+    else if(!inn(x+1,y+1)||!inn(x,y+1)||!inn(x+1,y))f=mix(c,'k',.22);
+    r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${f}"/>`}
+  const tone={g:'#f5c842',r:'#f05252',d:mix(c,'k',.45),y:'#ffe066',s:'#9a9aa8',p:'#f472b6',l:'#34d399'};
+  if(!(o.shape==='box'&&o.hat==='cap'))hats[o.hat].forEach(([x,y,t])=>{r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${tone[t]}"/>`});
+  const sh=inn(4,8)?[[4,8],[5,8],[4,9]]:[[5,9],[6,9],[5,10]];
+  sh.forEach(([x,y])=>{if(inn(x,y)&&!feat.has(x+','+y))r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="#ffffff" opacity=".55"/>`});
+  return `<svg viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+};
+const st={name:'Nova',role:'Tester',face:'grin',col:6,shape:'blob',hat:'antenna',model:'Sonnet',perm:'Ask first'};
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const asks={Tester:'write tests for the checkout flow',Researcher:'find the best charting library',Designer:'tidy the settings page',Writer:'draft the release notes',Builder:'fix the flaky test',Security:'review the auth change'};
+const opts=(id,list,key,render)=>{$(id).innerHTML=list.map(v=>`<button type="button" class="${id==='bCol'?'sw':'opt'}" data-v="${v}" aria-label="${v}" ${id==='bCol'?`style="--c:${cols[v]}"`:''}>${render?render(v):''}</button>`).join('')};
+const segs=(id,list)=>{$(id).innerHTML=list.map(v=>`<button type="button" data-v="${v}">${v}</button>`).join('')};
+const paintOpts=()=>{
+  opts('bFace',Object.keys(E),'face',v=>draw({...st,face:v,hat:'none'}));
+  opts('bShape',Object.keys(shapes),'shape',v=>draw({...st,shape:v,hat:'none'}));
+  opts('bHat',Object.keys(hats),'hat',v=>draw({...st,hat:v}));
+  opts('bCol',cols.map((_,i)=>i),'col');
+};
+segs('bModel',['Default','Opus','Sonnet','Haiku']);segs('bPerm',['Ask first','Safe actions','Full']);
+const render=()=>{
+  paintOpts();
+  [['bFace','face'],['bShape','shape'],['bHat','hat'],['bCol','col'],['bModel','model'],['bPerm','perm']].forEach(([id,k])=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==String(st[k])))));
+  const name=st.name.trim()||'Agent',slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'agent',role=st.role.trim()||'Helper';
+  $('bBig').innerHTML=draw(st);$('bMini').innerHTML=draw(st);
+  $('bPrev').style.setProperty('--pc',cols[st.col]);$('bPrev').style.setProperty('--pcl',cols[st.col]);
+  $('bTag').textContent=name.toUpperCase()+' · '+role.toUpperCase();
+  $('bAt').textContent='@'+slug;$('bAsk').textContent=asks[role]||'take the next task on the board';
+  $('bFn').textContent='~/.claude/agents/'+slug+'.md';
+  $('bFile').innerHTML=['---',`<span class="fk">name</span>: <span class="fv">${esc(slug)}</span>`,`<span class="fk">description</span>: <span class="fv">${esc(role)}. Use for ${esc(role.toLowerCase())} work.</span>`,`<span class="fk">model</span>: <span class="fv">${st.model==='Default'?'inherit':st.model.toLowerCase()}</span>`,`<span class="fk">face</span>: <span class="fv">${st.face} · ${st.shape} · ${st.hat}</span>`,'---',`You are ${esc(name)}, the crew's ${esc(role.toLowerCase())}.`].join('<br>');
+};
+$('builder').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;const k={bFace:'face',bShape:'shape',bHat:'hat',bCol:'col',bModel:'model',bPerm:'perm'}[b.parentElement.id];if(!k)return;st[k]=k==='col'?+b.dataset.v:b.dataset.v;render()});
+$('bName').addEventListener('input',e=>{st.name=e.target.value;render()});
+$('bRole').addEventListener('input',e=>{st.role=e.target.value;render()});
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const names=[['Nova','Tester'],['Bolt','Builder'],['Echo','Writer'],['Iris','Designer'],['Rook','Security'],['Juno','Researcher']];
+$('bShuf').addEventListener('click',()=>{const [n,r]=pick(names);Object.assign(st,{name:n,role:r,face:pick(Object.keys(E)),col:Math.floor(Math.random()*8),shape:pick(Object.keys(shapes)),hat:pick(Object.keys(hats))});$('bName').value=n;$('bRole').value=r;render()});
+render();
 }
 </script>
 </body>
