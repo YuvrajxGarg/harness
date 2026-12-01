@@ -4,421 +4,381 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>VZN for Claude Code</title>
-<meta name="description" content="VZN is a free desktop home for Claude Code on Mac and Windows: Spaces, a crew of agents, artifacts, live voice, session replay and a phone companion.">
-<meta property="og:title" content="VZN: your crew of Claude Code agents">
-<meta property="og:description" content="A free desktop home for Claude Code on Mac and Windows.">
+<meta name="description" content="VZN is a free desktop app for Claude Code on Mac and Windows. Give a goal to a Space, let your crew of agents split the work, and approve from your laptop or phone.">
+<meta property="og:title" content="VZN: Claude Code, with a whole crew">
+<meta property="og:description" content="A free desktop app for Claude Code on Mac and Windows.">
 <meta property="og:image" content="https://app.pxlvzn.in/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0a0a0e">
+<meta name="theme-color" content="#08080a">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="icon" href="assets/atlas.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Silkscreen&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&family=Silkscreen&display=swap" rel="stylesheet">
 <style>
-/* VOICE occasion: a product launch poster for a desktop app, confident and playful
-   IDEA the VZN night stage: block-built wordmark, pixel stars, a crew lined up on a dashed floor
-   PICTURE the crew on stage in front of the real app window; HTML-built boards, phone and voice pill below
-   COLOUR night #0a0a0e, ink #eeedf5, blue #5b9dff leads, periwinkle #a78bfa supports, green #34d399, gold #f5c842 for Atlas
-   TYPE Geist 600 display + Geist text, Silkscreen for pixel labels only
-   LAYOUT laptop: title row with downloads at right, stage full width beneath; phone: title, crew, buttons, then app shot */
-:root{color-scheme:dark;--bg:#0a0a0e;--bg2:#111117;--card:#15151c;--line:#26262f;--ink:#eeedf5;--mute:#9a99a8;--blue:#5b9dff;--peri:#a78bfa;--green:#34d399;--gold:#f5c842;--pink:#f472b6;--orange:#f59e3b;--cyan:#5fd3e6;--red:#f87171}
+/* VOICE occasion: a launch-film landing page (refs from his brain: TapMac black page with italic emphasis and mascot, Ace Of Frames glowing UI cards on bold colour, agent issue stack, deploy deck dot-matrix bars)
+   IDEA the page is a launch reel: every feature is a live UI mock playing on its own colour field, the pixel crew are the mascots
+   PICTURE hero: the crew's live task stack cycling, dot-matrix progress, toasts popping in; then a reel of six coloured scenes
+   COLOUR black #08080a, ink #f2f1f7, fields in blue, orange, periwinkle, green, gold, pink; UI mocks stay dark
+   TYPE Geist 600 display with Instrument Serif italic emphasis, Geist text, Silkscreen for tiny pixel labels
+   LAYOUT laptop: hero copy left, live stack right; reel as 3x2 grid; phone: copy, stack, then one scene per row */
+:root{color-scheme:dark;--bg:#08080a;--ink:#f2f1f7;--mute:#9b9aa8;--line:#222229;--card:#121217;--card2:#18181f;--blue:#5b9dff;--peri:#a78bfa;--green:#34d399;--gold:#f5c842;--orange:#f59e3b;--pink:#f472b6;--red:#f87171;--cyan:#5fd3e6}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 img{max-width:100%;height:auto;display:block}
+.px{image-rendering:pixelated}
 .wrap{max-width:1240px;margin-inline:auto}
-.band{padding-block:clamp(56px,8vw,112px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-.px{font-family:Silkscreen,monospace;letter-spacing:.04em}
-.mono{font-family:"Geist Mono",monospace}
-h1,h2,h3{margin:0;letter-spacing:-.025em;line-height:1.05;font-weight:600}
-h2{font-size:clamp(32px,4.4vw,52px);max-width:16ch}
-h3{font-size:20px;letter-spacing:-.01em}
+.band{padding-block:clamp(64px,9vw,128px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.03em;line-height:1.02}
+h2{font-size:clamp(36px,5vw,64px);max-width:18ch}
+em.s{font-family:"Instrument Serif",serif;font-style:italic;font-weight:400;letter-spacing:-.01em}
 p{margin:0}
-.lede{color:var(--mute);font-size:17px;max-width:56ch;margin-top:18px}
+.sub{color:var(--mute);font-size:clamp(17px,1.5vw,19px);max-width:52ch;margin-top:20px}
+.mono{font-family:"Geist Mono",monospace}
 
-/* nav */
-nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
-nav .wrap{display:flex;align-items:center;gap:28px;height:60px;padding-left:max(5vw,16px);padding-right:max(5vw,16px);max-width:none}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:600}
-.mini{display:grid;grid-template-columns:repeat(17,3px);gap:1px}
-.mini i{width:3px;height:3px;border-radius:.5px}
-nav .links{display:flex;gap:22px;margin-left:auto;font-size:14px;color:var(--mute)}
-nav .links a{text-decoration:none}
-nav .links a:hover{color:var(--ink)}
-.btn{display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 18px;border-radius:10px;font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;border:1px solid var(--line);background:var(--card);transition:transform .15s,background .15s}
-.btn:hover{transform:translateY(-1px);background:#1c1c25}
-.btn.primary{background:var(--blue);border-color:var(--blue);color:#06101f}
-.btn.primary:hover{background:#79b0ff}
-.btn svg{width:18px;height:18px}
-nav .btn{height:36px;font-size:14px;padding:0 14px}
+nav{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid #ffffff0d;padding-top:env(safe-area-inset-top,0px)}
+nav .in{display:flex;align-items:center;gap:28px;height:62px;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;text-decoration:none;font-size:17px}
+.logo img{height:24px;width:auto}
+.links{display:flex;gap:24px;margin-left:auto;font-size:14px;color:var(--mute)}
+.links a{text-decoration:none}.links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:48px;padding:0 20px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;border:1px solid #2a2a33;background:var(--card2);transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-1px);background:#20202a}
+.btn.w{background:var(--ink);color:#0a0a0c;border-color:var(--ink)}
+.btn.w:hover{background:#fff}
+.btn svg{width:18px;height:18px;flex:none}
+nav .btn{height:38px;font-size:14px;padding:0 16px}
 
 /* hero */
-.hero{position:relative;overflow:hidden;padding-bottom:0;background:radial-gradient(70% 60% at 8% 0%,#16306e 0%,transparent 60%),radial-gradient(50% 50% at 100% 100%,#2a1a5a 0%,transparent 70%),var(--bg)}
-.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(#ffffff14 1px,transparent 1px);background-size:22px 22px;pointer-events:none}
-.top{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px 48px;align-items:end}
-.word{display:grid;grid-template-columns:repeat(17,1fr);gap:clamp(3px,.5vw,7px);width:min(100%,520px);margin-bottom:34px}
-.word i{aspect-ratio:1;border-radius:22%;opacity:0;transform:translateY(-30px);animation:drop .5s cubic-bezier(.3,1.5,.6,1) forwards}
-@keyframes drop{to{opacity:1;transform:none}}
-.hero h1{font-size:clamp(40px,6vw,78px);max-width:17ch}
-.hero .lede{font-size:clamp(17px,1.6vw,19px)}
-.dl{display:flex;flex-direction:column;gap:10px;align-items:stretch;min-width:250px}
-.dl .btn{justify-content:flex-start;height:52px}
-.dl small{color:var(--mute);font-size:13px;text-align:center}
-.stage{position:relative;margin-top:clamp(40px,6vw,72px);height:clamp(420px,52vw,640px)}
-.star{position:absolute;width:15px;height:15px;animation:tw 3.2s steps(2) infinite}
-.star::before,.star::after{content:"";position:absolute;background:currentColor}
-.star::before{left:5px;top:0;width:5px;height:15px}.star::after{top:5px;left:0;width:15px;height:5px}
-@keyframes tw{50%{opacity:.35}}
-.window{position:absolute;left:50%;transform:translateX(-50%);top:150px;width:min(1180px,100%);border-radius:14px 14px 0 0;border:1px solid #33333f;border-bottom:0;background:#0d0d12;overflow:hidden;box-shadow:0 -20px 80px -20px #3d6bd655}
-.window .bar{height:30px;display:flex;align-items:center;gap:7px;padding:0 12px;border-bottom:1px solid var(--line)}
-.window .bar i{width:10px;height:10px;border-radius:50%;background:#2c2c36}
-.window img{width:100%}
-.crew{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;align-items:flex-end;gap:clamp(10px,2.6vw,40px);height:150px;z-index:3}
-.mate{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;padding:0;color:var(--mute);cursor:pointer;font:inherit}
-.mate img{height:var(--h,64px);width:auto;image-rendering:pixelated;transition:transform .2s cubic-bezier(.3,1.8,.6,1)}
-.mate span{font-family:Silkscreen,monospace;font-size:12px;letter-spacing:.12em}
-.mate:hover img,.mate:focus-visible img,.mate.on img{transform:translateY(-10px)}
-.mate.lead span{color:var(--gold)}
-.bubble{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translate(-50%,6px);opacity:0;pointer-events:none;background:#f4f3fa;color:#111;font-size:13px;font-weight:500;line-height:1.3;padding:8px 11px;border-radius:8px;width:max-content;max-width:190px;text-align:center;transition:.15s;z-index:5}
-.bubble::after{content:"";position:absolute;top:100%;left:50%;margin-left:-5px;border:5px solid transparent;border-top-color:#f4f3fa}
-.mate:hover .bubble,.mate:focus-visible .bubble,.mate.on .bubble{opacity:1;transform:translate(-50%,0)}
-.floor{position:absolute;left:0;right:0;top:150px;height:0;border-top:3px dashed #3a3a48;z-index:2}
+.hero{position:relative;padding-top:clamp(48px,7vw,96px);padding-bottom:clamp(48px,6vw,80px)}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(40% 50% at 78% 30%,#3b6cf622,transparent 70%),radial-gradient(#ffffff10 1px,transparent 1px) 0 0/24px 24px;mask-image:linear-gradient(#000 60%,transparent);pointer-events:none}
+.hgrid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(40px,5vw,80px);align-items:center}
+.pill{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:#cfcfda;border:1px solid #2a2a33;border-radius:99px;padding:5px 12px 5px 6px;text-decoration:none;margin-bottom:26px}
+.pill b{font-family:Silkscreen,monospace;font-weight:400;font-size:11px;letter-spacing:.06em;background:var(--green);color:#04140d;border-radius:99px;padding:2px 8px}
+.hero h1{font-size:clamp(46px,6.4vw,88px)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.fine{color:var(--mute);font-size:13px;margin-top:16px}
+.fine span{color:var(--ink)}
 
-/* sections */
-.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,72px);align-items:center}
-.split.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
-.split.flip .copy{order:2}
-.tag{display:inline-flex;align-items:center;gap:8px;font-family:Silkscreen,monospace;font-size:13px;letter-spacing:.08em;color:var(--c,var(--blue));margin-bottom:18px}
-.tag::before{content:"";width:8px;height:8px;background:currentColor}
-ul.facts{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:12px}
-ul.facts li{display:grid;grid-template-columns:14px 1fr;gap:12px;color:#c9c8d4}
-ul.facts li::before{content:"";width:6px;height:6px;margin-top:9px;background:var(--c,var(--blue))}
-.shot{border-radius:12px;border:1px solid #2c2c37;overflow:hidden;background:#0d0d12;box-shadow:0 30px 80px -30px #000}
-.alt{background:var(--bg2);border-block:1px solid var(--line)}
+.scene{position:relative;background:linear-gradient(160deg,#151b33,#0c0d14 60%);border:1px solid #262a3a;border-radius:24px;padding:22px;box-shadow:0 40px 120px -40px #3b6cf666}
+.shead{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.shead .ic{width:16px;height:16px;background:var(--gold);clip-path:polygon(50% 0,100% 30%,50% 60%,0 30%)}
+.shead b{font-weight:600}
+.shead small{color:var(--mute);font-size:13px}
+.faces{display:flex;margin-left:auto}
+.faces span{width:30px;height:30px;border-radius:9px;background:#1d1f2b;border:1px solid #2c2f40;display:grid;place-items:center;margin-left:-6px}
+.faces img{height:18px;width:auto}
+.stack{display:grid;gap:8px}
+.row{background:#14151d;border:1px solid #262735;border-radius:14px;padding:12px 14px;transition:background .35s,border-color .35s,transform .35s}
+.row .top{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center}
+.row .top img{height:20px;width:auto;justify-self:center}
+.row .t{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .st{font-size:12px;color:var(--mute);white-space:nowrap}
+.row .more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s ease}
+.row .more>div{overflow:hidden}
+.row.on{background:#1b1d2a;border-color:color-mix(in srgb,var(--c) 55%,#262735);transform:scale(1.015)}
+.row.on .more{grid-template-rows:1fr}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font:12px "Geist Mono",monospace;color:var(--mute);padding:12px 0 10px 36px}
+.meta .add{color:var(--green)}.meta .del{color:var(--red)}
+.dots{display:grid;grid-template-columns:repeat(32,1fr);gap:3px;margin-left:36px}
+.dots i{aspect-ratio:1;border-radius:1.5px;background:#262735}
+.row.on .dots i{animation:fill .2s forwards;animation-delay:calc(var(--i)*70ms)}
+@keyframes fill{to{background:var(--c);box-shadow:0 0 6px var(--c)}}
+.log{font:12px "Geist Mono",monospace;color:#c9c8d4;margin:10px 0 2px 36px}
+.toast{position:absolute;left:-28px;bottom:-26px;display:flex;align-items:center;gap:12px;background:#f4f3f9;color:#111;border-radius:16px;padding:12px 16px 12px 12px;box-shadow:0 20px 50px -10px #000c;font-size:14px;max-width:310px;transition:opacity .35s,transform .35s}
+.toast.out{opacity:0;transform:translateY(10px)}
+.toast img{height:30px;width:auto}
+.toast small{display:block;color:#6a6a78;font-size:12px}
+.glyph{display:grid;grid-template-columns:repeat(4,5px);gap:2px;margin-left:auto}
+.glyph i{width:5px;height:5px;border-radius:1px;background:#d8d8e0}
+.glyph i.f{background:var(--c)}
 
+/* how */
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:56px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+.step .art{height:220px;display:grid;place-items:center;position:relative;border-bottom:1px solid var(--line);background:radial-gradient(60% 70% at 50% 100%,color-mix(in srgb,var(--c) 22%,transparent),transparent)}
+.step .txt{padding:22px 24px 26px}
+.step h3{font-size:22px;margin-bottom:8px}
+.step p{color:var(--mute);font-size:15px}
+.k{font-family:Silkscreen,monospace;font-size:12px;letter-spacing:.08em;color:var(--c);margin-bottom:10px;display:block}
+.compose{width:82%;background:#191920;border:1px solid #30303a;border-radius:16px;padding:14px 14px 0;overflow:hidden}
+.compose p{font-size:14px;min-height:42px}
+.compose p::after{content:"";display:inline-block;width:2px;height:15px;background:var(--orange);margin-left:2px;vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.eq{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;height:34px;align-items:end;margin-top:8px}
+.eq div{display:flex;flex-direction:column-reverse;gap:2px}
+.eq i{height:3px;border-radius:.5px;background:#26262e}
+.eq i.on{background:var(--c,var(--orange));box-shadow:0 0 6px var(--c,var(--orange))}
+.split{position:relative;width:86%;height:170px}
+.split svg{position:absolute;inset:0;width:100%;height:100%}
+.split .n{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%)}
+.split .n img{height:40px;width:auto}
+.split .n.lead img{height:56px}
+.split .n span{font:10px Silkscreen,monospace;color:var(--mute);margin-top:4px;letter-spacing:.06em}
+.tap{width:150px;background:#0b0b0f;border:6px solid #23232c;border-radius:26px;padding:14px 10px}
+.tap .need{border:1px solid #6b4a12;background:#1d160b;border-radius:12px;padding:9px}
+.tap .need b{font-size:12px;font-weight:500;display:block}
+.tap .need small{font-size:10px;color:#f0a84a}
+.tap .two{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}
+.tap .two span{height:26px;border-radius:8px;display:grid;place-items:center;font-size:11px;border:1px solid #3a3a44}
+.tap .two span.y{background:var(--blue);border-color:var(--blue);color:#06101f;font-weight:600;transition:transform .2s}
+.tap .two span.y.press{transform:scale(.9)}
+.tap .ok{display:none;text-align:center;font-size:12px;color:var(--green);padding:14px 0}
+.tap.done .need{display:none}.tap.done .ok{display:block}
 
-/* space mock */
-.space{background:#0e0e13;border:1px solid #2c2c37;border-radius:14px;overflow:hidden;box-shadow:0 30px 80px -30px #000}
-.sp-head{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-bottom:1px solid var(--line);font-weight:500;font-size:15px}
-.sp-ic{width:14px;height:14px;background:var(--gold);clip-path:polygon(50% 0,100% 30%,50% 60%,0 30%)}
-.sp-tabs{margin-left:auto;display:flex;gap:6px;font-size:13px;color:var(--mute)}
-.sp-tabs b{font-weight:500;color:var(--ink);background:#1d1d26;border-radius:6px;padding:3px 9px}.sp-tabs span{padding:3px 9px}
-.sp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
-.sp-chat{padding:20px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
-.msg{align-self:flex-end;background:#1d1d26;border-radius:14px;padding:10px 14px;font-size:14px;max-width:88%}
-.sp-say{font-size:14px;color:#cfcfda}
-.upd{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#121218;display:grid;gap:9px}
-.upd-t{font:12px "Geist Mono",monospace;color:var(--mute)}
-.upd-r{display:grid;grid-template-columns:8px auto minmax(0,1fr);gap:9px;align-items:baseline;font-size:13px}
-.upd-r i{width:8px;height:8px;background:var(--c);align-self:center}
-.upd-r b{font-weight:600;white-space:nowrap}.upd-r span{color:var(--mute)}
-.sp-list{padding:12px;display:grid;gap:4px;align-content:start}
-.th{display:grid;grid-template-columns:28px minmax(0,1fr) 8px;gap:10px;align-items:center;padding:9px 8px;border-radius:8px;font-size:14px}
-.th:first-child{background:#1a1a22}
-.th img{height:24px;width:auto;justify-self:center;image-rendering:pixelated}
-.th small{display:block;color:var(--mute);font-size:12px}
-.th em{width:8px;height:8px;border-radius:50%;background:var(--c)}
-@media(max-width:600px){.sp-body{grid-template-columns:minmax(0,1fr)}.sp-chat{border-right:0;border-bottom:1px solid var(--line)}}
+/* reel */
+.reel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:56px}
+.shot{border-radius:24px;overflow:hidden;display:flex;flex-direction:column;background:var(--f);color:var(--fi,#0b0b0e)}
+.shot .stage{min-height:320px;position:relative;display:grid;place-items:center;padding:24px;background:radial-gradient(#00000014 1.2px,transparent 1.2px) 0 0/16px 16px}
+.shot .cap{padding:4px 26px 26px}
+.shot h3{font-size:24px;margin-bottom:6px}
+.shot p{font-size:15px;opacity:.78}
+.ui{background:#111116;color:var(--ink);border-radius:16px;border:1px solid #ffffff14;box-shadow:0 24px 60px -16px #0008;width:100%;max-width:330px;font-size:13px}
+.ui .hd{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid #ffffff10;font-weight:500}
+.ui .bd{padding:12px 14px;display:grid;gap:8px}
+.ur{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center}
+.ur img{height:16px;width:auto;justify-self:center}
+.chip{font-size:11px;border-radius:99px;padding:2px 8px;white-space:nowrap;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);transition:.3s}
+.vers{display:flex;align-items:center;gap:8px;margin-left:auto;font:12px "Geist Mono",monospace;color:var(--mute)}
+.vers b{color:var(--ink);font-weight:500}
+.page{background:#f7f7fb;color:#15151a;border-radius:10px;padding:14px}
+.page h4{margin:0 0 2px;font-size:16px;letter-spacing:-.01em}
+.page small{color:#777}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.kpis div{border:1px solid #e4e4ec;border-radius:8px;padding:7px 8px}
+.kpis b{display:block;font-size:17px;transition:.3s}
+.kpis small{font-size:10px}
+.bar{height:5px;background:#e4e4ec;border-radius:3px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:#7c3aed;border-radius:3px;transition:width .5s}
+.scrub{position:relative;height:28px;margin:4px 2px}
+.scrub::before{content:"";position:absolute;left:0;right:0;top:13px;height:2px;background:#2a2a33}
+.scrub .fillb{position:absolute;left:0;top:13px;height:2px;background:var(--blue);transition:width .5s}
+.scrub .knob{position:absolute;top:6px;width:16px;height:16px;border-radius:50%;border:2px solid var(--blue);background:#111116;transform:translateX(-50%);transition:left .5s}
+.scrub .m{position:absolute;top:11px;width:6px;height:6px;border-radius:50%;background:var(--c);transform:translateX(-50%)}
+.steps{display:grid;gap:4px;font-size:12px}
+.steps div{display:flex;gap:8px;align-items:center;color:#6d6c7a;padding:3px 6px;border-radius:6px;transition:.3s}
+.steps div i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.steps div.on{color:var(--ink);background:#ffffff0d}
+.mini-phone{width:200px;background:#0b0b0f;border:7px solid #1c1c22;border-radius:32px;padding:12px 11px 16px;color:var(--ink);box-shadow:0 30px 60px -20px #000a}
+.mini-phone .nt{width:56px;height:15px;border-radius:99px;background:#000;margin:-4px auto 10px}
+.mini-phone .push{display:flex;gap:8px;align-items:center;background:#22222b;border-radius:12px;padding:8px;font-size:11px;transition:.4s}
+.mini-phone .push img{height:20px;width:auto}
+.mini-phone .push small{display:block;color:var(--mute);font-size:10px}
+.mini-phone .push.out{opacity:0;transform:translateY(-8px)}
+.mini-phone h5{margin:12px 0 2px;font-size:16px;font-weight:600}
+.mini-phone .s2{font-size:10px;color:var(--mute)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal span{font:10px "Geist Mono",monospace;color:var(--mute);text-align:center}
+.cal div{height:44px;border-radius:6px;background:#1a1a21;position:relative;padding:3px}
+.cal div i{display:block;height:9px;border-radius:3px;background:var(--c);margin-bottom:3px;opacity:.9}
+.cal div.today{outline:1px solid var(--gold)}
 
-/* handoff board */
-.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:48px}
-.col{background:#101016;border:1px solid var(--line);border-top:2px solid var(--c);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:250px}
-.col h4{margin:0 0 2px;font:500 12px "Geist Mono",monospace;letter-spacing:.08em;color:var(--c);display:flex;justify-content:space-between}
-.task{background:var(--card);border:1px solid #2a2a34;border-left:2px solid var(--c);border-radius:8px;padding:10px 11px;font-size:14px}
-.task .id{font:11px "Geist Mono",monospace;color:var(--mute)}
-.task b{display:block;font-weight:500;margin:4px 0 8px;line-height:1.3}
-.who{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
-.who img{height:16px;width:auto;image-rendering:pixelated}
-.who .you{font:9px "Geist Mono",monospace;background:#2a2a34;color:#ccc;border-radius:3px;padding:1px 3px}
-.task .st{font-size:12px;margin-top:6px;color:var(--mute)}
-.task .act{margin-top:8px;display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:6px;background:var(--blue);color:#06101f}
-.prog{display:flex;gap:3px;margin-top:8px}.prog i{flex:1;height:3px;background:#2a2a34}.prog i.f{background:var(--gold)}
-.receipt{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px}
-.receipt div{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px}
-.receipt img{height:26px;width:auto;image-rendering:pixelated}
-.receipt em{font-style:normal;color:var(--mute)}
+/* crew */
+.crew{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-top:56px}
+.mate{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 12px 18px;text-align:center;transition:transform .2s,border-color .2s,background .2s}
+.mate:hover{transform:translateY(-6px);border-color:color-mix(in srgb,var(--c) 60%,var(--line));background:color-mix(in srgb,var(--c) 7%,var(--card))}
+.mate .face{height:92px;display:grid;place-items:end center;margin-bottom:16px}
+.mate img{height:var(--h);width:auto}
+.mate:hover img{animation:hop .5s}
+@keyframes hop{40%{transform:translateY(-10px) scaleY(1.05)}70%{transform:translateY(0) scaleY(.94)}}
+.mate b{display:block;font-size:16px}
+.mate small{display:block;font:11px Silkscreen,monospace;letter-spacing:.08em;color:var(--c);margin-top:4px}
+.mate p{font:12px "Geist Mono",monospace;color:var(--mute);margin-top:12px}
+.own{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px;color:var(--mute);font-size:15px}
+.own code{font:13px "Geist Mono",monospace;background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--ink)}
 
-/* voice */
-.voice{background:#16161c;border:1px solid #2b2b35;border-radius:16px;padding:22px 20px 0;overflow:hidden}
-.voice p{font-size:17px;min-height:52px}
-.voice p span{color:var(--mute)}
-.vrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;font-size:13px;color:var(--mute);flex-wrap:wrap}
-.rec{display:flex;align-items:center;gap:10px;border:1px solid #33333f;border-radius:99px;padding:4px 4px 4px 12px;color:var(--ink)}
-.rec i{width:7px;height:7px;border-radius:50%;background:#f43f5e}
-.rec b{width:28px;height:28px;border-radius:50%;background:var(--blue);display:grid;place-items:center;color:#06101f;font-size:14px}
-.eq{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;height:74px;align-items:end;margin-top:12px}
-.eq div{display:flex;flex-direction:column-reverse;gap:3px}
-.eq i{height:6px;border-radius:1px;background:#262630}
-.eq i.on{background:var(--c);box-shadow:0 0 8px var(--c)}
+/* price */
+.price{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,72px);align-items:center}
+.ticket{background:var(--ink);color:#0b0b0e;border-radius:28px;padding:clamp(26px,3vw,40px);position:relative;overflow:hidden}
+.ticket .amt{font-size:clamp(72px,9vw,120px);font-weight:700;letter-spacing:-.05em;line-height:.9}
+.ticket .amt em{font-size:.38em;letter-spacing:-.01em}
+.ticket ul{list-style:none;padding:0;margin:26px 0 28px;display:grid;gap:10px;font-size:15px}
+.ticket li{display:grid;grid-template-columns:18px 1fr;gap:10px}
+.ticket li::before{content:"";width:9px;height:9px;margin-top:7px;background:#0b0b0e}
+.ticket .btn{background:#0b0b0e;color:#fff;border-color:#0b0b0e;width:100%}
+.ticket .btn+.btn{margin-top:10px;background:transparent;color:#0b0b0e;border-color:#0b0b0e33}
+.ticket .peek{position:absolute;right:22px;top:24px;height:64px;width:auto}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;margin-top:36px}
+.facts b{display:block;font-weight:600;margin-bottom:4px}
+.facts p{color:var(--mute);font-size:15px}
 
-/* phone */
-.phone{width:min(330px,100%);margin-inline:auto;border-radius:44px;border:10px solid #23232c;background:#0b0b0f;padding:20px 16px 22px;box-shadow:0 40px 100px -30px #5b9dff44,inset 0 0 0 1px #33333f}
-.notch{width:90px;height:24px;border-radius:99px;background:#000;margin:-8px auto 14px}
-.phone h5{margin:0;font-size:24px;font-weight:600;letter-spacing:-.02em}
-.phone .sub{color:var(--mute);font-size:13px;margin-top:2px}
-.faces{display:flex;gap:9px;margin:16px 0}
-.faces span{width:46px;height:46px;border-radius:12px;background:#1a1a22;border:1px solid #2a2a34;display:grid;place-items:center}
-.faces img{height:28px;width:auto;image-rendering:pixelated}
-.plabel{font:600 11px Geist;letter-spacing:.08em;color:var(--mute);margin:14px 0 8px}
-.need{border:1px solid #6b4a12;background:#1d160b;border-radius:16px;padding:13px}
-.need b{font-weight:500;font-size:15px;display:block}
-.need small{color:#f0a84a;font-size:12px}
-.need .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.need .two span{height:40px;border-radius:11px;display:grid;place-items:center;font-size:14px;font-weight:500;border:1px solid #3a3a44}
-.need .two span:last-child{background:var(--blue);border-color:var(--blue);color:#06101f}
-.working{border:1px solid var(--line);border-radius:16px;padding:12px 13px;display:flex;gap:10px;align-items:center;font-size:14px}
-.working img{height:22px;width:auto;image-rendering:pixelated}
-.working small{display:block;color:var(--mute);font-size:12px}
-.push{background:#1d1d26ee;border:1px solid #34343f;border-radius:16px;padding:11px 13px;display:flex;gap:10px;align-items:center;font-size:13px;margin-bottom:16px}
-.push img{height:28px;width:auto;image-rendering:pixelated}
-.push small{display:block;color:var(--mute)}
+/* faq */
+.faq{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(32px,5vw,72px)}
+details{border-bottom:1px solid var(--line);padding:18px 0}
+details:first-child{border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:500;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--mute);font-size:22px;line-height:1}
+details[open] summary::after{content:"−"}
+details p{color:var(--mute);margin-top:10px;max-width:62ch}
 
-/* more */
-.more{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:48px}
-.more div{background:var(--bg);padding:24px 22px 26px}
-.more h3{display:flex;align-items:center;gap:10px;font-size:17px;margin-bottom:8px}
-.more h3::before{content:"";width:10px;height:10px;background:var(--c)}
-.more p{color:var(--mute);font-size:15px}
-
-/* trust */
-.trust{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,72px);align-items:start}
-.term{background:#0d0d12;border:1px solid var(--line);border-radius:12px;padding:20px;font:14px/1.75 "Geist Mono",monospace;color:#c9c8d4;overflow-x:auto}
-.term .c{color:#5f5e6e}.term .g{color:var(--green)}.term .b{color:var(--blue)}
-.pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;margin-top:28px}
-.pairs b{display:block;font-weight:600;margin-bottom:4px}
-.pairs p{color:var(--mute);font-size:15px}
-
-/* final */
-.final{position:relative;overflow:hidden;text-align:left;background:radial-gradient(60% 80% at 50% 120%,#2b1d63 0%,transparent 70%),var(--bg)}
-.final .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:40px;align-items:end}
-.final h2{font-size:clamp(36px,5.4vw,68px);max-width:14ch}
-.final .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
-.lineup{display:flex;align-items:flex-end;gap:14px;padding-bottom:6px;border-bottom:3px dashed #3a3a48}
-.lineup img{height:52px;width:auto;image-rendering:pixelated}
-.lineup img.big{height:76px}
+/* end */
+.end{position:relative;overflow:hidden;background:radial-gradient(50% 70% at 50% 110%,#3b6cf640,transparent 70%)}
+.end .wrap{display:grid;justify-items:start;gap:30px}
+.end h2{font-size:clamp(44px,7vw,104px);max-width:12ch}
+.floor{display:flex;align-items:flex-end;gap:clamp(10px,2.4vw,34px);padding:0 4px 8px;border-bottom:3px dashed #34343f;width:100%;justify-content:space-between;margin-top:20px}
+.floor img{height:clamp(36px,5vw,64px);width:auto}
+.floor img.big{height:clamp(52px,7.4vw,96px)}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding-block:28px calc(28px + env(safe-area-inset-bottom,0px));padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-footer .wrap{display:flex;gap:16px 28px;flex-wrap:wrap;align-items:center}
-footer .sp{margin-left:auto}
+footer .wrap{display:flex;gap:14px 28px;flex-wrap:wrap;align-items:center}
 footer a{text-decoration:none}footer a:hover{color:var(--ink)}
+footer .r{margin-left:auto}
 
-@media(max-width:980px){
-.board{grid-template-columns:repeat(5,minmax(200px,1fr));overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
-.col{scroll-snap-align:start}
-.more{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:1080px){.crew{grid-template-columns:repeat(4,minmax(0,1fr))}.reel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){
+.hgrid,.price,.faq{grid-template-columns:minmax(0,1fr)}
+.how{grid-template-columns:minmax(0,1fr)}
+.links{display:none}nav .btn{margin-left:auto}
+.toast{left:12px;right:12px;bottom:-30px;max-width:none}
+.scene{margin-bottom:24px}
 }
-@media(max-width:860px){
-.top,.split,.split.flip,.trust,.final .wrap{grid-template-columns:minmax(0,1fr)}
-.split.flip .copy{order:0}
-.dl{min-width:0;max-width:420px}
-nav .links{display:none}
-nav .btn{margin-left:auto}
-.stage{height:auto;padding-top:150px}
-.window{position:relative;top:0;left:0;transform:none}
+@media(max-width:640px){
+.reel{grid-template-columns:minmax(0,1fr)}
+.crew{grid-template-columns:repeat(2,minmax(0,1fr))}
+.facts{grid-template-columns:minmax(0,1fr)}
+.cta .btn{flex:1 1 100%}
+.row .top{grid-template-columns:24px minmax(0,1fr)}.row .st{grid-column:2}.row .top img{grid-row:span 2}.dots{grid-template-columns:repeat(24,1fr)}.dots i:nth-child(n+25){display:none}
+footer .r{margin-left:0}
 }
-@media(max-width:600px){
-.crew{gap:6px}
-.mate img{height:calc(var(--h,64px)*.62)}
-.mate span{font-size:9px;letter-spacing:.06em}
-.crew,.floor{top:0}
-.crew{height:110px}.floor{top:110px}.stage{padding-top:124px}
-.more,.pairs{grid-template-columns:minmax(0,1fr)}
-.lineup img{height:36px}.lineup img.big{height:54px}
-footer .sp{margin-left:0}
-}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.word i{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
-<nav><div class="wrap">
-  <a class="brand" href="#top" aria-label="VZN home"><span class="mini" id="mini"></span>VZN</a>
-  <div class="links"><a href="#spaces">Spaces</a><a href="#crew">Crew</a><a href="#artifacts">Artifacts</a><a href="#phone">Phone</a><a href="#private">Privacy</a></div>
-  <a class="btn primary" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download</a>
+<nav><div class="in">
+  <a class="logo" href="#top"><img class="px" src="assets/atlas.png" alt="">VZN</a>
+  <div class="links"><a href="#how">How it works</a><a href="#reel">Features</a><a href="#crew">Crew</a><a href="#price">Price</a><a href="#faq">FAQ</a></div>
+  <a class="btn w" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download</a>
 </div></nav>
 
 <header class="hero band" id="top">
-  <div class="wrap">
-    <div class="word" id="word" aria-hidden="true"></div>
-    <div class="top">
-      <div>
-        <h1>Your crew of Claude Code agents.</h1>
-        <p class="lede">VZN is a desktop home for Claude Code. Give a goal to a Space, let your crew split the work, and approve the bits that need you from your laptop or your phone.</p>
-      </div>
-      <div class="dl">
-        <a class="btn primary" href="https://github.com/YuvrajxGarg/vzn/releases/latest"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>Download for Mac</a>
+  <div class="wrap hgrid">
+    <div>
+      <a class="pill" href="https://github.com/YuvrajxGarg/vzn/releases/latest"><b>NEW</b>v0.5.7 for Mac and Windows</a>
+      <h1>Claude Code, now with <em class="s">a whole crew.</em></h1>
+      <p class="sub">Give a goal to a Space. Your agents split it into threads, work side by side, and tap you only when they need a yes.</p>
+      <div class="cta">
+        <a class="btn w" href="https://github.com/YuvrajxGarg/vzn/releases/latest"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>Download for Mac</a>
         <a class="btn" href="https://github.com/YuvrajxGarg/vzn/releases/latest"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.4 4.5v7H3zM11.3 4.4 21 3v8.5h-9.7zM3 12.4h7.4v7.1L3 18.5zM11.3 12.4H21V21l-9.7-1.4z"/></svg>Download for Windows</a>
-        <small>Free · v0.5.7 · Apple Silicon and Windows x64</small>
       </div>
+      <p class="fine"><span>Free.</span> Runs your own Claude Code sign-in. Apple Silicon and Windows x64.</p>
     </div>
-    <div class="stage">
-      <i class="star" style="color:var(--blue);left:6%;top:8%"></i>
-      <i class="star" style="color:var(--peri);left:88%;top:2%;animation-delay:1.1s"></i>
-      <i class="star" style="color:var(--gold);left:96%;top:40%;animation-delay:.5s"></i>
-      <i class="star" style="color:var(--pink);left:2%;top:46%;animation-delay:1.7s"></i>
-      <div class="crew" id="crew"></div>
-      <div class="floor"></div>
-      <div class="window"><div class="bar"><i></i><i></i><i></i></div><img src="assets/shot-artifacts.webp" alt="VZN with a chat in the middle and a launch tracker page open beside it" width="1800" height="1125"></div>
+    <div class="scene" aria-label="A Space with four threads, each worked on by a crew member">
+      <div class="shead"><span class="ic"></span><div><b>Launch week</b><br><small>4 threads · 2 agents working</small></div>
+        <div class="faces"><span><img class="px" src="assets/atlas.png" alt=""></span><span><img class="px" src="assets/forge.png" alt=""></span><span><img class="px" src="assets/pixel.png" alt=""></span><span><img class="px" src="assets/ward.png" alt=""></span></div></div>
+      <div class="stack" id="stack"></div>
+      <div class="toast" id="toast"></div>
     </div>
   </div>
 </header>
 
-<section class="band" id="spaces">
-  <div class="wrap split">
-    <div class="copy">
-      <div class="tag" style="--c:var(--gold)">Spaces</div>
-      <h2>One goal, one Space, many threads.</h2>
-      <p class="lede">A Space is a home for a piece of work, with its own folder, repos, memory and main chat. Say what you want done and Claude splits it into threads that run side by side.</p>
-      <ul class="facts" style="--c:var(--gold)">
-        <li>Each thread gets its own fresh worktree on a branch you pick, so parallel work never collides.</li>
-        <li>The main chat gets one short update when a thread needs you, fails or finishes.</li>
-        <li>Pin, archive or delete a Space when you are done. Context, files and instructions live in one panel.</li>
-      </ul>
-    </div>
-    <div class="space" aria-label="A Space called Launch week">
-      <div class="sp-head"><span class="sp-ic"></span>Launch week<span class="sp-tabs"><b>Threads</b><span>Context</span></span></div>
-      <div class="sp-body">
-        <div class="sp-chat">
-          <div class="msg">Ship the new onboarding flow and get the landing page live by Friday.</div>
-          <p class="sp-say">On it. I split this into four threads and gave each its own branch.</p>
-          <div class="upd">
-            <div class="upd-t">Space update</div>
-            <div class="upd-r"><i style="--c:var(--orange)"></i><b>Needs you</b><span>Pricing copy: pick a headline</span></div>
-            <div class="upd-r"><i style="--c:var(--red)"></i><b>Failed</b><span>Lighthouse pass: build timed out, retrying</span></div>
-            <div class="upd-r"><i style="--c:var(--green)"></i><b>Done</b><span>Onboarding screens, PR #61 open</span></div>
-            <div class="upd-r"><i style="--c:var(--blue)"></i><b>Still working</b><span>Landing page hero</span></div>
-          </div>
-        </div>
-        <div class="sp-list">
-          <div class="th"><img src="assets/scout.png" alt=""><div>Pricing copy<small>Needs you · 2m</small></div><em style="--c:var(--orange)"></em></div>
-          <div class="th"><img src="assets/forge.png" alt=""><div>Landing page hero<small>Working · 6m</small></div><em style="--c:var(--blue)"></em></div>
-          <div class="th"><img src="assets/pixel.png" alt=""><div>Onboarding screens<small>Done · 14m</small></div><em style="--c:var(--green)"></em></div>
-          <div class="th"><img src="assets/ward.png" alt=""><div>Lighthouse pass<small>Retrying · 1m</small></div><em style="--c:var(--red)"></em></div>
-        </div>
+<section class="band" id="how">
+  <div class="wrap">
+    <h2>One goal in. <em class="s">Shipped work</em> out.</h2>
+    <p class="sub">VZN wraps the Claude Code you already use in a home built for running many agents at once.</p>
+    <div class="how">
+      <div class="step" style="--c:var(--orange)">
+        <div class="art"><div class="compose"><p id="typed"></p><div class="eq" id="eq1"></div></div></div>
+        <div class="txt"><span class="k">SAY IT</span><h3>Type or talk the goal</h3><p>Start a Space and say what you want done. Hold the mic and your words glow in as you speak.</p></div>
+      </div>
+      <div class="step" style="--c:var(--peri)">
+        <div class="art"><div class="split" id="split"></div></div>
+        <div class="txt"><span class="k">SPLIT IT</span><h3>The crew takes a piece each</h3><p>Atlas breaks the goal into threads and hands each to the right agent, on its own branch and worktree.</p></div>
+      </div>
+      <div class="step" style="--c:var(--blue)">
+        <div class="art"><div class="tap" id="tap"><div class="need"><b>Run the migration?</b><small>Ward needs your approval</small><div class="two"><span>Deny</span><span class="y">Approve</span></div></div><div class="ok">✓ Approved</div></div></div>
+        <div class="txt"><span class="k">SIGN IT OFF</span><h3>You only answer the hard bits</h3><p>Approvals and questions land in one place, on your desktop or your phone. Everything else keeps moving.</p></div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="band alt" id="crew">
+<section class="band" id="reel" style="padding-top:0">
   <div class="wrap">
-    <div class="tag" style="--c:var(--peri)">Crew</div>
-    <h2>A crew that hands work off in the open.</h2>
-    <p class="lede">Your agents are plain Claude Code agent files with a name, a job and a pixel face. Type <span class="mono">@scout</span> to hand off a task, and every handoff becomes a thread you can watch, answer and review.</p>
-    <div class="board" id="board"></div>
-    <div class="receipt">
-      <div><img src="assets/ward.png" alt=""><span><b>Handed to Ward</b> <em>· Security review of the checkout change</em></span></div>
-      <div><img src="assets/pixel.png" alt=""><span><b>Handed to Pixel</b> <em>· Polish the Space header</em></span></div>
+    <h2>Everything a crew needs, <em class="s">in one window.</em></h2>
+    <div class="reel">
+      <div class="shot" style="--f:#3b6cf6;--fi:#fff">
+        <div class="stage"><div class="ui"><div class="hd">Space update</div><div class="bd" id="upd"></div></div></div>
+        <div class="cap"><h3>Spaces</h3><p>A home per goal with its own folder, repos, memory and threads. One short update when something changes.</p></div>
+      </div>
+      <div class="shot" style="--f:#a78bfa">
+        <div class="stage"><div class="ui"><div class="hd">Launch tracker<span class="vers"><span>‹</span><b id="vn">v1</b> of 3<span>›</span></span></div><div class="bd"><div class="page"><h4>Launch tracker</h4><small>VZN ships Friday</small><div class="kpis"><div><b id="k1">20%</b><small>Done</small></div><div><b id="k2">6</b><small>Days left</small></div><div><b id="k3">4</b><small>Blockers</small></div></div><div class="bar"><i id="kb" style="width:20%"></i></div></div></div></div></div>
+        <div class="cap"><h3>Artifacts</h3><p>Pages, diagrams and small React apps open beside the chat. Every edit is a version you can step back to.</p></div>
+      </div>
+      <div class="shot" style="--f:#f26b1d">
+        <div class="stage"><div class="ui"><div class="hd">Replay<span class="vers">step <b id="sn">1</b> / 6</span></div><div class="bd"><div class="scrub" id="scrub"><div class="fillb"></div><div class="knob"></div></div><div class="steps" id="steps"></div></div></div></div>
+        <div class="cap"><h3>Session replay</h3><p>Scrub through every step a thread took, see each diff, then fork or rewind from any turn.</p></div>
+      </div>
+      <div class="shot" style="--f:#1fae7a">
+        <div class="stage"><div class="mini-phone"><div class="nt"></div><div class="push" id="push"><img class="px" src="assets/ward.png" alt=""><div><b>Ward needs you</b><small>Approve the migration?</small></div></div><h5>Good evening</h5><div class="s2">2 waiting on you · 1 working</div><div class="tap" style="width:auto;border:0;padding:10px 0 0;background:none" id="tap2"><div class="need"><b>Dark mode toggle</b><small>Needs your approval</small><div class="two"><span>Deny</span><span class="y">Approve</span></div></div><div class="ok">✓ Approved</div></div></div></div>
+        <div class="cap"><h3>Phone companion</h3><p>One alert when an agent needs you. Approve from anywhere while the work runs on your own computer.</p></div>
+      </div>
+      <div class="shot" style="--f:#f5c842">
+        <div class="stage"><div class="ui"><div class="hd">Routines<span class="vers">this week</span></div><div class="bd"><div class="cal" id="cal"></div></div></div></div>
+        <div class="cap"><h3>Routines</h3><p>Schedule work in plain words, like a dependency check every Monday, and it runs while you sleep.</p></div>
+      </div>
+      <div class="shot" style="--f:#f472b6">
+        <div class="stage"><div class="ui"><div class="hd">Plugins &amp; connectors</div><div class="bd" id="plug"></div></div></div>
+        <div class="cap"><h3>Plugins, MCP, memory</h3><p>Claude plugins and MCP connectors in one place, project memory that suggests what to save, and cost per thread.</p></div>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="band" id="artifacts">
-  <div class="wrap split flip">
-    <div class="copy">
-      <div class="tag" style="--c:var(--blue)">Artifacts</div>
-      <h2>Pages, diagrams and apps right beside the chat.</h2>
-      <p class="lede">Ask for a tracker, a diagram or a small React app and it opens next to the conversation. Every edit saves a new version you can step back through.</p>
-      <ul class="facts">
-        <li>Preview or read the code, then flip between versions.</li>
-        <li>Pages can ask Claude for something with one button.</li>
-        <li>Broken page? One click asks Claude to try fixing it.</li>
-      </ul>
-    </div>
-    <div class="shot"><img src="assets/shot-react.webp" alt="A small React app made by Claude, open beside the chat" loading="lazy" width="1800" height="1125"></div>
-  </div>
-</section>
-
-<section class="band alt" id="voice">
-  <div class="wrap split">
-    <div class="copy">
-      <div class="tag" style="--c:var(--orange)">Voice</div>
-      <h2>Talk to it. Watch the words glow in.</h2>
-      <p class="lede">Hold the mic and dictate straight into the composer while a pixel meter dances to your voice. Speech can run fully on your machine.</p>
-    </div>
-    <div class="voice">
-      <p id="said">Can you add a dark mode toggle to the settings page <span>and make it remember my choice</span></p>
-      <div class="vrow"><span>+ Opus · High</span><span class="rec"><i></i><span class="mono">0:07</span><b>✓</b></span></div>
-      <div class="eq" id="eq"></div>
-    </div>
-  </div>
-</section>
-
-<section class="band" id="phone">
-  <div class="wrap split flip">
-    <div class="copy">
-      <div class="tag" style="--c:var(--green)">Phone companion</div>
-      <h2>Your crew taps you on the shoulder.</h2>
-      <p class="lede">Pair your phone with your computer and get one alert when an agent needs approval or has a question. Approve, deny or answer from wherever you are, while the work keeps running at home.</p>
-      <ul class="facts" style="--c:var(--green)">
-        <li>Talks to your own computer over Tailscale. No VZN cloud in between.</li>
-        <li>One push per event, not a flood.</li>
-        <li>Spaces, recent chats and a New chat button in your pocket.</li>
-      </ul>
-    </div>
-    <div class="phone" aria-label="VZN on a phone">
-      <div class="notch"></div>
-      <div class="push"><img src="assets/ward.png" alt=""><div><b>Ward needs your approval</b><small>Run database migration on staging</small></div></div>
-      <h5>Good evening</h5>
-      <div class="sub">2 waiting on you · 1 working</div>
-      <div class="faces"><span><img src="assets/atlas.png" alt=""></span><span><img src="assets/scout.png" alt=""></span><span><img src="assets/pixel.png" alt=""></span><span><img src="assets/forge.png" alt=""></span><span><img src="assets/quill.png" alt=""></span></div>
-      <div class="plabel">NEEDS YOU</div>
-      <div class="need"><b>Dark mode toggle in settings</b><small>Needs your approval · Mobile polish</small><div class="two"><span>Deny</span><span>Approve</span></div></div>
-      <div class="plabel">WORKING</div>
-      <div class="working"><img src="assets/forge.png" alt=""><div>Refactor onboarding flow<small>Forge · Mobile polish</small></div></div>
-    </div>
-  </div>
-</section>
-
-<section class="band alt" id="more">
+<section class="band" id="crew" style="padding-top:0">
   <div class="wrap">
-    <div class="split" style="align-items:end">
-      <div><div class="tag" style="--c:var(--cyan)">And the rest</div><h2>Everything else you reach for daily.</h2></div>
-      <div class="shot"><img src="assets/shot-replay.webp" alt="Session replay scrubbing through the steps of a thread" width="1800" height="1125" style="aspect-ratio:16/6;object-fit:cover;object-position:top"></div>
-    </div>
-    <div class="more">
-      <div style="--c:var(--blue)"><h3>Session replay</h3><p>Scrub through every step of a thread, see each diff, then fork or rewind from any turn.</p></div>
-      <div style="--c:var(--gold)"><h3>Routines</h3><p>Scheduled tasks on a board and a calendar that run while you sleep.</p></div>
-      <div style="--c:var(--peri)"><h3>Workflows</h3><p>Reusable multi-step recipes your crew can run on demand.</p></div>
-      <div style="--c:var(--green)"><h3>Smart memory</h3><p>Claude suggests what to remember about a project and you tap Save.</p></div>
-      <div style="--c:var(--pink)"><h3>Plugins and MCP</h3><p>Claude plugins, marketplaces and MCP connectors managed in one place.</p></div>
-      <div style="--c:var(--orange)"><h3>Cost per thread</h3><p>See what each thread and each crew member spent on the Usage page.</p></div>
-      <div style="--c:var(--cyan)"><h3>Remote mode</h3><p>Work on another paired computer over Tailscale from the same window.</p></div>
-      <div style="--c:var(--red)"><h3>Mods</h3><p>Ask Claude to build a panel or dashboard and drop it into your sidebar.</p></div>
-    </div>
+    <h2>Meet the crew. <em class="s">Or draw your own.</em></h2>
+    <p class="sub">Each agent is a plain Claude Code agent file with a name, a job and a pixel face. Mention one in any chat to hand it work.</p>
+    <div class="crew" id="crewgrid"></div>
+    <p class="own">Agents live in <code>~/.claude/agents</code>, so the ones you already have show up too.</p>
   </div>
 </section>
 
-<section class="band" id="private">
-  <div class="wrap trust">
-    <div>
-      <div class="tag" style="--c:var(--green)">Yours, locally</div>
-      <h2>Your Claude, your machine.</h2>
-      <p class="lede">VZN drives the official <span class="mono">claude</span> CLI you already use. Your plan, your sign-in, your files.</p>
+<section class="band" id="price" style="padding-top:0">
+  <div class="wrap price">
+    <div class="ticket">
+      <img class="px peek" src="assets/atlas.png" alt="">
+      <div class="amt">$0 <em class="s">forever</em></div>
+      <ul><li>Every feature, no account</li><li>Mac (Apple Silicon) and Windows</li><li>Updates install themselves</li><li>Bring your own Claude plan</li></ul>
+      <a class="btn" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download for Mac</a>
+      <a class="btn" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download for Windows</a>
     </div>
     <div>
-      <div class="term"><span class="c"># one-time setup</span><br><span class="b">$</span> claude auth login<br><span class="g">✓</span> Signed in. Open VZN and start a Space.<br><span class="c"># everything VZN keeps lives here</span><br><span class="b">$</span> ls ~/.vzn</div>
-      <div class="pairs">
-        <div><b>No token reuse</b><p>VZN starts the real claude binary and never reads its sign-in token.</p></div>
+      <h2>Your Claude, <em class="s">your machine.</em></h2>
+      <p class="sub">VZN starts the official <span class="mono">claude</span> CLI on your computer. Your plan, your sign-in and your files stay where they are.</p>
+      <div class="facts">
+        <div><b>No token reuse</b><p>VZN never reads or reuses Claude Code's sign-in token.</p></div>
         <div><b>No analytics</b><p>Nothing about how you use VZN leaves your computer.</p></div>
-        <div><b>Auto-updates</b><p>New versions install themselves on Mac and Windows.</p></div>
-        <div><b>Free</b><p>Bring your own Claude subscription. VZN costs nothing.</p></div>
+        <div><b>Your data folder</b><p>Chats, Spaces and settings live in <span class="mono">~/.vzn</span>.</p></div>
+        <div><b>Remote when you want</b><p>Phone and other computers connect to yours over Tailscale.</p></div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="band final">
-  <div class="wrap">
+<section class="band" id="faq" style="padding-top:0">
+  <div class="wrap faq">
+    <h2>Questions</h2>
     <div>
-      <h2>Hire the crew. It's free.</h2>
-      <div class="row">
-        <a class="btn primary" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download for Mac</a>
-        <a class="btn" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download for Windows</a>
-      </div>
+      <details><summary>What do I need before installing?</summary><p>Claude Code installed and signed in with your Claude plan (run <span class="mono">claude auth login</span> once). VZN uses that same sign-in.</p></details>
+      <details><summary>Does it cost anything?</summary><p>No. VZN is free. Your usage counts against your own Claude plan, and the Usage page shows what each thread and crew member spent.</p></details>
+      <details><summary>Which computers does it run on?</summary><p>Macs with Apple Silicon and Windows x64. The phone companion works from any phone browser that can reach your computer over Tailscale.</p></details>
+      <details><summary>Can my agents step on each other's work?</summary><p>No. Each thread in a Space gets its own fresh worktree on its own branch, so parallel work never collides.</p></details>
+      <details><summary>Windows says the app is from an unknown publisher.</summary><p>The Windows build isn't code-signed yet. Choose More info, then Run anyway. Updates after that install on their own.</p></details>
     </div>
-    <div class="lineup" aria-hidden="true"><img src="assets/scout.png" alt=""><img src="assets/sage.png" alt=""><img class="big" src="assets/atlas.png" alt=""><img src="assets/quill.png" alt=""><img src="assets/ward.png" alt=""></div>
+  </div>
+</section>
+
+<section class="band end">
+  <div class="wrap">
+    <h2>Hire the crew. <em class="s">It's free.</em></h2>
+    <div class="cta" style="margin-top:0">
+      <a class="btn w" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download for Mac</a>
+      <a class="btn" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download for Windows</a>
+    </div>
+    <div class="floor" aria-hidden="true"><img class="px" src="assets/scout.png" alt=""><img class="px" src="assets/sage.png" alt=""><img class="px" src="assets/pixel.png" alt=""><img class="px big" src="assets/atlas.png" alt=""><img class="px" src="assets/quill.png" alt=""><img class="px" src="assets/forge.png" alt=""><img class="px" src="assets/ward.png" alt=""></div>
   </div>
 </section>
 
@@ -426,45 +386,85 @@ footer .sp{margin-left:0}
   <span><b style="color:var(--ink)">VZN</b> by <a href="https://pxlvzn.in">PXLVZN</a></span>
   <a href="https://github.com/YuvrajxGarg/vzn">GitHub</a>
   <a href="https://github.com/YuvrajxGarg/vzn/releases">Release notes</a>
-  <span class="sp">Needs Claude Code and a Claude plan.</span>
+  <span class="r">Needs Claude Code and a Claude plan.</span>
 </div></footer>
 
 <script>
 {
-const C=['#5b9dff','#5b9dff','#a78bfa','#a78bfa','#34d399'];
-const L=['10001 11111 10001','10001 00010 11001','01010 00100 10101','01010 01000 10011','00100 11111 10001'];
-const fix=s=>s.split(' ').join('0');
-const rows=L.map(fix);
-document.getElementById('word').innerHTML=rows.map((row,r)=>row.split('').map((v,c)=>v==='1'?`<i style="background:${C[r]};animation-delay:${c*30+r*70}ms"></i>`:'<i style="visibility:hidden"></i>').join('')).join('');
-document.getElementById('mini').innerHTML=rows.map((row,r)=>row.split('').map(v=>`<i style="background:${v==='1'?C[r]:'transparent'}"></i>`).join('')).join('');
-
-const crew=[['scout','Scout','Digs up docs and answers',58],['sage','Sage','Plans the work before it starts',66],['pixel','Pixel','Makes the UI look right',66],['atlas','Atlas','Leads the crew and hands out tasks',96],['quill','Quill','Writes copy, docs and notes',62],['forge','Forge','Builds and fixes the code',58],['ward','Ward','Reviews for bugs and security',66]];
-const el=document.getElementById('crew');
-el.innerHTML=crew.map(([f,n,j,h])=>`<button class="mate${f==='atlas'?' lead':''}" style="--h:${h}px" aria-label="${n}: ${j}"><span class="bubble">${j}</span><img src="assets/${f}.png" alt=""><span>${n.toUpperCase()}</span></button>`).join('');
-el.querySelectorAll('.mate').forEach(b=>b.addEventListener('click',()=>{const on=b.classList.contains('on');el.querySelectorAll('.mate').forEach(x=>x.classList.remove('on'));if(!on)b.classList.add('on')}));
-
-const face=f=>`<img src="assets/${f}.png" alt="">`;
-const you='<span class="you">YOU</span>';
-const cols=[
- ['01 HANDED OFF','var(--blue)',[['TASK-11','Write the launch announcement',[you,'quill'],'Waiting to start']]],
- ['02 WORKING','var(--gold)',[['TASK-10','Launch the pricing page',['atlas','forge'],'Editing PricingTable.tsx',2],['TASK-9','Research competitor pricing',['atlas','scout'],'Searching the web',3]]],
- ['03 NEEDS YOU','var(--orange)',[['TASK-7','Security review of checkout',['atlas','ward'],'Waiting for your answer','Approve']]],
- ['04 REVIEW','var(--peri)',[['TASK-5','Fix the flaky checkout test',[you,'forge'],'PR #42 · open','Merge'],['TASK-4','Summarise this week’s feedback',[you,'sage'],'Ready for review']]],
- ['05 SHIPPED','var(--green)',[['TASK-2','Find three pixel icon packs',[you,'pixel'],'Done'],['TASK-1','Upgrade the router',[you,'forge'],'PR #38 · merged']]]
-];
-document.getElementById('board').innerHTML=cols.map(([t,c,ts])=>`<div class="col" style="--c:${c}"><h4><span>${t}</span><span>${ts.length}</span></h4>${ts.map(([id,title,[a,b],st,x])=>`<div class="task"><div class="id">${id}</div><b>${title}</b><div class="who">${a.startsWith('<')?a:face(a)} → ${face(b)} ${b[0].toUpperCase()+b.slice(1)}</div><div class="st">${st}</div>${typeof x==='number'?`<div class="prog">${[1,2,3,4].map(i=>`<i class="${i<=x?'f':''}"></i>`).join('')}</div>`:x?`<span class="act">${x}</span>`:''}</div>`).join('')}</div>`).join('');
-
-const eq=document.getElementById('eq');
-const N=40,H=9;
-eq.innerHTML=Array.from({length:N},()=>`<div>${'<i></i>'.repeat(H)}</div>`).join('');
-const bars=[...eq.children];
-const tone=i=>i<N*.33?'#a78bfa':i<N*.7?'#f59e3b':'#f472b6';
-const paint=t=>bars.forEach((b,i)=>{const x=(i-N/2)/(N/4);const lvl=Math.round(Math.max(0,(Math.exp(-x*x)*0.8+0.25*Math.sin(i*1.7+t))*H));[...b.children].forEach((c,k)=>{c.className=k<lvl?'on':'';c.style.setProperty('--c',tone(i))})});
-paint(0);
+const $=id=>document.getElementById(id);
+const face=(f,c='')=>`<img class="px ${c}" src="assets/${f}.png" alt="">`;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let timer=null,t=0;
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!reduce&&!timer){timer=setInterval(()=>paint(t+=0.9),140)}else if(!e.isIntersecting&&timer){clearInterval(timer);timer=null}}));
-io.observe(eq);
+
+const tasks=[
+ {f:'forge',t:'Build the onboarding flow',s:'Forge · working',c:'var(--blue)',b:'feat/onboarding',d:'+214 −12',l:'Editing OnboardingSteps.tsx'},
+ {f:'pixel',t:'Polish the landing page hero',s:'Pixel · working',c:'var(--peri)',b:'feat/hero',d:'+86 −40',l:'Checking the layout at 390px'},
+ {f:'ward',t:'Security review of checkout',s:'Ward · needs you',c:'var(--orange)',b:'review/checkout',d:'0 files',l:'Waiting for your approval'},
+ {f:'scout',t:'Find three pixel icon packs',s:'Scout · done',c:'var(--green)',b:'research/icons',d:'3 links',l:'Done · all CC licensed'}
+];
+$('stack').innerHTML=tasks.map((k,i)=>`<div class="row" style="--c:${k.c}"><div class="top">${face(k.f)}<span class="t">${k.t}</span><span class="st">${k.s}</span></div><div class="more"><div><div class="meta"><span>${k.b}</span><span><span class="add">${k.d.split(' ')[0]}</span> ${k.d.split(' ')[1]?`<span class="del">${k.d.split(' ')[1]}</span>`:''}</span></div><div class="dots">${Array.from({length:32},(_,j)=>`<i style="--i:${j}"></i>`).join('')}</div><div class="log">› ${k.l}</div></div></div></div>`).join('');
+const rows=[...$('stack').children];
+const toasts=[
+ {f:'forge',t:'Forge finished a thread',s:'Tests 48/48 passed',c:'var(--green)',n:4},
+ {f:'ward',t:'Ward needs your approval',s:'Run the database migration?',c:'var(--orange)',n:2},
+ {f:'pixel',t:'Pixel opened PR #61',s:'Polish the landing page hero',c:'var(--peri)',n:3},
+ {f:'atlas',t:'Atlas split your goal',s:'4 threads, 4 branches',c:'var(--blue)',n:4}
+];
+
+const words='Ship the new onboarding flow and get the landing page live by Friday';
+const mkEq=(el,n,h)=>{el.innerHTML=Array.from({length:n},()=>`<div>${'<i></i>'.repeat(h)}</div>`).join('');return [...el.children]};
+const eqb=mkEq($('eq1'),36,8);
+const paintEq=(bars,t,h,tone)=>bars.forEach((b,i)=>{const n=bars.length,x=(i-n/2)/(n/4);const lvl=Math.round(Math.max(0,(Math.exp(-x*x)*.8+.25*Math.sin(i*1.7+t))*h));[...b.children].forEach((c,k)=>{c.className=k<lvl?'on':'';if(tone)c.style.setProperty('--c',tone(i))})});
+const tone=i=>i<12?'#a78bfa':i<26?'#f59e3b':'#f472b6';
+
+const sp=[['atlas',50,22,1],['forge',14,80],['pixel',38,84],['ward',62,84],['scout',86,80]];
+$('split').innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none">${sp.slice(1).map(([f,x,y])=>`<path d="M50 47 C50 62 ${x} 52 ${x} 68" fill="none" stroke="#a78bfa" stroke-width=".8" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" style="stroke-width:2px"/>`).join('')}</svg>`+sp.map(([f,x,y,l])=>`<div class="n ${l?'lead':''}" style="left:${x}%;top:${y}%">${face(f)}<span>${f.toUpperCase()}</span></div>`).join('');
+
+const upd=[['scout','Pricing copy',['Working','Needs you'],['var(--blue)','var(--orange)']],['forge','Onboarding flow',['Working','Done'],['var(--blue)','var(--green)']],['pixel','Landing hero',['Queued','Working'],['var(--mute)','var(--blue)']],['ward','Lighthouse pass',['Working','Failed'],['var(--blue)','var(--red)']]];
+$('upd').innerHTML=upd.map(([f,t])=>`<div class="ur">${face(f)}<span>${t}</span><span class="chip"></span></div>`).join('');
+const updChips=[...$('upd').querySelectorAll('.chip')];
+
+const steps=[['Read package.json','var(--blue)'],['Thinking','var(--mute)'],['Edit src/math.ts','var(--green)'],['vp test run','var(--orange)'],['Edit src/scores.ts','var(--green)'],['Done','var(--green)']];
+$('steps').innerHTML=steps.map(([s,c])=>`<div style="--c:${c}"><i></i>${s}</div>`).join('');
+$('scrub').insertAdjacentHTML('beforeend',steps.map(([s,c],i)=>`<span class="m" style="--c:${c};left:${8+i*16.8}%"></span>`).join(''));
+const stepEls=[...$('steps').children];
+
+const days=['M','T','W','T','F','S','S'];
+const ev=[['var(--blue)'],[],['var(--green)','var(--peri)'],[],['var(--blue)','var(--orange)'],[],['var(--pink)']];
+$('cal').innerHTML=days.map(d=>`<span>${d}</span>`).join('')+ev.map((e,i)=>`<div class="${i===4?'today':''}">${e.map(c=>`<i style="--c:${c}"></i>`).join('')}</div>`).join('');
+
+const plugs=[['Linear','MCP · connected','var(--green)'],['Figma','Plugin · connected','var(--green)'],['Supabase','MCP · connecting','var(--gold)'],['Memory','3 suggestions to save','var(--peri)']];
+$('plug').innerHTML=plugs.map(([n,s,c])=>`<div class="ur" style="grid-template-columns:10px minmax(0,1fr) auto"><i style="width:8px;height:8px;border-radius:2px;background:${c}"></i><span><b style="font-weight:500">${n}</b> <span style="color:var(--mute)">${s}</span></span><span></span></div>`).join('');
+
+const crew=[['atlas','Atlas','LEAD','Splits goals, hands out threads',92,'var(--gold)'],['scout','Scout','RESEARCH','@scout compare three icon packs',62,'var(--blue)'],['sage','Sage','ANALYST','@sage summarise this week’s feedback',72,'var(--peri)'],['pixel','Pixel','DESIGN','@pixel tidy the settings page',72,'var(--pink)'],['quill','Quill','WRITER','@quill draft the release notes',66,'var(--green)'],['forge','Forge','BUILDER','@forge fix the flaky test',62,'var(--orange)'],['ward','Ward','SECURITY','@ward review the checkout change',72,'var(--cyan)']];
+$('crewgrid').innerHTML=crew.map(([f,n,r,p,h,c])=>`<div class="mate" style="--c:${c};--h:${h}px"><div class="face">${face(f)}</div><b>${n}</b><small>${r}</small><p>${p}</p></div>`).join('');
+
+let t=0;
+const tick=()=>{
+  const a=t%4;
+  rows.forEach((r,i)=>{if(i===a){r.classList.remove('on');void r.offsetWidth;r.classList.add('on')}else r.classList.remove('on')});
+  const k=toasts[a];
+  const el=$('toast');el.classList.add('out');
+  setTimeout(()=>{el.innerHTML=`${face(k.f)}<div><b>${k.t}</b><small>${k.s}</small></div><span class="glyph" style="--c:${k.c}">${[0,1,2,3].map(i=>`<i class="${i<k.n?'f':''}"></i>`).join('')}</span>`;el.classList.remove('out')},reduce?0:300);
+  const n=Math.min(words.length,((t%4)+1)*Math.ceil(words.length/3));
+  $('typed').textContent=words.slice(0,n);
+  updChips.forEach((c,i)=>{const s=(t+i)%3===0?1:0;c.textContent=upd[i][2][s];c.style.setProperty('--c',upd[i][3][s])});
+  const v=t%3;$('vn').textContent='v'+(v+1);$('k1').textContent=[20,40,70][v]+'%';$('k2').textContent=[6,4,2][v];$('k3').textContent=[4,2,0][v];$('kb').style.width=[20,40,70][v]+'%';
+  const s=t%6;$('sn').textContent=s+1;stepEls.forEach((e,i)=>e.classList.toggle('on',i===s));const pos=8+s*16.8;$('scrub').querySelector('.knob').style.left=pos+'%';$('scrub').querySelector('.fillb').style.width=pos+'%';
+  ['tap','tap2'].forEach((id,j)=>{const el=$(id),ph=(t+j)%4;el.classList.toggle('done',ph===3);el.querySelector('.y').classList.toggle('press',ph===2)});
+  $('push').classList.toggle('out',t%4===3);
+  t++;
+};
+tick();
+let eqT=0;
+const loop=()=>{paintEq(eqb,eqT+=.9,8,tone)};
+paintEq(eqb,0,8,tone);
+if(!reduce){
+  let iv=null,ev2=null;
+  const start=()=>{if(!iv){iv=setInterval(tick,2600);ev2=setInterval(loop,150)}};
+  const stop=()=>{clearInterval(iv);clearInterval(ev2);iv=ev2=null};
+  document.addEventListener('visibilitychange',()=>document.hidden?stop():start());
+  start();
+}
 }
 </script>
 </body>
