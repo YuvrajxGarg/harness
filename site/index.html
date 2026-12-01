@@ -202,38 +202,41 @@ nav .btn{height:38px;font-size:14px;padding:0 16px}
 .own code{font:13px "Geist Mono",monospace;background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--ink)}
 
 
-/* builder */
-.build{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
-.ed{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,2.4vw,30px)}
-.ed h3{font-size:22px;margin-bottom:4px}
-.ed .hint{color:var(--mute);font-size:13px;margin-bottom:20px}
-.fl{display:block;font-size:12px;color:var(--mute);margin:16px 0 8px}
-.two-in{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ed input{width:100%;height:42px;border-radius:10px;border:1px solid #2e2e38;background:#0d0d11;color:var(--ink);font:16px Geist,sans-serif;padding:0 12px}
-.ed input:focus{outline:2px solid #5b9dff88;border-color:var(--blue)}
-.opts{display:flex;flex-wrap:wrap;gap:8px}
-.opt{width:46px;height:46px;border-radius:11px;border:1px solid #2a2a33;background:#0d0d11;display:grid;place-items:center;cursor:pointer;padding:0;transition:border-color .15s,transform .15s}
-.opt:hover{transform:translateY(-2px)}
-.opt[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
-.opt svg{width:30px;height:auto}
-.sw{width:32px;height:32px;border-radius:9px;border:2px solid transparent;cursor:pointer;padding:0;background:var(--c)}
-.sw[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg) inset}
-.seg{display:inline-flex;background:#0d0d11;border:1px solid #2a2a33;border-radius:10px;padding:3px;flex-wrap:wrap}
-.seg button{border:0;background:none;color:var(--mute);font:500 13px Geist,sans-serif;padding:7px 12px;border-radius:7px;cursor:pointer}
-.seg button[aria-pressed=true]{background:#24242d;color:var(--ink)}
-.rowx{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}
-.prev{border-radius:24px;background:var(--pc);display:flex;flex-direction:column;overflow:hidden;transition:background .3s}
-.prev .big{flex:1;min-height:300px;display:grid;place-items:center;position:relative;background:radial-gradient(#00000018 1.2px,transparent 1.2px) 0 0/16px 16px}
-#bBig{width:100%;display:grid;place-items:center;padding:56px 0 20px}
-.prev .big svg{width:min(190px,46%);height:auto;filter:drop-shadow(0 18px 24px #0004)}
-.prev .tag{position:absolute;left:20px;top:18px;font:12px Silkscreen,monospace;letter-spacing:.08em;background:#0b0b0e;color:#fff;border-radius:99px;padding:5px 11px}
-.prev .shuf{position:absolute;right:16px;top:14px;height:36px;border-radius:10px;border:0;background:#0b0b0e;color:#fff;font:500 13px Geist,sans-serif;padding:0 14px;cursor:pointer}
-.file{background:#0b0b0e;margin:0 14px 14px;border-radius:16px;padding:14px 16px;font:12.5px/1.65 "Geist Mono",monospace;color:#c9c8d4;overflow-x:auto}
-.file .fn{color:var(--mute);margin-bottom:8px;display:block}
-.file .fk{color:var(--blue)}.file .fv{color:var(--green)}
-.say{display:flex;gap:10px;align-items:center;margin:0 14px 14px;background:#0b0b0e;color:#fff;border-radius:14px;padding:10px 12px;font-size:14px}
-.say svg{width:26px;height:auto;flex:none}
-.say b{color:var(--pcl)}
+
+
+
+img[data-a],[data-n]{transition:opacity .2s,transform .25s cubic-bezier(.3,1.4,.5,1)}
+.cswap img[data-a]{opacity:0;transform:scale(.6)}
+.cswap [data-n]{opacity:0}
+.uc{text-transform:uppercase}.lc{text-transform:lowercase}
+
+/* crew pane */
+.cpane{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,5vw,72px);align-items:center}
+.cl{list-style:none;padding:0;margin:30px 0 0;display:grid;gap:16px}
+.cl li{display:grid;grid-template-columns:10px 1fr;gap:4px 14px}
+.cl li::before{content:"";width:8px;height:8px;margin-top:8px;background:var(--peri);grid-row:span 2}
+.cl b{font-weight:600}
+.cl span{color:var(--mute);font-size:15px}
+.cl code{font:13px "Geist Mono",monospace;background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--ink)}
+.pane{background:linear-gradient(170deg,#17171f,#0e0e13);border:1px solid #2a2a35;border-radius:26px;padding:20px;box-shadow:0 40px 120px -40px #a78bfa55}
+.ph{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+.ph b{font-size:18px;font-weight:600}
+.pn{color:var(--mute);font-size:14px}
+.pc{margin-left:auto;font:12px "Geist Mono",monospace;color:var(--mute)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{border:1px solid #2a2a35;background:#0d0d11;color:var(--mute);font:500 13px Geist,sans-serif;border-radius:99px;padding:6px 12px;cursor:pointer;transition:.2s}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#0b0b0e;border-color:var(--ink)}
+.plist{display:grid;gap:6px}
+.pr{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:14px;align-items:center;background:#14141b;border:1px solid #23232d;border-radius:14px;padding:8px 14px 8px 8px}
+.pr .fc{width:48px;height:48px;border-radius:12px;background:#1f1f29;display:grid;place-items:center;overflow:hidden}
+.pr .fc img{max-width:38px;max-height:38px;width:auto;height:auto;image-rendering:pixelated;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s}
+.pr.flip .fc img{transform:scale(.3) translateY(14px);opacity:0}
+.pr .nm{font-weight:500;transition:opacity .25s}
+.pr.flip .nm{opacity:0}
+.pr .nm small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+.pr .lead{font:10px Silkscreen,monospace;color:var(--gold);margin-left:6px;letter-spacing:.06em}
+.stt{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mute);white-space:nowrap}
+.stt i{width:7px;height:7px;border-radius:50%;background:var(--c)}
 
 /* price */
 .price{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,72px);align-items:center}
@@ -274,7 +277,7 @@ footer .r{margin-left:auto}
 
 @media(max-width:1080px){.crew{grid-template-columns:repeat(4,minmax(0,1fr))}.reel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){
-.build{grid-template-columns:minmax(0,1fr)}
+.cpane{grid-template-columns:minmax(0,1fr)}
 .hgrid,.price,.faq{grid-template-columns:minmax(0,1fr)}
 .how{grid-template-columns:minmax(0,1fr)}
 .links{display:none}nav .btn{margin-left:auto}
@@ -314,7 +317,7 @@ footer .r{margin-left:0}
     </div>
     <div class="scene" aria-label="A Space with four threads, each worked on by a crew member">
       <div class="shead"><span class="ic"></span><div><b>Launch week</b><br><small>4 threads · 2 agents working</small></div>
-        <div class="faces"><span><img class="px" src="assets/atlas.png" alt=""></span><span><img class="px" src="assets/forge.png" alt=""></span><span><img class="px" src="assets/pixel.png" alt=""></span><span><img class="px" src="assets/ward.png" alt=""></span></div></div>
+        <div class="faces"><span><img class="px" data-a="0" src="assets/atlas.png" alt=""></span><span><img class="px" data-a="5" src="assets/forge.png" alt=""></span><span><img class="px" data-a="3" src="assets/pixel.png" alt=""></span><span><img class="px" data-a="6" src="assets/ward.png" alt=""></span></div></div>
       <div class="stack" id="stack"></div>
       <div class="toast" id="toast"></div>
     </div>
@@ -332,10 +335,10 @@ footer .r{margin-left:0}
       </div>
       <div class="step" style="--c:var(--peri)">
         <div class="art"><div class="split" id="split"></div></div>
-        <div class="txt"><span class="k">SPLIT IT</span><h3>The crew takes a piece each</h3><p>Atlas breaks the goal into threads and hands each to the right agent, on its own branch and worktree.</p></div>
+        <div class="txt"><span class="k">SPLIT IT</span><h3>The crew takes a piece each</h3><p><span data-n="0">Atlas</span> breaks the goal into threads and hands each to the right agent, on its own branch and worktree.</p></div>
       </div>
       <div class="step" style="--c:var(--blue)">
-        <div class="art clip"><div class="phone" id="ph1"><div class="isl"></div><div class="appr"><div class="ah"><img class="px" src="assets/ward.png" alt=""><b>Ward</b><span class="chip" style="--c:var(--orange)">Needs you</span></div><p>Run the database migration on staging?</p><code>$ pnpm db:migrate --env staging</code><div class="btns"><span>Deny</span><span class="y">Approve</span></div><div class="ok">✓ Approved. Ward is on it.</div></div></div></div>
+        <div class="art clip"><div class="phone" id="ph1"><div class="isl"></div><div class="appr"><div class="ah"><img class="px" data-a="6" src="assets/ward.png" alt=""><b><span data-n="6">Ward</span></b><span class="chip" style="--c:var(--orange)">Needs you</span></div><p>Run the database migration on staging?</p><code>$ pnpm db:migrate --env staging</code><div class="btns"><span>Deny</span><span class="y">Approve</span></div><div class="ok">✓ Approved. <span data-n="6">Ward</span> is on it.</div></div></div></div>
         <div class="txt"><span class="k">SIGN IT OFF</span><h3>You only answer the hard bits</h3><p>Approvals and questions land in one place, on your desktop or your phone. Everything else keeps moving.</p></div>
       </div>
     </div>
@@ -359,7 +362,7 @@ footer .r{margin-left:0}
         <div class="cap"><h3>Session replay</h3><p>Scrub through every step a thread took, see each diff, then fork or rewind from any turn.</p></div>
       </div>
       <div class="shot" style="--f:#1fae7a">
-        <div class="stage" style="display:flex;justify-content:center;align-items:flex-start;overflow:hidden;padding:28px 24px 0;height:320px"><div class="phone" id="ph2"><div class="isl"></div><div class="bn"><img class="px" src="assets/pixel.png" alt=""><div><b>Pixel has a question</b><small>Rounded or square buttons?</small></div><em>now</em></div><h5>Good evening</h5><div class="s2">1 waiting on you · 2 working</div><div class="appr"><div class="ah"><img class="px" src="assets/forge.png" alt=""><b>Forge</b><span class="chip" style="--c:var(--orange)">Needs you</span></div><p>Dark mode toggle is ready. Merge PR #64?</p><div class="btns"><span>Review</span><span class="y">Merge</span></div><div class="ok">✓ Merged</div></div><div class="wk"><img class="px" src="assets/scout.png" alt=""><div>Compare icon packs<small>Scout · working</small></div></div></div></div>
+        <div class="stage" style="display:flex;justify-content:center;align-items:flex-start;overflow:hidden;padding:28px 24px 0;height:320px"><div class="phone" id="ph2"><div class="isl"></div><div class="bn"><img class="px" data-a="3" src="assets/pixel.png" alt=""><div><b><span data-n="3">Pixel</span> has a question</b><small>Rounded or square buttons?</small></div><em>now</em></div><h5>Good evening</h5><div class="s2">1 waiting on you · 2 working</div><div class="appr"><div class="ah"><img class="px" data-a="5" src="assets/forge.png" alt=""><b><span data-n="5">Forge</span></b><span class="chip" style="--c:var(--orange)">Needs you</span></div><p>Dark mode toggle is ready. Merge PR #64?</p><div class="btns"><span>Review</span><span class="y">Merge</span></div><div class="ok">✓ Merged</div></div><div class="wk"><img class="px" data-a="1" src="assets/scout.png" alt=""><div>Compare icon packs<small><span data-n="1">Scout</span> · working</small></div></div></div></div>
         <div class="cap"><h3>Phone companion</h3><p>One alert when an agent needs you. Approve from anywhere while the work runs on your own computer.</p></div>
       </div>
       <div class="shot" style="--f:#f5c842">
@@ -375,35 +378,29 @@ footer .r{margin-left:0}
 </section>
 
 <section class="band" id="crew" style="padding-top:0">
-  <div class="wrap">
-    <h2>Meet the crew. <em class="s">Or draw your own.</em></h2>
-    <p class="sub">Each agent is a plain Claude Code agent file with a name, a job and a pixel face. Mention one in any chat to hand it work.</p>
-    <div class="crew" id="crewgrid"></div>
-    <div class="build" id="builder">
-      <div class="ed">
-        <h3>Make your own agent</h3>
-        <p class="hint">Every choice here is saved to a real Claude Code agent file. Try it.</p>
-        <div class="two-in"><label><span class="fl" style="margin-top:0">Name</span><input id="bName" value="Nova" maxlength="14" autocomplete="off"></label><label><span class="fl" style="margin-top:0">Role</span><input id="bRole" value="Tester" maxlength="18" autocomplete="off"></label></div>
-        <span class="fl">Face</span><div class="opts" id="bFace"></div>
-        <span class="fl">Colour</span><div class="opts" id="bCol"></div>
-        <span class="fl">Shape</span><div class="opts" id="bShape"></div>
-        <span class="fl">On top</span><div class="opts" id="bHat"></div>
-        <div class="rowx"><div><span class="fl">Model</span><div class="seg" id="bModel"></div></div><div><span class="fl">Permissions</span><div class="seg" id="bPerm"></div></div></div>
-      </div>
-      <div class="prev" id="bPrev">
-        <div class="big"><span class="tag" id="bTag"></span><button class="shuf" id="bShuf" type="button">Shuffle</button><div id="bBig"></div></div>
-        <div class="say"><span id="bMini"></span><span>You: <b id="bAt"></b> <span id="bAsk"></span></span></div>
-        <div class="file"><span class="fn" id="bFn"></span><div id="bFile"></div></div>
-      </div>
+  <div class="wrap cpane">
+    <div class="cx">
+      <h2>Your crew, <em class="s">any face you like.</em></h2>
+      <p class="sub">Every agent is a real Claude Code agent file with a name and a job. The face is just a skin, so you can swap the whole crew's look in one click.</p>
+      <ul class="cl">
+        <li><b>Face packs</b><span>Start with the pixel crew, or switch to TV legends, game heroes and more. Jobs stay the same.</span></li>
+        <li><b>Live status</b><span>The crew pane shows who is working, who is idle and who needs you.</span></li>
+        <li><b>Hand off with a mention</b><span>Type <code>@<span class="lc" data-n="5">forge</span></code> in any chat and the task becomes a thread <span data-n="5">Forge</span> works on.</span></li>
+        <li><b>Draw your own</b><span>Pick a face, colour and style, or let Claude design one. Your agents in <code>~/.claude/agents</code> show up too.</span></li>
+      </ul>
     </div>
-    <p class="own">Agents live in <code>~/.claude/agents</code>, so the ones you already have show up too.</p>
+    <div class="pane" id="pane" aria-label="The crew pane cycling through face packs">
+      <div class="ph"><b>Crew</b><span class="pn" id="pn"></span><span class="pc" id="pc"></span></div>
+      <div class="tabs" id="tabs"></div>
+      <div class="plist" id="plist"></div>
+    </div>
   </div>
 </section>
 
 <section class="band" id="price" style="padding-top:0">
   <div class="wrap price">
     <div class="ticket">
-      <img class="px peek" src="assets/atlas.png" alt="">
+      <img class="px peek" data-a="0" src="assets/atlas.png" alt="">
       <div class="amt">$0 <em class="s">forever</em></div>
       <ul><li>Every feature, no account</li><li>Mac (Apple Silicon) and Windows</li><li>Updates install themselves</li><li>Bring your own Claude plan</li></ul>
       <a class="btn" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download for Mac</a>
@@ -442,7 +439,7 @@ footer .r{margin-left:0}
       <a class="btn w" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download for Mac</a>
       <a class="btn" href="https://github.com/YuvrajxGarg/vzn/releases/latest">Download for Windows</a>
     </div>
-    <div class="floor" aria-hidden="true"><img class="px" src="assets/scout.png" alt=""><img class="px" src="assets/sage.png" alt=""><img class="px" src="assets/pixel.png" alt=""><img class="px big" src="assets/atlas.png" alt=""><img class="px" src="assets/quill.png" alt=""><img class="px" src="assets/forge.png" alt=""><img class="px" src="assets/ward.png" alt=""></div>
+    <div class="floor" aria-hidden="true"><img class="px" data-a="1" src="assets/scout.png" alt=""><img class="px" data-a="2" src="assets/sage.png" alt=""><img class="px" data-a="3" src="assets/pixel.png" alt=""><img class="px big" data-a="0" src="assets/atlas.png" alt=""><img class="px" data-a="4" src="assets/quill.png" alt=""><img class="px" data-a="5" src="assets/forge.png" alt=""><img class="px" data-a="6" src="assets/ward.png" alt=""></div>
   </div>
 </section>
 
@@ -454,24 +451,46 @@ footer .r{margin-left:0}
 </div></footer>
 
 <script>
+window.VZNC=(()=>{
+ const packs=[
+  ['Pixel crew','',[['atlas','Atlas','Atlas'],['scout','Scout','Scout'],['sage','Sage','Sage'],['pixel','Pixel','Pixel'],['quill','Quill','Quill'],['forge','Forge','Forge'],['ward','Ward','Ward']]],
+  ['TV legends','faces/',[['homelander','Homelander','Homelander'],['batman','Batman','Batman'],['sherlock','Sherlock Holmes','Sherlock'],['tony','Tony Stark','Tony'],['saul','Saul Goodman','Saul'],['walter','Walter White','Walter'],['kratos','Kratos','Kratos']]],
+  ['Game heroes','faces/',[['arthur','Arthur Morgan','Arthur'],['lara','Lara Croft','Lara'],['aloy','Aloy','Aloy'],['ellie','Ellie','Ellie'],['drake','Nathan Drake','Drake'],['joel','Joel','Joel'],['geralt','Geralt','Geralt']]],
+  ['Crime bosses','faces/',[['vito','Vito Corleone','Vito'],['harvey','Harvey Specter','Harvey'],['michael','Michael Corleone','Michael'],['edna','Edna Mode','Edna'],['shelby','Thomas Shelby','Shelby'],['gus','Gus Fring','Gus'],['mike','Mike Ehrmantraut','Mike']]],
+  ['Legends','faces/',[['fury','Nick Fury','Fury'],['strange','Doctor Strange','Strange'],['profx','Professor X','Xavier'],['miles','Miles Morales','Miles'],['yoda','Yoda','Yoda'],['optimus','Optimus Prime','Optimus'],['cap','Captain America','Cap']]]
+ ];
+ let cur=0;
+ const src=i=>`assets/${packs[cur][1]}${packs[cur][2][i][0]}.png`;
+ const name=i=>packs[cur][2][i][2];
+ const set=i=>{if(i===cur)return;document.body.classList.add('cswap');setTimeout(()=>{cur=i;
+   document.querySelectorAll('img[data-a]').forEach(el=>{el.src=src(+el.dataset.a)});
+   document.querySelectorAll('[data-n]').forEach(el=>{el.textContent=name(+el.dataset.n)});
+   document.body.classList.remove('cswap')},220)};
+ packs.forEach(p=>p[2].forEach(([f])=>{const im=new Image();im.src=`assets/${p[1]}${f}.png`}));
+ return {packs,src,name,set,get cur(){return cur}};
+})();
+</script>
+<script>
 {
 const $=id=>document.getElementById(id);
-const face=(f,c='')=>`<img class="px ${c}" src="assets/${f}.png" alt="">`;
+const RI={atlas:0,scout:1,sage:2,pixel:3,quill:4,forge:5,ward:6};
+const face=(f,c='')=>`<img class="px ${c}" data-a="${RI[f]}" src="${VZNC.src(RI[f])}" alt="">`;
+const nm=i=>`<span data-n="${i}">${VZNC.name(i)}</span>`;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const tasks=[
- {f:'forge',t:'Build the onboarding flow',s:'Forge · working',c:'var(--blue)',b:'feat/onboarding',d:'+214 −12',l:'Editing OnboardingSteps.tsx'},
- {f:'pixel',t:'Polish the landing page hero',s:'Pixel · working',c:'var(--peri)',b:'feat/hero',d:'+86 −40',l:'Checking the layout at 390px'},
- {f:'ward',t:'Security review of checkout',s:'Ward · needs you',c:'var(--orange)',b:'review/checkout',d:'0 files',l:'Waiting for your approval'},
- {f:'scout',t:'Find three pixel icon packs',s:'Scout · done',c:'var(--green)',b:'research/icons',d:'3 links',l:'Done · all CC licensed'}
+ {f:'forge',t:'Build the onboarding flow',s:nm(5)+' · working',c:'var(--blue)',b:'feat/onboarding',d:'+214 −12',l:'Editing OnboardingSteps.tsx'},
+ {f:'pixel',t:'Polish the landing page hero',s:nm(3)+' · working',c:'var(--peri)',b:'feat/hero',d:'+86 −40',l:'Checking the layout at 390px'},
+ {f:'ward',t:'Security review of checkout',s:nm(6)+' · needs you',c:'var(--orange)',b:'review/checkout',d:'0 files',l:'Waiting for your approval'},
+ {f:'scout',t:'Find three pixel icon packs',s:nm(1)+' · done',c:'var(--green)',b:'research/icons',d:'3 links',l:'Done · all CC licensed'}
 ];
 $('stack').innerHTML=tasks.map((k,i)=>`<div class="row" style="--c:${k.c}"><div class="top">${face(k.f)}<span class="t">${k.t}</span><span class="st">${k.s}</span></div><div class="more"><div><div class="meta"><span>${k.b}</span><span><span class="add">${k.d.split(' ')[0]}</span> ${k.d.split(' ')[1]?`<span class="del">${k.d.split(' ')[1]}</span>`:''}</span></div><div class="dots">${Array.from({length:32},(_,j)=>`<i style="--i:${j}"></i>`).join('')}</div><div class="log">› ${k.l}</div></div></div></div>`).join('');
 const rows=[...$('stack').children];
 const toasts=[
- {f:'forge',t:'Forge finished a thread',s:'Tests 48/48 passed',c:'var(--green)',n:4},
- {f:'ward',t:'Ward needs your approval',s:'Run the database migration?',c:'var(--orange)',n:2},
- {f:'pixel',t:'Pixel opened PR #61',s:'Polish the landing page hero',c:'var(--peri)',n:3},
- {f:'atlas',t:'Atlas split your goal',s:'4 threads, 4 branches',c:'var(--blue)',n:4}
+ {f:'forge',t:nm(5)+' finished a thread',s:'Tests 48/48 passed',c:'var(--green)',n:4},
+ {f:'ward',t:nm(6)+' needs your approval',s:'Run the database migration?',c:'var(--orange)',n:2},
+ {f:'pixel',t:nm(3)+' opened PR #61',s:'Polish the landing page hero',c:'var(--peri)',n:3},
+ {f:'atlas',t:nm(0)+' split your goal',s:'4 threads, 4 branches',c:'var(--blue)',n:4}
 ];
 
 const words='Ship the new onboarding flow and get the landing page live by Friday';
@@ -481,7 +500,7 @@ const paintEq=(bars,t,h,tone)=>bars.forEach((b,i)=>{const n=bars.length,x=(i-n/2
 const tone=i=>i<12?'#a78bfa':i<26?'#f59e3b':'#f472b6';
 
 const sp=[['atlas',50,22,1],['forge',14,80],['pixel',38,84],['ward',62,84],['scout',86,80]];
-$('split').innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none">${sp.slice(1).map(([f,x,y])=>`<path d="M50 47 C50 62 ${x} 52 ${x} 68" fill="none" stroke="#a78bfa" stroke-width=".8" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" style="stroke-width:2px"/>`).join('')}</svg>`+sp.map(([f,x,y,l])=>`<div class="n ${l?'lead':''}" style="left:${x}%;top:${y}%">${face(f)}<span>${f.toUpperCase()}</span></div>`).join('');
+$('split').innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none">${sp.slice(1).map(([f,x,y])=>`<path d="M50 47 C50 62 ${x} 52 ${x} 68" fill="none" stroke="#a78bfa" stroke-width=".8" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" style="stroke-width:2px"/>`).join('')}</svg>`+sp.map(([f,x,y,l])=>`<div class="n ${l?'lead':''}" style="left:${x}%;top:${y}%">${face(f)}<span class="uc" data-n="${RI[f]}">${VZNC.name(RI[f])}</span></div>`).join('');
 
 const upd=[['scout','Pricing copy',['Working','Needs you'],['var(--blue)','var(--orange)']],['forge','Onboarding flow',['Working','Done'],['var(--blue)','var(--green)']],['pixel','Landing hero',['Queued','Working'],['var(--mute)','var(--blue)']],['ward','Lighthouse pass',['Working','Failed'],['var(--blue)','var(--red)']]];
 $('upd').innerHTML=upd.map(([f,t])=>`<div class="ur">${face(f)}<span>${t}</span><span class="chip"></span></div>`).join('');
@@ -499,8 +518,6 @@ $('cal').innerHTML=days.map(d=>`<span>${d}</span>`).join('')+ev.map((e,i)=>`<div
 const plugs=[['Linear','MCP · connected','var(--green)'],['Figma','Plugin · connected','var(--green)'],['Supabase','MCP · connecting','var(--gold)'],['Memory','3 suggestions to save','var(--peri)']];
 $('plug').innerHTML=plugs.map(([n,s,c])=>`<div class="ur" style="grid-template-columns:10px minmax(0,1fr) auto"><i style="width:8px;height:8px;border-radius:2px;background:${c}"></i><span><b style="font-weight:500">${n}</b> <span style="color:var(--mute)">${s}</span></span><span></span></div>`).join('');
 
-const crew=[['atlas','Atlas','LEAD','Splits goals, hands out threads',92,'var(--gold)'],['scout','Scout','RESEARCH','@scout compare three icon packs',62,'var(--blue)'],['sage','Sage','ANALYST','@sage summarise this week’s feedback',72,'var(--peri)'],['pixel','Pixel','DESIGN','@pixel tidy the settings page',72,'var(--pink)'],['quill','Quill','WRITER','@quill draft the release notes',66,'var(--green)'],['forge','Forge','BUILDER','@forge fix the flaky test',62,'var(--orange)'],['ward','Ward','SECURITY','@ward review the checkout change',72,'var(--cyan)']];
-$('crewgrid').innerHTML=crew.map(([f,n,r,p,h,c])=>`<div class="mate" style="--c:${c};--h:${h}px"><div class="face">${face(f)}</div><b>${n}</b><small>${r}</small><p>${p}</p></div>`).join('');
 
 let t=0;
 const tick=()=>{
@@ -508,7 +525,7 @@ const tick=()=>{
   rows.forEach((r,i)=>{if(i===a){r.classList.remove('on');void r.offsetWidth;r.classList.add('on')}else r.classList.remove('on')});
   const k=toasts[a];
   const el=$('toast');el.classList.add('out');
-  setTimeout(()=>{el.innerHTML=`${face(k.f)}<div><b>${k.t}</b><small>${k.s}</small></div><span class="glyph" style="--c:${k.c}">${[0,1,2,3].map(i=>`<i class="${i<k.n?'f':''}"></i>`).join('')}</span>`;el.classList.remove('out')},reduce?0:300);
+  setTimeout(()=>{el.innerHTML=`${face(k.f)}<div><b>${k.t}</b><small>${k.s}</small></div><span class="glyph" style="--c:${k.c}">${[0,1,2,3].map(i=>`<i class="${i<k.n?'f':''}"></i>`).join('')}</span>`;el.querySelectorAll('[data-n]').forEach(e=>{e.textContent=VZNC.name(+e.dataset.n)});el.classList.remove('out')},reduce?0:300);
   const n=Math.min(words.length,((t%4)+1)*Math.ceil(words.length/3));
   $('typed').textContent=words.slice(0,n);
   updChips.forEach((c,i)=>{const s=(t+i)%3===0?1:0;c.textContent=upd[i][2][s];c.style.setProperty('--c',upd[i][3][s])});
@@ -530,80 +547,30 @@ if(!reduce){
 }
 }
 
-/* agent builder */
+
+/* crew pane */
 {
-const W=16,H=20,cols=['#f5c842','#f59e3b','#f87171','#f472b6','#a78bfa','#5b9dff','#5fd3e6','#34d399'];
-const mix=(h,t,a)=>{const n=x=>parseInt(h.slice(x,x+2),16),r=[1,3,5].map(n);const k=t==='w'?255:0;return '#'+r.map(v=>Math.round(v+(k-v)*a).toString(16).padStart(2,'0')).join('')};
-const shapes={
- blob:(x,y)=>((x-7.5)/7)**2+((y-12)/7.6)**2<=1,
- box:(x,y)=>x>=1&&x<=14&&y>=5&&y<=19&&!((x===1||x===14)&&(y===5||y===19)),
- ghost:(x,y)=>y<=12?(x-7.5)**2+(y-12)**2<=6.9**2:(x>=1&&x<=14&&(y<=18||[1,2,5,6,9,10,13,14].includes(x))),
- drop:(x,y)=>y>=10?((x-7.5)/6.9)**2+((y-13.6)/6.2)**2<=1:Math.abs(x-7.5)<=(y-3.2)*1.02
-};
-const E={
- happy:[[5,11],[5,12],[10,11],[10,12],[5,14],[6,15],[7,15],[8,15],[9,15],[10,14]],
- grin:[[5,11],[5,12],[10,11],[10,12],[5,14],[6,14],[7,14],[8,14],[9,14],[10,14],[6,15],[7,15],[8,15],[9,15]],
- cool:[[3,11],[4,11],[5,11],[6,11],[7,11],[8,11],[9,11],[10,11],[11,11],[12,11],[4,12],[5,12],[6,12],[9,12],[10,12],[11,12],[6,15],[7,15],[8,15],[9,15]],
- wink:[[5,11],[5,12],[9,12],[10,12],[11,12],[5,14],[6,15],[7,15],[8,15],[9,15],[10,14]],
- sleepy:[[4,12],[5,12],[6,12],[9,12],[10,12],[11,12],[7,15],[8,15]],
- flat:[[5,11],[5,12],[10,11],[10,12],[5,15],[6,15],[7,15],[8,15],[9,15],[10,15]],
- wow:[[5,11],[5,12],[10,11],[10,12],[7,14],[8,14],[6,15],[9,15],[7,16],[8,16]],
- smirk:[[5,11],[5,12],[10,11],[10,12],[6,15],[7,15],[8,15],[9,15],[10,14]]
-};
-const hats={
- none:[],
- crown:[[4,1,'g'],[7,1,'g'],[8,1,'g'],[11,1,'g'],[4,2,'g'],[5,2,'g'],[7,2,'g'],[8,2,'g'],[10,2,'g'],[11,2,'g'],[4,3,'g'],[5,3,'g'],[6,3,'g'],[7,3,'r'],[8,3,'r'],[9,3,'g'],[10,3,'g'],[11,3,'g'],[4,4,'g'],[5,4,'g'],[6,4,'g'],[7,4,'g'],[8,4,'g'],[9,4,'g'],[10,4,'g'],[11,4,'g']],
- wizard:[[9,0,'d'],[8,1,'d'],[9,1,'d'],[7,2,'d'],[8,2,'y'],[9,2,'d'],[6,3,'d'],[7,3,'d'],[8,3,'d'],[9,3,'d'],[10,3,'d'],[3,4,'d'],[4,4,'d'],[5,4,'d'],[6,4,'d'],[7,4,'d'],[8,4,'d'],[9,4,'d'],[10,4,'d'],[11,4,'d'],[12,4,'d']],
- antenna:[[7,0,'r'],[8,0,'r'],[7,1,'r'],[8,1,'r'],[8,2,'s'],[8,3,'s'],[8,4,'s']],
- flower:[[10,0,'p'],[9,1,'p'],[10,1,'y'],[11,1,'p'],[10,2,'p'],[10,3,'l'],[10,4,'l']],
- cap:[[4,3,'d'],[5,3,'d'],[6,3,'d'],[7,3,'d'],[8,3,'d'],[9,3,'d'],[10,3,'d'],[11,3,'d'],[3,4,'d'],[4,4,'d'],[5,4,'d'],[6,4,'d'],[7,4,'d'],[8,4,'d'],[9,4,'d'],[10,4,'d'],[11,4,'d'],[12,4,'d'],[13,4,'d'],[14,4,'d']]
-};
-const draw=(o)=>{
-  const c=cols[o.col],m=shapes[o.shape],inn=(x,y)=>x>=0&&x<W&&y>=0&&y<H&&m(x,y);
-  const feat=new Set(E[o.face].map(([x,y])=>x+','+y));
-  let r='';
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!inn(x,y))continue;let f=c;
-    if(feat.has(x+','+y))f='#1a1512';
-    else if(!inn(x-1,y-1)||!inn(x,y-1))f=mix(c,'w',.32);
-    else if(!inn(x+1,y+1)||!inn(x,y+1)||!inn(x+1,y))f=mix(c,'k',.22);
-    r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${f}"/>`}
-  const tone={g:'#f5c842',r:'#f05252',d:mix(c,'k',.45),y:'#ffe066',s:'#9a9aa8',p:'#f472b6',l:'#34d399'};
-  if(!(o.shape==='box'&&o.hat==='cap'))hats[o.hat].forEach(([x,y,t])=>{r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${tone[t]}"/>`});
-  const sh=inn(4,8)?[[4,8],[5,8],[4,9]]:[[5,9],[6,9],[5,10]];
-  sh.forEach(([x,y])=>{if(inn(x,y)&&!feat.has(x+','+y))r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="#ffffff" opacity=".55"/>`});
-  return `<svg viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
-};
-const st={name:'Nova',role:'Tester',face:'grin',col:6,shape:'blob',hat:'antenna',model:'Sonnet',perm:'Ask first'};
 const $=id=>document.getElementById(id);
-const esc=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const asks={Tester:'write tests for the checkout flow',Researcher:'find the best charting library',Designer:'tidy the settings page',Writer:'draft the release notes',Builder:'fix the flaky test',Security:'review the auth change'};
-const opts=(id,list,key,render)=>{$(id).innerHTML=list.map(v=>`<button type="button" class="${id==='bCol'?'sw':'opt'}" data-v="${v}" aria-label="${v}" ${id==='bCol'?`style="--c:${cols[v]}"`:''}>${render?render(v):''}</button>`).join('')};
-const segs=(id,list)=>{$(id).innerHTML=list.map(v=>`<button type="button" data-v="${v}">${v}</button>`).join('')};
-const paintOpts=()=>{
-  opts('bFace',Object.keys(E),'face',v=>draw({...st,face:v,hat:'none'}));
-  opts('bShape',Object.keys(shapes),'shape',v=>draw({...st,shape:v,hat:'none'}));
-  opts('bHat',Object.keys(hats),'hat',v=>draw({...st,hat:v}));
-  opts('bCol',cols.map((_,i)=>i),'col');
+const roles=['Lead','Researcher','Analyst','Designer','Writer','Builder','Security'];
+const packs=VZNC.packs;
+const states=[['Working','var(--blue)'],['Idle','#5f5e6e'],['Needs you','var(--orange)'],['Done','var(--green)']];
+$('tabs').innerHTML=packs.map((p,i)=>`<button type="button" data-i="${i}">${p[0]}</button>`).join('');
+$('plist').innerHTML=roles.map(()=>`<div class="pr"><div class="fc"><img alt=""></div><div class="nm"></div><span class="stt"><i></i><span></span></span></div>`).join('');
+const rows=[...$('plist').children];
+let cur=-1,t=0;
+const setStates=()=>rows.forEach((r,i)=>{const s=states[(i*3+t)%4];r.querySelector('.stt i').style.setProperty('--c',s[1]);r.querySelector('.stt span').textContent=s[0]});
+const show=i=>{cur=i;VZNC.set(i);const [name,dir,list]=packs[i];
+  $('pn').textContent=name;$('pc').textContent=`${i+1} / ${packs.length}`;
+  $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===i)));
+  rows.forEach((r,k)=>{r.classList.add('flip');setTimeout(()=>{const [f,n]=list[k];const im=r.querySelector('img');im.src=`assets/${dir}${f}.png`;r.querySelector('.nm').innerHTML=`${n}${k===0?'<span class="lead">LEAD</span>':''}<small>${roles[k]}</small>`;r.classList.remove('flip')},180+k*60)});
 };
-segs('bModel',['Default','Opus','Sonnet','Haiku']);segs('bPerm',['Ask first','Safe actions','Full']);
-const render=()=>{
-  paintOpts();
-  [['bFace','face'],['bShape','shape'],['bHat','hat'],['bCol','col'],['bModel','model'],['bPerm','perm']].forEach(([id,k])=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==String(st[k])))));
-  const name=st.name.trim()||'Agent',slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'agent',role=st.role.trim()||'Helper';
-  $('bBig').innerHTML=draw(st);$('bMini').innerHTML=draw(st);
-  $('bPrev').style.setProperty('--pc',cols[st.col]);$('bPrev').style.setProperty('--pcl',cols[st.col]);
-  $('bTag').textContent=name.toUpperCase()+' · '+role.toUpperCase();
-  $('bAt').textContent='@'+slug;$('bAsk').textContent=asks[role]||'take the next task on the board';
-  $('bFn').textContent='~/.claude/agents/'+slug+'.md';
-  $('bFile').innerHTML=['---',`<span class="fk">name</span>: <span class="fv">${esc(slug)}</span>`,`<span class="fk">description</span>: <span class="fv">${esc(role)}. Use for ${esc(role.toLowerCase())} work.</span>`,`<span class="fk">model</span>: <span class="fv">${st.model==='Default'?'inherit':st.model.toLowerCase()}</span>`,`<span class="fk">face</span>: <span class="fv">${st.face} · ${st.shape} · ${st.hat}</span>`,'---',`You are ${esc(name)}, the crew's ${esc(role.toLowerCase())}.`].join('<br>');
-};
-$('builder').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;const k={bFace:'face',bShape:'shape',bHat:'hat',bCol:'col',bModel:'model',bPerm:'perm'}[b.parentElement.id];if(!k)return;st[k]=k==='col'?+b.dataset.v:b.dataset.v;render()});
-$('bName').addEventListener('input',e=>{st.name=e.target.value;render()});
-$('bRole').addEventListener('input',e=>{st.role=e.target.value;render()});
-const pick=a=>a[Math.floor(Math.random()*a.length)];
-const names=[['Nova','Tester'],['Bolt','Builder'],['Echo','Writer'],['Iris','Designer'],['Rook','Security'],['Juno','Researcher']];
-$('bShuf').addEventListener('click',()=>{const [n,r]=pick(names);Object.assign(st,{name:n,role:r,face:pick(Object.keys(E)),col:Math.floor(Math.random()*8),shape:pick(Object.keys(shapes)),hat:pick(Object.keys(hats))});$('bName').value=n;$('bRole').value=r;render()});
-render();
+show(0);setStates();
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){show(+b.dataset.i);restart()}});
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let iv=null;
+const restart=()=>{clearInterval(iv);if(!reduce)iv=setInterval(()=>{t++;show((cur+1)%packs.length);setStates()},3200)};
+restart();
+document.addEventListener('visibilitychange',()=>document.hidden?clearInterval(iv):restart());
 }
 </script>
 </body>
