@@ -25,8 +25,11 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# GitHub's free plan runs 20 jobs at once. At most 10 of these run together, so two pull requests
-# fit without queueing.
+# GitHub's free plan runs 20 jobs at once. A full run uses at most 14 and a light run 4, so one of
+# each fits without queueing.
+#
+# The split jobs have plain names: GitHub adds the matrix value itself, and a skipped job would
+# show a ${{ }} name unresolved.
 jobs:
   changes:
     name: Changes
@@ -75,7 +78,7 @@ jobs:
         run: vp run typecheck
 
   test-packages-group:
-    name: Test packages (${{ matrix.group }})
+    name: Test packages part
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
@@ -84,7 +87,7 @@ jobs:
       fail-fast: false
       matrix:
         # The groups in .github/scripts/ci-test-groups.cjs.
-        group: [apps, rest]
+        group: [mobile, core, rest]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -98,7 +101,7 @@ jobs:
 
       # The desktop tests compile the Linux libsecret helper.
       - name: Install libsecret headers
-        if: matrix.group == 'apps'
+        if: matrix.group == 'core'
         uses: ./.github/actions/install-apt-packages
         with:
           name: libsecret
@@ -122,7 +125,7 @@ jobs:
           vp run --concurrency-limit 2 "${filters[@]}" test
 
   test-server-shard:
-    name: Test server (${{ matrix.shard }}/6)
+    name: Test server part
     needs: changes
     if: (github.base_ref || github.ref_name) != 'dev'
     runs-on: ubuntu-latest
@@ -130,7 +133,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -153,14 +156,19 @@ jobs:
         working-directory: apps/server
         env:
           SHARD: ${{ matrix.shard }}
-        run: vp test run --shard="$SHARD/6"
+        run: vp test run --shard="$SHARD/8"
 
-  test-web-browser:
-    name: Test web (browser)
+  test-web-project:
+    name: Test web part
     needs: changes
     if: (github.base_ref || github.ref_name) != 'dev'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The projects in apps/web/package.json's test command.
+        project: [unit, browser]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -173,6 +181,7 @@ jobs:
           save-pnpm-store: "false"
 
       - name: Install Chromium for browser tests
+        if: matrix.project == 'browser'
         uses: ./.github/actions/install-apt-packages
         with:
           name: playwright
@@ -180,7 +189,10 @@ jobs:
           run: vp exec playwright install --with-deps chromium
 
       - name: Test
-        run: vp run --filter @t3tools/web test
+        working-directory: apps/web
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: vp test run --project "$PROJECT"
 
   # One result per suite. Branch protection requires "Test packages" and "Test web" by name, so
   # these names must not change with the number of parts.
@@ -210,7 +222,7 @@ jobs:
   # cannot stand in for one of them while this run is going.
   test-web:
     name: Test web${{ (github.base_ref || github.ref_name) == 'dev' && ' (main only)' || '' }}
-    needs: [checks, test-packages, test-web-browser]
+    needs: [checks, test-packages, test-web-project]
     if: always() && (github.base_ref || github.ref_name) != 'dev'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -219,7 +231,7 @@ jobs:
         env:
           CHECKS: ${{ needs.checks.result }}
           PACKAGES: ${{ needs.test-packages.result }}
-          TESTS: ${{ needs.test-web-browser.result }}
+          TESTS: ${{ needs.test-web-project.result }}
         run: |
           echo "checks=$CHECKS packages=$PACKAGES tests=$TESTS"
           [[ "$CHECKS" == success && "$PACKAGES" == success && "$TESTS" == success ]]
