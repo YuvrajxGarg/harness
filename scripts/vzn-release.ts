@@ -2,7 +2,8 @@
 // Usage: node scripts/vzn-release.ts <version> [--upload | --publish | --ci-check]. No flag is a dry run.
 // --upload sends this machine's build to a draft release; run it on the Mac and on Windows.
 // --publish makes the draft public once both are on it. Drafts are invisible to installed apps.
-// --ci-check only checks that main's CI passed on this checkout's commit, which every build needs.
+// --upload and --publish need main's CI to have passed on this checkout's commit; building does not.
+// --ci-check runs only that check.
 // Releases go dev -> main -> here: docs/operations/07_vzn-release.md.
 // Notes come from the What's new entry for the version. To pull a bad release: docs/operations/06_vzn-release-rollback.md.
 import * as NodeChildProcess from "node:child_process";
@@ -108,13 +109,13 @@ function requireGreenCi() {
   } | null;
   if (run === null) {
     console.error(
-      `CI has not run for main on ${sha} on ${sourceRepo}. Releases come only from main: merge into main, check out that commit and wait for CI.`,
+      `CI has not run for main on ${sha} on ${sourceRepo}. Releases come only from main: merge into main, check out that commit and wait for CI. Starting CI by hand does not count. If the merge started no run (for example its message had [skip ci]), merge a new pull request into main and build from that commit.`,
     );
     process.exit(1);
   }
   if (run.status !== "completed" || run.conclusion !== "success") {
     console.error(
-      `CI is ${run.conclusion ?? run.status} on ${sha}: ${run.url}\nRelease from a commit whose CI passed.`,
+      `CI is ${run.conclusion ?? run.status} on ${sha}: ${run.url}\nRelease from a commit whose CI passed. Wait if it is running; if it failed, you can re-run that same run.`,
     );
     process.exit(1);
   }
@@ -164,6 +165,7 @@ if (publish) {
     console.error(`${tag} is missing:\n  ${missing.join("\n  ")}`);
     process.exit(1);
   }
+  requireGreenCi();
   // Drafts made by the CI workflow carry a placeholder, so publishing sets the real notes.
   const notes = await releaseNotes();
   gh(["release", "edit", tag, "--repo", repo, "--notes", notes, "--draft=false", "--latest"]);

@@ -58,6 +58,8 @@ function runStep(
     readonly macSigned?: boolean;
     readonly sourceRepo?: string;
     readonly ref?: string;
+    readonly publish?: string;
+    readonly platforms?: string;
   } = {},
 ) {
   const dir = NodeFS.mkdtempSync(NodePath.join(root, "run-"));
@@ -71,6 +73,8 @@ function runStep(
   }
   const state = NodePath.join(dir, "state");
   NodeFS.writeFileSync(state, options.release ?? "missing");
+  const outputFile = NodePath.join(dir, "output");
+  NodeFS.writeFileSync(outputFile, "");
   const log = NodePath.join(dir, "gh.log");
   const script = stepScript(NodeFS.readFileSync(workflowPath, "utf8"), stepName);
   const result = NodeChildProcess.spawnSync("bash", ["-c", script], {
@@ -82,6 +86,11 @@ function runStep(
       FAKE_STATE: state,
       FAKE_TAG_SHA: options.tagSha ?? "",
       FAKE_PUBLISH_DURING_UPLOAD: options.publishDuringUpload ? "1" : "",
+      GITHUB_OUTPUT: outputFile,
+      EVENT: "workflow_dispatch",
+      INPUT_VERSION: "v1.2.3",
+      INPUT_PUBLISH: options.publish ?? "",
+      INPUT_PLATFORMS: options.platforms ?? "",
       REF: options.ref ?? "refs/heads/main",
       RELEASE_REPO: "owner/vzn",
       VERSION: "1.2.3",
@@ -91,7 +100,12 @@ function runStep(
     },
   });
   const calls = NodeFS.existsSync(log) ? NodeFS.readFileSync(log, "utf8").trim().split("\n") : [];
-  return { status: result.status, stdout: result.stdout, calls };
+  const outputs = NodeFS.readFileSync(outputFile, "utf8").trim().split("\n");
+  const matrix = outputs.find((line) => line.startsWith("matrix="))?.slice("matrix=".length);
+  const platforms = (JSON.parse(matrix ?? "[]") as { platform: string }[]).map(
+    (entry) => entry.platform,
+  );
+  return { status: result.status, stdout: result.stdout, calls, outputs, platforms };
 }
 
 const runPublish = (
@@ -170,6 +184,24 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")(
       }
     });
 
+    it("builds what was asked for, and Windows alone only without publishing", () => {
+      const all = runStep("Resolve inputs", { publish: "true", platforms: "all" });
+      expect(all.status).toBe(0);
+      expect(all.outputs).toContain("publish=true");
+      expect(all.platforms).toEqual(["mac", "win"]);
+      expect(runStep("Resolve inputs", { publish: "false" }).platforms).toEqual(["mac", "win"]);
+
+      const windows = runStep("Resolve inputs", { publish: "false", platforms: "windows" });
+      expect(windows.status).toBe(0);
+      expect(windows.outputs).toContain("publish=false");
+      expect(windows.platforms).toEqual(["win"]);
+
+      const draft = runStep("Resolve inputs", { publish: "true", platforms: "windows" });
+      expect(draft.status).not.toBe(0);
+      expect(draft.stdout).toContain("needs the Mac build too");
+      expect(runStep("Resolve inputs", { publish: "false", platforms: "mac" }).status).not.toBe(0);
+    });
+
     it("refuses to upload unless the Mac build was signed", () => {
       const unsigned = runStep("Require a signed Mac build");
       expect(unsigned.status).not.toBe(0);
@@ -205,9 +237,32 @@ describe("release-desktop workflow jobs", () => {
     return next === -1 ? workflow.slice(start) : workflow.slice(start, start + 1 + next);
   };
 
-  it("builds only after the main and CI checks", () => {
-    expect(jobBlock("version")).toMatch(/Require main[\s\S]*Require green CI/u);
+  it("builds only after the main check, and the CI check unless publish is false", () => {
+    expect(jobBlock("version")).toMatch(
+      /Require main[\s\S]*Resolve inputs[\s\S]*- name: Require green CI\n {8}if: steps\.version\.outputs\.publish != 'false'\n/u,
+    );
+    expect(jobBlock("publish")).toContain("if: needs.version.outputs.publish == 'true'");
+    expect(jobBlock("build")).toContain("include: ${{ fromJSON(needs.version.outputs.matrix) }}");
     expect(jobBlock("build")).toMatch(/^ {4}needs: version$/mu);
+  });
+
+  it("never uses Actions caches, which code on dev could have written", () => {
+    const setups = workflow.split("uses: ./.github/actions/setup-ci-deps\n").slice(1);
+    expect(setups.length).toBeGreaterThan(0);
+    for (const setup of setups) {
+      expect(setup.split(/\n\n|\n {6}- /u)[0]).toContain('cache: "false"');
+    }
+    expect(workflow).not.toContain("actions/cache");
+
+    const action = NodeFS.readFileSync(
+      NodePath.resolve(import.meta.dirname, "../.github/actions/setup-ci-deps/action.yml"),
+      "utf8",
+    );
+    const cacheSteps = action.split(/\n {4}- /u).filter((step) => step.includes("actions/cache"));
+    expect(cacheSteps).toHaveLength(6);
+    for (const step of cacheSteps) {
+      expect(step).toMatch(/\n {6}if: (>-\n {8})?inputs\.cache == 'true' && /u);
+    }
   });
 
   it("grants write access only to the publish job", () => {
