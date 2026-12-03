@@ -7,6 +7,7 @@ import { render } from "../../../test/render";
 import {
   type ArtifactViewerItem,
   artifactViewerItemKey,
+  selectOpenArtifact,
   useArtifactViewerStore,
 } from "../../artifactViewerStore";
 import { ListCutShort, SpaceArtifactRows, SpaceArtifactsStrip } from "./SpaceArtifactsStrip";
@@ -51,7 +52,7 @@ function spaceOutputs(): ReadonlyArray<SpaceOutput> {
 }
 
 it("lists the same outputs, newest first, in the Threads strip and the Context list", async () => {
-  useArtifactViewerStore.setState({ item: null, recent: [], pinned: [], viewed: [] });
+  useArtifactViewerStore.setState({ itemByThreadKey: {}, recent: [], pinned: [], viewed: [] });
   const outputs = spaceOutputs();
   await using screen = await render(
     <div className="grid w-80 gap-4 p-2">
@@ -77,7 +78,7 @@ it("lists the same outputs, newest first, in the Threads strip and the Context l
     .getByTestId("context")
     .getByRole("button", { name: "Open choice-resolved-dark.png" })
     .click();
-  expect(useArtifactViewerStore.getState().item).toEqual(image);
+  expect(selectOpenArtifact(useArtifactViewerStore.getState(), image.threadRef)).toEqual(image);
 });
 
 it("says when a limit left a list short", async () => {

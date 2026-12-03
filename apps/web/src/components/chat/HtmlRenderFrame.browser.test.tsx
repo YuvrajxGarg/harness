@@ -20,7 +20,7 @@ vi.mock(import("~/assets/assetUrls"), async (importOriginal) => ({
   useAssetUrlRefresh: () => async () => "about:blank",
 }));
 
-import { useArtifactViewerStore } from "~/artifactViewerStore";
+import { selectOpenArtifact, useArtifactViewerStore } from "~/artifactViewerStore";
 
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 
@@ -39,7 +39,7 @@ const threadRef = scopeThreadRef(EnvironmentId.make("environment"), ThreadId.mak
 describe("HtmlRenderFrame", () => {
   it("shows a render as a tile that opens the full-pane viewer", async () => {
     setup();
-    useArtifactViewerStore.setState({ item: null });
+    useArtifactViewerStore.setState({ itemByThreadKey: {} });
     await using screen = await render(
       <HtmlRenderFrame
         environmentId={EnvironmentId.make("environment")}
@@ -56,7 +56,7 @@ describe("HtmlRenderFrame", () => {
     await expect.element(screen.getByText("HTML")).toBeVisible();
 
     await userEvent.click(tile);
-    const opened = useArtifactViewerStore.getState().item;
+    const opened = selectOpenArtifact(useArtifactViewerStore.getState(), threadRef);
     expect(opened?.kind === "html-render" && opened.htmlRender.attachmentId).toBe("small");
   });
 

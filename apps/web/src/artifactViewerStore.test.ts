@@ -11,6 +11,7 @@ import {
   artifactViewerItemName,
   rememberRecentArtifact,
   resolvePins,
+  selectOpenArtifact,
   useArtifactViewerStore,
 } from "./artifactViewerStore";
 import { mergeSpaceOutputs, reportOutput } from "./components/vzn/spaceOutputs";
@@ -110,25 +111,43 @@ describe("rememberRecentArtifact", () => {
 
 describe("useArtifactViewerStore", () => {
   beforeEach(() => {
-    useArtifactViewerStore.setState({ item: null, pins: [], recent: [], viewed: [] });
+    useArtifactViewerStore.setState({ itemByThreadKey: {}, pins: [], recent: [], viewed: [] });
   });
 
   it("swaps the open page for its newer render and resolves its pins", () => {
     const store = useArtifactViewerStore.getState();
-    store.open(render("a", "2026-12-01T10:00:00Z"));
+    store.open(threadRef, render("a", "2026-12-01T10:00:00Z"));
     store.addPin(pin({ itemKey: artifactViewerItemKey(render("a", "")), revision: "a" }));
     store.noteArtifact(render("b", "2026-12-01T10:05:00Z"));
-    const state = useArtifactViewerStore.getState();
-    expect(state.item?.kind === "html-render" && state.item.htmlRender.attachmentId).toBe("b");
-    expect(state.pins[0]?.state).toBe("resolved");
+    const open = selectOpenArtifact(useArtifactViewerStore.getState(), threadRef);
+    expect(open?.kind === "html-render" && open.htmlRender.attachmentId).toBe("b");
+    expect(useArtifactViewerStore.getState().pins[0]?.state).toBe("resolved");
   });
 
   it("does not go back to an older render the chat shows again", () => {
     const store = useArtifactViewerStore.getState();
-    store.open(render("b", "2026-12-01T10:05:00Z"));
+    store.open(threadRef, render("b", "2026-12-01T10:05:00Z"));
     store.noteArtifact(render("a", "2026-12-01T10:00:00Z"));
-    const state = useArtifactViewerStore.getState();
-    expect(state.item?.kind === "html-render" && state.item.htmlRender.attachmentId).toBe("b");
+    const open = selectOpenArtifact(useArtifactViewerStore.getState(), threadRef);
+    expect(open?.kind === "html-render" && open.htmlRender.attachmentId).toBe("b");
+  });
+
+  it("keeps an open item in the chat it was opened in", () => {
+    const otherThread = scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("thread-2"));
+    const store = useArtifactViewerStore.getState();
+    store.open(threadRef, image);
+    expect(selectOpenArtifact(useArtifactViewerStore.getState(), otherThread)).toBeNull();
+    expect(selectOpenArtifact(useArtifactViewerStore.getState(), threadRef)).toBe(image);
+
+    store.open(otherThread, render("a", "2026-12-01T10:00:00Z"));
+    store.close(otherThread);
+    expect(selectOpenArtifact(useArtifactViewerStore.getState(), otherThread)).toBeNull();
+    expect(selectOpenArtifact(useArtifactViewerStore.getState(), threadRef)).toBe(image);
+  });
+
+  it("opens in the item's own chat when no chat is on screen", () => {
+    useArtifactViewerStore.getState().open(null, image);
+    expect(selectOpenArtifact(useArtifactViewerStore.getState(), threadRef)).toBe(image);
   });
 
   it("pins and unpins an item to the home strip", () => {

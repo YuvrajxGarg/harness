@@ -18,6 +18,7 @@ import {
 import { use, useEffect, useRef, useState } from "react";
 
 import { useArtifactViewerStore } from "../../artifactViewerStore";
+import { useRouteThreadRef } from "../../hooks/useRouteThreadRef";
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { cn } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
@@ -343,6 +344,7 @@ function StatCard(props: { readonly card: Extract<LeadCard, { type: "stat" }> })
 function ReportCard(props: { readonly card: Extract<LeadCard, { type: "report" }> }) {
   const gt = useGT();
   const { threadRef } = use(TimelineRowCtx);
+  const viewerHost = useRouteThreadRef();
   const shell = useQuietThreadShell(threadRef);
   const project = useProject(
     threadRef && shell?.projectId
@@ -373,7 +375,7 @@ function ReportCard(props: { readonly card: Extract<LeadCard, { type: "report" }
       const own = inProject && root !== null ? { root } : {};
       useArtifactViewerStore
         .getState()
-        .open({ kind: "page", threadRef, path: relative, name, ...own });
+        .open(viewerHost, { kind: "page", threadRef, path: relative, name, ...own });
     } else {
       useRightPanelStore
         .getState()

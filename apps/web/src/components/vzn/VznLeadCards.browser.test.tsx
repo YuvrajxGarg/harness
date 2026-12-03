@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
-import { useArtifactViewerStore } from "../../artifactViewerStore";
+import { selectOpenArtifact, useArtifactViewerStore } from "../../artifactViewerStore";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { environmentThreadDetails } from "../../state/threads";
 import { TimelineRowCtx } from "../chat/timelineRowContext";
@@ -321,7 +321,7 @@ it("opens an HTML report in the artifact viewer and Markdown in the files viewer
   const openFile = vi.fn();
   const original = useRightPanelStore.getState().openFile;
   useRightPanelStore.setState({ openFile });
-  useArtifactViewerStore.getState().close();
+  useArtifactViewerStore.setState({ itemByThreadKey: {} });
   const ctx = leadCtx();
   await using screen = await render(
     <TimelineRowCtx.Provider value={ctx}>
@@ -348,7 +348,7 @@ it("opens an HTML report in the artifact viewer and Markdown in the files viewer
   );
   try {
     await screen.getByRole("button", { name: "Open report Security audit" }).click();
-    expect(useArtifactViewerStore.getState().item).toEqual({
+    expect(selectOpenArtifact(useArtifactViewerStore.getState(), ctx.threadRef)).toEqual({
       kind: "page",
       threadRef: ctx.threadRef,
       path: "reports/audit.html",
@@ -357,7 +357,7 @@ it("opens an HTML report in the artifact viewer and Markdown in the files viewer
     await screen.getByRole("button", { name: "Open report Release notes" }).click();
     expect(openFile).toHaveBeenCalledWith(ctx.threadRef, "reports/notes.md");
   } finally {
-    useArtifactViewerStore.getState().close();
+    useArtifactViewerStore.setState({ itemByThreadKey: {} });
     useRightPanelStore.setState({ openFile: original });
   }
 });
