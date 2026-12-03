@@ -10,9 +10,6 @@ import { threadPullRequestKeyOf } from "../sourceControl/threadPullRequests.ts";
 
 const MAX_THREADS_PER_RUN = 5;
 
-/** Branches people share, where a thread on the same one says nothing about who started a run. */
-const SHARED_BRANCHES = new Set(["main", "master", "dev", "develop", "development", "trunk"]);
-
 export interface ActionsThreadRow {
   readonly id: string;
   readonly projectId: string;
@@ -26,80 +23,46 @@ export interface ActionsLinkRow extends ActionsThreadRow {
   readonly number: number;
   readonly headSha: string | null;
 }
-export interface ActionsBranchRow extends ActionsThreadRow {
-  readonly branch: string;
-}
-export interface ActionsThreadRows {
-  readonly links: ReadonlyArray<ActionsLinkRow>;
-  readonly branches: ReadonlyArray<ActionsBranchRow>;
-}
-
 export interface UnmatchedRun
-  extends ProviderWorkflowRun, Pick<ActionsRun, "projectId" | "host" | "repository"> {
-  /** The projects that are a checkout of the run's repository, so their branches are its own. */
-  readonly ownProjectIds: ReadonlyArray<string>;
-}
-
-const toThread = (row: ActionsThreadRow, match: ActionsThread["match"]): ActionsThread => ({
-  threadId: ThreadId.make(row.id),
-  projectId: ProjectId.make(row.projectId),
-  title: row.title,
-  match,
-});
+  extends ProviderWorkflowRun, Pick<ActionsRun, "projectId" | "host" | "repository"> {}
 
 /**
- * The threads VZN knows belong to a run. Every rule is an exact match; a run none of them covers
- * has no thread, since a wrong name is worse than none.
+ * The threads VZN knows belong to a run: those linked to a pull request with the run's own commit.
+ * A branch name is no proof, since it can be used again for other work, and a wrong name is worse
+ * than none.
  */
 export function matchActionsThreads(
   run: UnmatchedRun,
-  rows: ActionsThreadRows,
+  links: ReadonlyArray<ActionsLinkRow>,
 ): ReadonlyArray<ActionsThread> {
   const keyOf = (number: number) =>
     threadPullRequestKeyOf({ host: run.host, repository: run.repository, number });
-  const numbers = new Set(
-    // On a push, GitHub also lists every open pull request from the branch.
-    run.event.startsWith("pull_request") ? run.pullRequests.map(keyOf) : [],
-  );
+  const numbers = new Set(run.pullRequests.map(keyOf));
   const matched = new Map<string, ActionsThread>();
-  const add = (thread: ActionsThread) => {
-    if (!matched.has(thread.threadId)) matched.set(thread.threadId, thread);
-  };
-  for (const row of rows.links) {
+  for (const row of links) {
     const key = threadPullRequestKeyOf(row);
-    if (key !== keyOf(row.number)) continue;
-    if (numbers.has(key)) add(toThread(row, { kind: "pull-request", number: row.number }));
-    else if (run.headSha !== "" && row.headSha === run.headSha) {
-      add(toThread(row, { kind: "commit", number: row.number }));
-    }
-  }
-  if (run.branch !== null && !run.fromFork && !SHARED_BRANCHES.has(run.branch.toLowerCase())) {
-    const onBranch = rows.branches.filter(
-      (row) =>
-        row.branch === run.branch &&
-        run.ownProjectIds.includes(row.projectId) &&
-        Date.parse(row.createdAt) <= Date.parse(run.createdAt),
-    );
-    // Two threads on one branch leave it unknown which of them pushed.
-    if (onBranch.length === 1) add(toThread(onBranch[0]!, { kind: "branch" }));
+    if (key !== keyOf(row.number) || matched.has(row.id)) continue;
+    if (!numbers.has(key) && (run.headSha === "" || row.headSha !== run.headSha)) continue;
+    matched.set(row.id, {
+      threadId: ThreadId.make(row.id),
+      projectId: ProjectId.make(row.projectId),
+      title: row.title,
+      match: { kind: "commit", number: row.number },
+    });
   }
   return [...matched.values()].slice(0, MAX_THREADS_PER_RUN);
 }
 
 export const readActionsThreadRows = Effect.fn("readActionsThreadRows")(function* (
   runs: ReadonlyArray<UnmatchedRun>,
-): Effect.fn.Return<ActionsThreadRows, SqlError.SqlError, SqlClient.SqlClient> {
+): Effect.fn.Return<ReadonlyArray<ActionsLinkRow>, SqlError.SqlError, SqlClient.SqlClient> {
   // Each list ends with a value no row holds, since SQL has no empty list.
   const numbers = [...new Set(runs.flatMap((run) => run.pullRequests)), -1];
   const shas = [
     ...new Set(runs.flatMap((run) => (run.headSha === "" ? [] : [run.headSha]))),
     "none",
   ];
-  const branches = [
-    ...new Set(runs.flatMap((run) => (run.branch === null ? [] : [run.branch]))),
-    "",
-  ];
-  if (runs.length === 0) return { links: [], branches: [] };
+  if (runs.length === 0) return [];
   const sql = yield* SqlClient.SqlClient;
   const links = sql<ActionsLinkRow>`
     SELECT t.thread_id AS id, t.project_id AS "projectId", t.title,
@@ -117,19 +80,5 @@ export const readActionsThreadRows = Effect.fn("readActionsThreadRows")(function
       AND json_extract(t.payload_json, '$.lineage.sideChat') IS NOT 1
     ORDER BY "updatedAt" DESC, id ASC
   `;
-  const onBranches = sql<ActionsBranchRow>`
-    SELECT t.thread_id AS id, t.project_id AS "projectId", t.title,
-      t.created_at AS "createdAt", t.updated_at AS "updatedAt",
-      json_extract(t.payload_json, '$.branch') AS branch
-    FROM orchestration_v2_projection_threads AS t
-    WHERE json_extract(t.payload_json, '$.branch') IN ${sql.in(branches)}
-      AND json_extract(t.payload_json, '$.worktreePath') IS NOT NULL
-      AND t.deleted_at IS NULL
-      AND json_extract(t.payload_json, '$.lineage.sideChat') IS NOT 1
-    ORDER BY "updatedAt" DESC, id ASC
-  `;
-  return {
-    links: yield* links.pipe(NodeSqliteClient.readOnly),
-    branches: yield* onBranches.pipe(NodeSqliteClient.readOnly),
-  };
+  return yield* links.pipe(NodeSqliteClient.readOnly);
 });

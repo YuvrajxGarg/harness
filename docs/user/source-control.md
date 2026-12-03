@@ -78,7 +78,7 @@ The Pull requests page displays stack layer positions and navigation:
 
 ## Actions
 
-On web and desktop, open **Actions** from the pull requests button at the bottom of the sidebar to see the GitHub Actions runs of your projects. Filter by repository, branch, status, or thread. A run shows its jobs on one time line, with the failed step and the end of its log first. VZN names a thread only when a linked pull request, its commit, or the thread's own branch matches the run. The page is read-only. It updates while it is open and a run is active; otherwise use **Refresh**.
+On web and desktop, open **Actions** from the pull requests button at the bottom of the sidebar to see the GitHub Actions runs of your projects. Filter by repository, branch, status, or thread. A run shows its jobs on one time line, with the failed step and the end of its log first. VZN names a thread only when one of its linked pull requests has the run's exact commit. The page is read-only. It updates while it is open and a run is active; otherwise use **Refresh**.
 
 ## Issues
 

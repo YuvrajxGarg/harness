@@ -1,7 +1,7 @@
 import type { ActionsRunError } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
-import { jobsReadDue, runsReadDue } from "./actionsPace.ts";
+import { runsReadDue } from "./actionsPace.ts";
 
 const NOW = Date.parse("2026-12-04T00:00:00Z");
 interface Read {
@@ -10,7 +10,6 @@ interface Read {
   readonly error: ActionsRunError | null;
   readonly running: boolean;
   readonly lastRunAt: number | null;
-  readonly final: boolean;
 }
 const read = (secondsAgo: number | null, over: Partial<Read> = {}): Read => ({
   readAt: secondsAgo === null ? null : NOW - secondsAgo * 1_000,
@@ -18,7 +17,6 @@ const read = (secondsAgo: number | null, over: Partial<Read> = {}): Read => ({
   error: null,
   running: false,
   lastRunAt: NOW - 60_000,
-  final: false,
   ...over,
 });
 const low = { limit: 5_000, remaining: 999, resetAt: NOW + 60_000 };
@@ -63,17 +61,5 @@ describe("when a repository's runs are read again", () => {
     expect(due(read(null, { failedAt: NOW - 29_000, error }))).toBe(false);
     expect(due(read(null, { failedAt: NOW - 30_000, error }))).toBe(true);
     expect(due(read(null, { failedAt: NOW - 5_000, error }), { forced: true })).toBe(true);
-  });
-});
-
-describe("when a run's jobs are read again", () => {
-  it.each([
-    ["never read", read(null), null, true],
-    ["just read", read(5), null, false],
-    ["10 s ago", read(10), null, true],
-    ["few calls left", read(10), low, false],
-    ["the run has ended", read(86_400, { final: true }), null, false],
-  ])("%s", (_name, state, quota, expected) => {
-    expect(jobsReadDue(state, { now: NOW, quota })).toBe(expected);
   });
 });

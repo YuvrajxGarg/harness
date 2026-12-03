@@ -191,7 +191,7 @@ export function ActionsPage() {
     }),
   );
 
-  const quota = lowestQuota(answers);
+  const quota = lowestQuota(answers, now);
   const limitedUntil = rateLimitEnd(answers);
   const pace = { visible, now, quota, retryAt: limitedUntil };
   useActionsPoll(pollDelay("list", { ...pace, live: anyLive }), () =>

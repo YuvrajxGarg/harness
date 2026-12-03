@@ -1,3 +1,4 @@
+import type { ActionsJobLogResult } from "@t3tools/contracts";
 import { normalizeHost } from "@t3tools/source-control-core/server/pullRequestUtils";
 import {
   PullRequestProviderError,
@@ -19,6 +20,7 @@ import { decodeJobs, decodeRuns, failureLines } from "./gitHubActionsJson.ts";
 const RUNS_PER_REPOSITORY = 30;
 const JOBS_PER_PAGE = 100;
 const MAX_JOB_PAGES = 3;
+const MAX_HELD_LOGS = 50;
 const LOG_MAX_BYTES = 16 * 1024 * 1024;
 
 /** Path-safe owner and name, so no repository name can reach another endpoint. */
@@ -51,6 +53,21 @@ export const make = Effect.gen(function* () {
       Effect.succeed(Option.none<{ readonly etag: string; readonly value: unknown }>()),
   });
 
+  // Logs by the credential that read them. A finished job's log never changes.
+  const logs = yield* Cache.make({
+    capacity: MAX_HELD_LOGS,
+    timeToLive: "1 hour",
+    lookup: (_key: string) => Effect.succeed(Option.none<ActionsJobLogResult>()),
+  });
+
+  const asCredential = (host: string, held: GitHubRequestPolicy.GitHubHeldCredential) =>
+    Effect.provideService(GitHubRequestPolicy.PinnedGitHubCredential, {
+      host,
+      token: held.token,
+      credentialFingerprint: held.fingerprint,
+      ...(held.source === undefined ? {} : { source: held.source }),
+    });
+
   const readAs = Effect.fn("GitHubActions.read")(function* <A>(
     input: {
       readonly cwd: string;
@@ -71,14 +88,7 @@ export const make = Effect.gen(function* () {
         path: input.path,
         ...(Option.isSome(previous) ? { ifNoneMatch: previous.value.etag } : {}),
       })
-      .pipe(
-        Effect.provideService(GitHubRequestPolicy.PinnedGitHubCredential, {
-          host,
-          token: held.token,
-          credentialFingerprint: held.fingerprint,
-          ...(held.source === undefined ? {} : { source: held.source }),
-        }),
-      );
+      .pipe(asCredential(host, held));
     const quota = quotaOf(response.headers);
     if (response.status === 304 && Option.isSome(previous)) {
       yield* Cache.set(answers, key, previous);
@@ -145,7 +155,15 @@ export const make = Effect.gen(function* () {
   return {
     identity: (input) =>
       api.credential(normalizeHost(input.host)).pipe(
-        Effect.map(({ fingerprint }) => fingerprint),
+        Effect.flatMap(({ fingerprint, source }) =>
+          source !== "app"
+            ? Effect.succeed(fingerprint)
+            : // A read the app is refused is made as the user, so both name the account.
+              api.credential(normalizeHost(input.host), { personal: true }).pipe(
+                Effect.map((personal) => `${fingerprint}\0${personal.fingerprint}`),
+                Effect.orElseSucceed(() => fingerprint),
+              ),
+        ),
         Effect.mapError(fail("identity")),
       ),
     list: Effect.fn("GitHubActions.list")(function* (input) {
@@ -194,30 +212,48 @@ export const make = Effect.gen(function* () {
     jobLog: Effect.fn("GitHubActions.jobLog")(function* (input) {
       const operation = "readWorkflowJobLog";
       const path = yield* addressed(operation, input.repository);
-      return yield* api
-        .rest({
-          host: input.host,
-          operation,
-          // The log is a redirect to storage; fetch drops the credential when it leaves GitHub.
-          path: `repos/${path}/actions/jobs/${input.jobId}/logs`,
-          maxResponseBytes: LOG_MAX_BYTES,
-          timeout: "60 seconds",
-        })
-        .pipe(
-          Effect.map((response) =>
-            // A cut log holds its start, and the failure is at the end.
-            response.truncated ? { lines: null, truncated: true } : failureLines(response.body),
-          ),
-          Effect.catchTags({
-            GitHubApiNotFoundError: () => Effect.succeed({ lines: null, truncated: false }),
-            // 410 once GitHub has deleted the log.
-            GitHubApiResponseError: (error) =>
-              error.status === 410
-                ? Effect.succeed({ lines: null, truncated: false })
-                : Effect.fail(error),
-          }),
-          Effect.mapError(fail(operation)),
-        );
+      const host = normalizeHost(input.host);
+      const jobPath = `repos/${path}/actions/jobs/${input.jobId}`;
+      return yield* withCredential(
+        host,
+        Effect.fnUntraced(function* (held) {
+          // Proves this credential may read the job now. Unchanged, it is a 304 and free.
+          yield* readAs(
+            { ...input, operation, path: jobPath, decode: () => Result.succeed(null) },
+            held,
+          );
+          const key = `${held.fingerprint}\0${host}\0${jobPath}`;
+          const known = yield* Cache.get(logs, key);
+          if (Option.isSome(known)) return known.value;
+          const log = yield* api
+            .rest({
+              host,
+              operation,
+              // The log is a redirect to storage; fetch drops the credential when it leaves GitHub.
+              path: `${jobPath}/logs`,
+              maxResponseBytes: LOG_MAX_BYTES,
+              timeout: "60 seconds",
+            })
+            .pipe(
+              asCredential(host, held),
+              Effect.map((response) =>
+                // A cut log holds its start, and the failure is at the end.
+                response.truncated ? { lines: null, truncated: true } : failureLines(response.body),
+              ),
+              Effect.catchTags({
+                GitHubApiNotFoundError: () => Effect.succeed({ lines: null, truncated: false }),
+                // 410 once GitHub has deleted the log.
+                GitHubApiResponseError: (error) =>
+                  error.status === 410
+                    ? Effect.succeed({ lines: null, truncated: false })
+                    : Effect.fail(error),
+              }),
+            );
+          // A log GitHub has not finished writing is asked for again.
+          if (log.lines !== null) yield* Cache.set(logs, key, Option.some(log));
+          return log;
+        }),
+      ).pipe(Effect.mapError(fail(operation)));
     }),
   } satisfies ProviderWorkflowRuns;
 });

@@ -14722,11 +14722,9 @@
   "2ed10aace4f9b15d": "Ingen VZN-tråd",
   "72d7ed7c7723f590": "Trådar för körningen",
   "2025fc2a5f89a7fb": "Öppna tråden {title}",
-  "8a1b7cd4d2083c5b": ["Länkad till pull request #", { "i": 1, "k": "_gt_value_1", "v": "v" }],
   "bea80d198b9e8ff1": [
     "Samma commit som dess pull request #",
     { "i": 1, "k": "_gt_value_1", "v": "v" }
   ],
-  "78cdbb68fd5fd27b": "Arbetar på den här grenen",
   "5183cba4d05104f3": "VZN känner inte till någon tråd för körningen."
 }

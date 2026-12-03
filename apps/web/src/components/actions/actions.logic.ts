@@ -198,10 +198,15 @@ export function pollDelay(kind: "list" | "jobs", input: PollInput): number | nul
 export const isLowQuota = (quota: ActionsQuota | null, now: number) =>
   quota !== null && quota.remaining < LOW_QUOTA && quota.resetAt > now;
 
-export function lowestQuota(answers: ReadonlyArray<ActionsAnswer>): ActionsQuota | null {
+export function lowestQuota(
+  answers: ReadonlyArray<ActionsAnswer>,
+  now: number,
+): ActionsQuota | null {
   return answers.reduce<ActionsQuota | null>((lowest, { data }) => {
     const quota = data?.quota ?? null;
-    return quota !== null && (lowest === null || quota.remaining < lowest.remaining)
+    return quota !== null &&
+      quota.resetAt > now &&
+      (lowest === null || quota.remaining < lowest.remaining)
       ? quota
       : lowest;
   }, null);

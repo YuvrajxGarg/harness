@@ -125,11 +125,18 @@ describe("pollDelay", () => {
     expect(pollDelay("jobs", { ...base, ...over })).toBe(jobs);
   });
   it("uses the lowest count any environment saw", () => {
-    const quota = lowestQuota([
-      answer([], { data: { runs: [], repositories: [], quota: { ...low, remaining: 4_000 } } }),
-      answer([], { data: { runs: [], repositories: [], quota: low } }),
-      answer([], { data: null }),
-    ]);
+    const quota = lowestQuota(
+      [
+        answer([], { data: { runs: [], repositories: [], quota: { ...low, remaining: 4_000 } } }),
+        answer([], { data: { runs: [], repositories: [], quota: low } }),
+        answer([], { data: null }),
+        // Lower, but from an hour that ended.
+        answer([], {
+          data: { runs: [], repositories: [], quota: { ...low, remaining: 0, resetAt: NOW } },
+        }),
+      ],
+      NOW,
+    );
     expect(quota).toEqual(low);
     expect(isLowQuota(quota, NOW)).toBe(true);
   });

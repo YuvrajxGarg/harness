@@ -14714,11 +14714,9 @@
   "2ed10aace4f9b15d": "Ningún hilo de VZN",
   "72d7ed7c7723f590": "Hilos de esta ejecución",
   "2025fc2a5f89a7fb": "Abrir hilo {title}",
-  "8a1b7cd4d2083c5b": ["Vinculado al pull request #", { "i": 1, "k": "_gt_value_1", "v": "v" }],
   "bea80d198b9e8ff1": [
     "Mismo commit que su pull request #",
     { "i": 1, "k": "_gt_value_1", "v": "v" }
   ],
-  "78cdbb68fd5fd27b": "Trabaja en esta rama",
   "5183cba4d05104f3": "VZN no conoce ningún hilo de esta ejecución."
 }

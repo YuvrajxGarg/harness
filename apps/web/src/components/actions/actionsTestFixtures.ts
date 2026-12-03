@@ -17,7 +17,7 @@ export const thread = (over: Partial<ActionsThread> = {}): ActionsThread => ({
   threadId: ThreadId.make("thread-1"),
   projectId: ProjectId.make("project-1"),
   title: "Fix the login page",
-  match: { kind: "pull-request", number: 42 },
+  match: { kind: "commit", number: 42 },
   ...over,
 });
 

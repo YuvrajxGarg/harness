@@ -24,12 +24,11 @@ export const ActionsStatus = Schema.Literals([
 ]);
 export type ActionsStatus = typeof ActionsStatus.Type;
 
-/** How a thread was tied to a run. Every one is an exact match on something VZN or GitHub recorded. */
-export const ActionsThreadMatch = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("pull-request"), number: PositiveInt }),
-  Schema.Struct({ kind: Schema.Literal("commit"), number: PositiveInt }),
-  Schema.Struct({ kind: Schema.Literal("branch") }),
-]);
+/** How a thread was tied to a run: one of its linked pull requests has the run's very commit. */
+export const ActionsThreadMatch = Schema.Struct({
+  kind: Schema.Literal("commit"),
+  number: PositiveInt,
+});
 export type ActionsThreadMatch = typeof ActionsThreadMatch.Type;
 
 export const ActionsThread = Schema.Struct({

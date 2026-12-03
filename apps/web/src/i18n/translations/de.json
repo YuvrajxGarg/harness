@@ -14721,11 +14721,9 @@
   "2ed10aace4f9b15d": "Kein VZN-Thread",
   "72d7ed7c7723f590": "Threads dieser Ausführung",
   "2025fc2a5f89a7fb": "Thread „{title}“ öffnen",
-  "8a1b7cd4d2083c5b": ["Verknüpft mit Pull Request #", { "i": 1, "k": "_gt_value_1", "v": "v" }],
   "bea80d198b9e8ff1": [
     "Gleicher Commit wie sein Pull Request #",
     { "i": 1, "k": "_gt_value_1", "v": "v" }
   ],
-  "78cdbb68fd5fd27b": "Arbeitet an diesem Branch",
   "5183cba4d05104f3": "VZN kennt keinen Thread zu dieser Ausführung."
 }

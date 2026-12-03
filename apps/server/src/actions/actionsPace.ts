@@ -11,7 +11,6 @@ const RECENT_RUN_MS = 7 * 24 * 60 * MINUTE;
 const BUSY_MS = 14 * SECOND;
 const IDLE_MS = 59 * SECOND;
 const QUIET_MS = 5 * MINUTE;
-const JOBS_MS = 9 * SECOND;
 const FORCED_MS = 3 * SECOND;
 const FAILED_MS = 30 * SECOND;
 
@@ -46,13 +45,4 @@ export function runsReadDue(
       ? IDLE_MS
       : QUIET_MS;
   return age >= (isLowQuota(input.quota, input.now) ? Math.max(pace, SLOW_MS) : pace);
-}
-
-export function jobsReadDue(
-  state: ReadState & { readonly final: boolean },
-  input: { readonly now: number; readonly quota: ActionsQuota | null },
-): boolean {
-  if (state.final || input.now < retryAt(state, false)) return false;
-  if (state.readAt === null) return true;
-  return input.now - state.readAt >= (isLowQuota(input.quota, input.now) ? SLOW_MS : JOBS_MS);
 }

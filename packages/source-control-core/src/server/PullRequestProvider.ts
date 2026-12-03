@@ -377,14 +377,13 @@ export interface ProviderWorkflowRun extends Pick<
   | "startedAt"
   | "completedAt"
 > {
-  /** The head branch is in another repository, so its name says nothing about this one's. */
-  readonly fromFork: boolean;
+  /** Those whose head is the commit this run ran on. */
   readonly pullRequests: ReadonlyArray<number>;
 }
 
 /** CI runs of a repository. Reads only: none of these change anything on the host. */
 export interface ProviderWorkflowRuns {
-  /** Names the account reads are made as, without calling the host. */
+  /** Names every account reads may be made as, without calling the host. */
   readonly identity: (
     input: ProviderRepositoryRef,
   ) => Effect.Effect<string, PullRequestProviderError>;
@@ -406,6 +405,7 @@ export interface ProviderWorkflowRuns {
     },
     PullRequestProviderError
   >;
+  /** Asks the host whether the log may still be read, even for one read before. */
   readonly jobLog: (
     input: ProviderRepositoryRef & { readonly jobId: number },
   ) => Effect.Effect<ActionsJobLogResult, PullRequestProviderError>;

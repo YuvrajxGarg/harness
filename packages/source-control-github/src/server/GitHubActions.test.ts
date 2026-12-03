@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
+import * as NodeWorkerThreads from "node:worker_threads";
 
 import * as GitHubActions from "./GitHubActions.ts";
 import { decodeJobs, decodeRuns, failureLines, toActionsStatus } from "./gitHubActionsJson.ts";
@@ -27,8 +28,7 @@ const runRow = (over: Readonly<Record<string, unknown>> = {}) => ({
   updated_at: "2026-12-01T00:01:00Z",
   html_url: "javascript:alert(1)",
   repository: { id: 1 },
-  head_repository: { id: 1 },
-  pull_requests: [{ number: 7, base: { repo: { id: 1 } } }],
+  pull_requests: [{ number: 7, head: { sha: SHA }, base: { repo: { id: 1 } } }],
   ...over,
 });
 const runs = (...rows: ReadonlyArray<unknown>) =>
@@ -61,7 +61,6 @@ describe("reading runs", () => {
         url: `${WEB}/actions/runs/10`,
         status: "running",
         completedAt: null,
-        fromFork: false,
         pullRequests: [7],
       }),
     ]);
@@ -80,17 +79,19 @@ describe("reading runs", () => {
     expect(run).toMatchObject({ title: "red evil name", workflow: "Workflow", headSha: "" });
   });
 
-  it("marks forks and drops pull requests of another repository", () => {
-    const [run] = Result.getOrThrow(
-      runs(
-        runRow({
-          head_repository: { id: 2 },
-          pull_requests: [{ number: 7, base: { repo: { id: 2 } } }],
-        }),
-      ),
-    );
-    expect(run).toMatchObject({ fromFork: true, pullRequests: [] });
-    expect(Result.getOrThrow(runs(runRow({ head_repository: null })))[0]!.fromFork).toBe(true);
+  it("drops pull requests of another repository, and ones newer than the run", () => {
+    const listed = (head: string, repo: number) =>
+      Result.getOrThrow(
+        runs(
+          runRow({
+            pull_requests: [{ number: 7, head: { sha: head }, base: { repo: { id: repo } } }],
+          }),
+        ),
+      )[0]!.pullRequests;
+    expect(listed(SHA, 1)).toEqual([7]);
+    expect(listed(SHA, 2)).toEqual([]);
+    // The branch was used again: GitHub lists its newer pull request on the old run.
+    expect(listed("b".repeat(40), 1)).toEqual([]);
   });
 
   it("fails on an answer that is not a run list", () => {
@@ -169,6 +170,56 @@ describe("reading a log", () => {
   });
 });
 
+// Each of these took quadratic time once, from seconds to hours, and held up the whole server. Run
+// in a worker that is stopped, so a slow version fails here instead of hanging the tests.
+describe("hostile text", () => {
+  const ESC = "\u001b";
+  it.each([
+    ["unfinished sequences on one line", "log", `${`${ESC}]a`.repeat(350_000)}\n##[error]x`],
+    ["unfinished sequences on many lines", "log", `${`${ESC}]a`.repeat(20_000)}\n`.repeat(39)],
+    ["error marks inside one line", "log", "x##[error]".repeat(1_000_000)],
+    ["sequences with no end", "log", `${ESC}[`.repeat(500_000)],
+    ["one long digit sequence", "log", `${ESC}[${"1".repeat(1_000_000)}`],
+    ["empty lines", "log", "\n".repeat(1_000_000)],
+    ["a run title", "title", `${ESC}]a`.repeat(350_000)],
+    ["a job name", "job", `a${" ".repeat(1_000_000)}b`],
+  ])("reads %s at once", async (_name, kind, text) => {
+    expect(await finishesInWorker(kind, text)).toBe(true);
+  });
+
+  it("still removes whole sequences", () => {
+    const line = `${ESC}]8;;https://x.example\u0007link${ESC}]8;;${ESC}\\ ${ESC}[1;31mred${ESC}[0m \u009b2Kok`;
+    expect(failureLines(line).lines).toEqual(["link red ok"]);
+  });
+});
+
+function finishesInWorker(kind: string, text: string): Promise<boolean> {
+  const worker = new NodeWorkerThreads.Worker(
+    `const { workerData } = require("node:worker_threads");
+     const { kind, text, module } = workerData;
+     import(module).then((json) => {
+       if (kind === "log") json.failureLines(text);
+       else if (kind === "title") json.decodeRuns(JSON.stringify({ workflow_runs: [{
+         id: 1, head_sha: "x", created_at: "2026-12-01T00:00:00Z", display_title: text }] }), "");
+       else json.decodeJobs(JSON.stringify({ total_count: 1, jobs: [{ id: 1, name: text }] }), "");
+       process.exit(0);
+     });`,
+    {
+      eval: true,
+      workerData: { kind, text, module: new URL("./gitHubActionsJson.ts", import.meta.url).href },
+    },
+  );
+  const stop = AbortSignal.timeout(4_000);
+  return new Promise((resolve, reject) => {
+    stop.addEventListener("abort", () => {
+      resolve(false);
+      void worker.terminate();
+    });
+    worker.once("error", reject);
+    worker.once("exit", (code) => resolve(code === 0));
+  });
+}
+
 type Answer = Partial<GitHubRest.GitHubRestResponse>;
 const harness = Effect.fnUntraced(function* (
   respond: (
@@ -198,11 +249,15 @@ const harness = Effect.fnUntraced(function* (
             );
           }),
         credential: (_host, options) =>
-          Effect.succeed({
+          Effect.sync(() => ({
             token: Redacted.make(account),
-            fingerprint: options?.personal ? "personal" : account,
+            fingerprint: options?.personal
+              ? `personal-${account}`
+              : source === "app"
+                ? "app"
+                : account,
             source: options?.personal ? ("gh" as const) : source,
-          }),
+          })),
         appCredential: () => Effect.succeedNone,
       }),
     ),
@@ -239,6 +294,68 @@ describe("asking GitHub", () => {
       switchAccount();
       yield* api.list(repository);
       expect(requests[2]!.ifNoneMatch).toBeUndefined();
+    }),
+  );
+
+  it.effect("asks again before showing a log it holds, and shows none once access is lost", () =>
+    Effect.gen(function* () {
+      let allowed = true;
+      const refused = new GitHubRequestPolicy.GitHubApiNotFoundError({
+        host: "github.com",
+        operation: "readWorkflowJobLog",
+      });
+      const { api, requests } = yield* harness((input) =>
+        !allowed
+          ? Effect.fail(refused)
+          : input.path.endsWith("/logs")
+            ? { body: "private\n" }
+            : input.ifNoneMatch === "v1"
+              ? { status: 304 }
+              : { headers: { etag: "v1" }, body: "{}" },
+      );
+      const job = { ...repository, jobId: 3 };
+      const job3 = "repos/acme/web/actions/jobs/3";
+      yield* api.jobLog(job);
+      expect((yield* api.jobLog(job)).lines).toEqual(["private"]);
+      // The log itself is read once; asking again is a free 304.
+      expect(requests.map(({ path, ifNoneMatch }) => [path, ifNoneMatch])).toEqual([
+        [job3, undefined],
+        [`${job3}/logs`, undefined],
+        [job3, "v1"],
+      ]);
+      allowed = false;
+      expect(yield* Effect.flip(api.jobLog(job))).toMatchObject({ reason: "not-found" });
+    }),
+  );
+
+  it.effect("keeps the user's own account apart behind one app sign-in", () =>
+    Effect.gen(function* () {
+      // The app is refused everywhere; only the first personal account may read.
+      let fingerprint: string | undefined;
+      let logs = 0;
+      const { api, switchAccount } = yield* harness((input) => {
+        const refuse = Effect.fail(
+          new GitHubRequestPolicy.GitHubApiNotFoundError({
+            host: "github.com",
+            operation: "readWorkflowJobLog",
+          }),
+        );
+        return Effect.gen(function* () {
+          const pinned = yield* GitHubRequestPolicy.PinnedGitHubCredential;
+          fingerprint = pinned?.credentialFingerprint;
+          if (fingerprint !== "personal-one") return yield* refuse;
+          if (input.path.endsWith("/logs")) logs += 1;
+          return { body: input.path.endsWith("/logs") ? "private" : "{}" };
+        });
+      }, "app");
+      const job = { ...repository, jobId: 3 };
+      const before = yield* api.identity(repository);
+      expect((yield* api.jobLog(job)).lines).toEqual(["private"]);
+      switchAccount();
+      expect(yield* api.identity(repository)).not.toBe(before);
+      expect(yield* Effect.flip(api.jobLog(job))).toMatchObject({ reason: "not-found" });
+      expect(fingerprint).toBe("personal-two");
+      expect(logs).toBe(1);
     }),
   );
 
@@ -292,14 +409,16 @@ describe("asking GitHub", () => {
 
   it.effect("has no log for a deleted one, and passes a rate limit on", () =>
     Effect.gen(function* () {
-      const gone = yield* harness(() =>
-        Effect.fail(
-          new GitHubRequestPolicy.GitHubApiResponseError({
-            host: "github.com",
-            operation: "readWorkflowJobLog",
-            status: 410,
-          }),
-        ),
+      const gone = yield* harness((input) =>
+        input.path.endsWith("/logs")
+          ? Effect.fail(
+              new GitHubRequestPolicy.GitHubApiResponseError({
+                host: "github.com",
+                operation: "readWorkflowJobLog",
+                status: 410,
+              }),
+            )
+          : { body: "{}" },
       );
       expect(yield* gone.api.jobLog({ ...repository, jobId: 3 })).toEqual({
         lines: null,

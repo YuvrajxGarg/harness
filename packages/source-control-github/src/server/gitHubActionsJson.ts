@@ -3,20 +3,29 @@ import type { ProviderWorkflowRun } from "@t3tools/source-control-core/server/Pu
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as NodeUtil from "node:util";
 
 const MAX_NAME_LENGTH = 300;
 const LOG_LINE_MAX_LENGTH = 1_000;
 const LOG_TAIL_LINES = 40;
+/** Text is cut to this before anything else looks at it: anyone whose code runs in CI writes it. */
+const NAME_INPUT_LENGTH = 4 * MAX_NAME_LENGTH;
+const LOG_LINE_INPUT_LENGTH = 4 * LOG_LINE_MAX_LENGTH;
 
 /** Control and invisible characters, and the marks that make text read backwards. */
 const UNSAFE_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 
+/**
+ * Terminal sequences. `util.stripVTControlCharacters` takes quadratic time on an unfinished one;
+ * here each alternative stops at the next ESC, so the whole text is walked at most twice.
+ */
+const TERMINAL_SEQUENCES =
+  /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]/g;
+
 const clean = (text: string) =>
-  NodeUtil.stripVTControlCharacters(text).replace(/\t/g, "  ").replace(UNSAFE_CHARACTERS, "");
+  text.replace(TERMINAL_SEQUENCES, "").replace(/\t/g, "  ").replace(UNSAFE_CHARACTERS, "");
 
 function cleanName(text: string | null | undefined, fallback: string): string {
-  const name = clean((text ?? "").replace(/\s+/g, " "))
+  const name = clean((text ?? "").slice(0, NAME_INPUT_LENGTH).replace(/\s+/g, " "))
     .trim()
     .slice(0, MAX_NAME_LENGTH);
   return name.length > 0 ? name : fallback;
@@ -24,27 +33,59 @@ function cleanName(text: string | null | undefined, fallback: string): string {
 
 /** GitHub leaves `${{ … }}` unfilled in the names of jobs that never ran. */
 const cleanJobName = (text: string | null | undefined, fallback: string) =>
-  cleanName((text ?? "").split("${{")[0]!.replace(/[\s(,/-]+$/, ""), fallback);
+  cleanName(
+    (text ?? "")
+      .slice(0, NAME_INPUT_LENGTH)
+      .split("${{")[0]!
+      .replace(/[\s(,/-]+$/, ""),
+    fallback,
+  );
 
 const LOG_TIMESTAMP = /^\p{Cf}?\d{4}-\d{2}-\d{2}T[\d:.]+Z ?/u;
+const ERROR_MARK = "##[error]";
+/** Longer than any time GitHub writes before a line. */
+const LOG_TIMESTAMP_LENGTH = 64;
+
+/** Where the last line that starts with an error mark ends, or the log's end. */
+function failureEnd(log: string): number {
+  for (
+    let at = log.lastIndexOf(ERROR_MARK);
+    at !== -1;
+    at = at === 0 ? -1 : log.lastIndexOf(ERROR_MARK, at - 1)
+  ) {
+    const from = Math.max(0, at - LOG_TIMESTAMP_LENGTH);
+    const before = log.slice(from, at);
+    const newline = before.lastIndexOf("\n");
+    if (newline === -1 && from > 0) continue;
+    if (before.slice(newline + 1).replace(LOG_TIMESTAMP, "") !== "") continue;
+    const end = log.indexOf("\n", at);
+    return end === -1 ? log.length : end;
+  }
+  return log.endsWith("\n") ? log.length - 1 : log.length;
+}
 
 /** The lines that end at the failure. Cleanup steps write after it, so the log's end is no use. */
 export function failureLines(log: string): {
   readonly lines: ReadonlyArray<string>;
   readonly truncated: boolean;
 } {
-  const all = log.replace(/\r?\n$/, "").split(/\r?\n/);
-  const isError = (line: string) => line.replace(LOG_TIMESTAMP, "").startsWith("##[error]");
-  const lastError = all.findLastIndex(isError);
-  const upTo = lastError === -1 ? all : all.slice(0, lastError + 1);
-  return {
-    lines: upTo.slice(-LOG_TAIL_LINES).map((line) =>
-      clean(line.replace(LOG_TIMESTAMP, ""))
+  const lines: Array<string> = [];
+  // Read back from the end, so a huge log costs no more than its tail.
+  let end = failureEnd(log);
+  while (end >= 0 && lines.length < LOG_TAIL_LINES) {
+    const start = end === 0 ? 0 : log.lastIndexOf("\n", end - 1) + 1;
+    const line = log
+      .slice(start, Math.min(end, start + LOG_LINE_INPUT_LENGTH))
+      .replace(/\r$/, "")
+      .replace(LOG_TIMESTAMP, "");
+    lines.push(
+      clean(line)
         .replace(/^##\[(error|warning|notice|group|endgroup|command)\]/, "")
         .slice(0, LOG_LINE_MAX_LENGTH),
-    ),
-    truncated: upTo.length > LOG_TAIL_LINES,
-  };
+    );
+    end = start - 1;
+  }
+  return { lines: lines.toReversed(), truncated: end >= 0 };
 }
 
 export function toActionsStatus(
@@ -89,12 +130,12 @@ const RunRow = Schema.Struct({
   run_started_at: NullableString,
   updated_at: NullableString,
   repository: Repository,
-  head_repository: Repository,
   pull_requests: Schema.optional(
     Schema.NullOr(
       Schema.Array(
         Schema.Struct({
           number: Schema.Int,
+          head: Schema.optional(Schema.Struct({ sha: Schema.String })),
           base: Schema.optional(Schema.Struct({ repo: Repository })),
         }),
       ),
@@ -168,9 +209,11 @@ export function decodeRuns(raw: string, webUrl: string) {
           createdAt,
           startedAt: time(run.run_started_at) ?? createdAt,
           completedAt: run.status === "completed" ? time(run.updated_at) : null,
-          fromFork: repositoryId === undefined || run.head_repository?.id !== repositoryId,
           pullRequests: (run.pull_requests ?? []).flatMap((pullRequest) =>
-            pullRequest.number > 0 && pullRequest.base?.repo?.id === repositoryId
+            // GitHub lists what is open on the branch now, which may be newer than the run.
+            pullRequest.number > 0 &&
+            pullRequest.head?.sha === run.head_sha &&
+            pullRequest.base?.repo?.id === repositoryId
               ? [pullRequest.number]
               : [],
           ),

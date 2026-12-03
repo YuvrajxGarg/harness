@@ -213,7 +213,7 @@ describe("the runs", () => {
     await expect
       .element(screen.getByRole("link", { name: "Open full log" }).first())
       .toHaveAttribute("href", "https://github.com/owner/app/actions/runs/2/job/2");
-    await expect.element(screen.getByText("Linked to pull request #42")).toBeVisible();
+    await expect.element(screen.getByText("Same commit as its pull request #42")).toBeVisible();
     await screen.getByRole("button", { name: "Open thread Fix the login page" }).click();
     expect(state.goneTo).toMatchObject([
       { to: "/$environmentId/$threadId", params: { environmentId: "env-1", threadId: "thread-1" } },

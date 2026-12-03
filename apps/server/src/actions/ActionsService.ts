@@ -22,13 +22,12 @@ import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
-import { jobsReadDue, runsReadDue } from "./actionsPace.ts";
+import { runsReadDue } from "./actionsPace.ts";
 import { matchActionsThreads, readActionsThreadRows, type UnmatchedRun } from "./actionsThreads.ts";
 
 const READ_CONCURRENCY = 4;
 const REPOSITORIES_TTL_MS = 10_000;
 const MAX_HELD_RUNS = 100;
-const MAX_HELD_LOGS = 50;
 
 /** Reads only. Nothing here changes a run, a branch or a setting on the host. */
 export class ActionsService extends Context.Service<
@@ -43,7 +42,7 @@ export class ActionsService extends Context.Service<
   }
 >()("t3/actions/ActionsService") {}
 
-interface Repository extends PullRequestService.WorkspaceRepository {
+interface Repository extends PullRequestService.SupportedProject {
   readonly runsApi: ProviderWorkflowRuns;
 }
 
@@ -53,15 +52,6 @@ interface HeldRuns {
   readAt: number | null;
   failedAt: number | null;
   error: ActionsRunError | null;
-}
-
-interface HeldJobs {
-  readonly gate: Semaphore.Semaphore;
-  value: ActionsJobsResult | null;
-  readAt: number | null;
-  failedAt: number | null;
-  error: ActionsRunError | null;
-  final: boolean;
 }
 
 function toRunError(error: PullRequestProviderError): ActionsRunError {
@@ -100,8 +90,6 @@ const make = Effect.gen(function* () {
   const pullRequests = yield* PullRequestService.PullRequestService;
   const sql = yield* SqlClient.SqlClient;
   const heldRuns = new Map<string, HeldRuns>();
-  const heldJobs = new Map<string, HeldJobs>();
-  const heldLogs = new Map<string, ActionsJobLogResult>();
   const quotas = new Map<string, ActionsQuota>();
   const repositoriesGate = yield* Semaphore.make(1);
   let repositories: { readonly at: number; readonly value: ReadonlyArray<Repository> } | null =
@@ -233,7 +221,6 @@ const make = Effect.gen(function* () {
           projectId: repository.project.id,
           host: repository.host,
           repository: repository.repository,
-          ownProjectIds: repository.ownProjectIds,
         })),
       );
       const rows = yield* readActionsThreadRows(unmatched).pipe(
@@ -241,7 +228,7 @@ const make = Effect.gen(function* () {
         // Runs are worth showing without their threads.
         Effect.catch((cause) =>
           Effect.logWarning("Could not match Actions runs to threads", { cause }).pipe(
-            Effect.as({ links: [], branches: [] }),
+            Effect.as([]),
           ),
         ),
       );
@@ -249,7 +236,7 @@ const make = Effect.gen(function* () {
       return {
         runs: unmatched
           .map((run) => {
-            const { ownProjectIds: _own, fromFork: _fork, pullRequests: _prs, ...shown } = run;
+            const { pullRequests: _prs, ...shown } = run;
             return { ...shown, threads: matchActionsThreads(run, rows) };
           })
           .toSorted((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt)),
@@ -302,65 +289,18 @@ const make = Effect.gen(function* () {
     return found;
   });
 
+  // Nothing is held here for jobs and logs: every read asks the host again, as the account of that
+  // moment, so neither outlives access. The host's reader keeps an unchanged answer free.
   const jobs: ActionsService["Service"]["jobs"] = Effect.fn("ActionsService.jobs")(
     function* (input) {
       const operation = "jobs";
       const repository = yield* requireRepository(operation, input);
       const account = yield* accountOf(repository).pipe(Effect.mapError(readError(operation)));
-      const key = `${account}\0${repository.cursorKey}\0${input.runId}\0${input.attempt}`;
-      const entry: HeldJobs = heldJobs.get(key) ?? {
-        gate: Semaphore.makeUnsafe(1),
-        value: null,
-        readAt: null,
-        failedAt: null,
-        error: null,
-        final: false,
-      };
-      // Reinserted so the runs being looked at are the last to go.
-      heldJobs.delete(key);
-      heldJobs.set(key, entry);
-      trim(heldJobs, MAX_HELD_RUNS);
-      return yield* entry.gate.withPermit(
-        Effect.gen(function* () {
-          const now = yield* Clock.currentTimeMillis;
-          if (!jobsReadDue(entry, { now, quota: quotas.get(account) ?? null })) {
-            if (entry.value !== null) return entry.value;
-            if (entry.error !== null)
-              return yield* new ActionsReadError({ operation, ...entry.error });
-          }
-          // Only an answer read after the run ended is the last word on its jobs.
-          const ended =
-            heldRuns
-              .get(`${account}\0${repository.cursorKey}`)
-              ?.runs.some(
-                (run) =>
-                  run.id === input.runId &&
-                  (run.attempt > input.attempt || (run.attempt === input.attempt && isDone(run))),
-              ) ?? false;
-          const read = yield* repository.runsApi
-            .jobs({ ...refOf(repository), runId: input.runId, attempt: input.attempt })
-            .pipe(
-              Effect.tapError((error) =>
-                Effect.sync(() => {
-                  entry.failedAt = now;
-                  entry.error = toRunError(error);
-                  if (entry.error.reason === "signed-out" || entry.error.reason === "no-access") {
-                    entry.value = null;
-                    entry.readAt = null;
-                  }
-                }),
-              ),
-              Effect.mapError(readError(operation)),
-            );
-          remember(account, read.quota);
-          entry.value = read;
-          entry.readAt = now;
-          entry.failedAt = null;
-          entry.error = null;
-          entry.final = ended;
-          return read;
-        }),
-      );
+      const read = yield* repository.runsApi
+        .jobs({ ...refOf(repository), runId: input.runId, attempt: input.attempt })
+        .pipe(Effect.mapError(readError(operation)));
+      remember(account, read.quota);
+      return read;
     },
   );
 
@@ -368,19 +308,9 @@ const make = Effect.gen(function* () {
     function* (input) {
       const operation = "jobLog";
       const repository = yield* requireRepository(operation, input);
-      const account = yield* accountOf(repository).pipe(Effect.mapError(readError(operation)));
-      const key = `${account}\0${repository.cursorKey}\0${input.jobId}`;
-      const held = heldLogs.get(key);
-      if (held !== undefined) return held;
-      const log = yield* repository.runsApi
+      return yield* repository.runsApi
         .jobLog({ ...refOf(repository), jobId: input.jobId })
         .pipe(Effect.mapError(readError(operation)));
-      // A log GitHub has not finished writing is asked for again.
-      if (log.lines !== null) {
-        heldLogs.set(key, log);
-        trim(heldLogs, MAX_HELD_LOGS);
-      }
-      return log;
     },
   );
 

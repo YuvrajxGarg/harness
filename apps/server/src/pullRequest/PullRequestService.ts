@@ -276,7 +276,7 @@ export class PullRequestService extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<OrchestrationProjectShell>, PullRequestError>;
     /** Each repository once, over every project and its folders. */
     readonly workspaceRepositories: Effect.Effect<
-      ReadonlyArray<WorkspaceRepository>,
+      ReadonlyArray<SupportedProject>,
       PullRequestError
     >;
     readonly threadComments: (
@@ -385,11 +385,6 @@ export interface SupportedProject {
   /** Unlike Azure repository names, remotes are unique across an organization. */
   readonly remote: string;
   readonly repositoryKey: string | null;
-}
-
-export interface WorkspaceRepository extends SupportedProject {
-  /** Every project that is a checkout of this repository itself, not only a folder in one. */
-  readonly ownProjectIds: ReadonlyArray<ProjectId>;
 }
 
 type WorkspaceProjectsFilter = Pick<PullRequestListInput, "projectId" | "projectIds" | "host"> & {
@@ -1314,16 +1309,7 @@ export const make = Effect.gen(function* () {
       return [
         ...own.supported,
         ...all.supported.filter(({ cursorKey }) => !ownKeys.has(cursorKey)),
-      ].map((entry) => ({
-        ...entry,
-        ownProjectIds: own.projects.flatMap(({ id, repositoryIdentity, workspaceRoot }) =>
-          repositoryIdentity != null &&
-          repositoryIdentity.canonicalKey === entry.project.repositoryIdentity?.canonicalKey &&
-          !addedFolders.isSpace(workspaceRoot)
-            ? [id]
-            : [],
-        ),
-      }));
+      ];
     }),
   );
 

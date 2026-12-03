@@ -27,22 +27,11 @@ export function ActionsThreadFace({
 }
 
 function ThreadMatchText({ match }: { readonly match: ActionsThreadMatch }) {
-  switch (match.kind) {
-    case "pull-request":
-      return (
-        <T>
-          Linked to pull request #<Var>{match.number}</Var>
-        </T>
-      );
-    case "commit":
-      return (
-        <T>
-          Same commit as its pull request #<Var>{match.number}</Var>
-        </T>
-      );
-    case "branch":
-      return <T>Works on this branch</T>;
-  }
+  return (
+    <T>
+      Same commit as its pull request #<Var>{match.number}</Var>
+    </T>
+  );
 }
 
 /** Every thread VZN knows for the run, with how it knows. */

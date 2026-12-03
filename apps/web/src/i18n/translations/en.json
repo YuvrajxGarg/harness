@@ -14721,11 +14721,9 @@
   "2ed10aace4f9b15d": "No VZN thread",
   "72d7ed7c7723f590": "Threads of this run",
   "2025fc2a5f89a7fb": "Open thread {title}",
-  "8a1b7cd4d2083c5b": ["Linked to pull request #", { "i": 1, "k": "_gt_value_1", "v": "v" }],
   "bea80d198b9e8ff1": [
     "Same commit as its pull request #",
     { "i": 1, "k": "_gt_value_1", "v": "v" }
   ],
-  "78cdbb68fd5fd27b": "Works on this branch",
   "5183cba4d05104f3": "VZN knows no thread for this run."
 }

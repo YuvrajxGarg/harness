@@ -440,7 +440,7 @@ it.effect("lists GitHub Enterprise PRs for a stored unknown repository after hos
   }),
 );
 
-it.effect("lists each workspace repository once, with every project that is a checkout of it", () =>
+it.effect("lists each workspace repository once, over projects and folders", () =>
   Effect.gen(function* () {
     const github = SourceControlProviderKind.make("github");
     const web = { title: "web", repository: "acme/web" };
@@ -463,14 +463,8 @@ it.effect("lists each workspace repository once, with every project that is a ch
       resolveRepositoryIdentity: (cwd) => Effect.succeed(cwd === "/repos/docs" ? folder : null),
     });
     assert.deepStrictEqual(
-      (yield* service.workspaceRepositories).map(({ repository, ownProjectIds }) => [
-        repository,
-        ownProjectIds as ReadonlyArray<string>,
-      ]),
-      [
-        ["acme/web", ["p1", "p2"]],
-        ["acme/docs", []],
-      ],
+      (yield* service.workspaceRepositories).map(({ repository }) => repository),
+      ["acme/web", "acme/docs"],
     );
   }),
 );

@@ -36,7 +36,6 @@ const run = (over: Partial<ProviderWorkflowRun> = {}): ProviderWorkflowRun => ({
   createdAt: CREATED_AT,
   startedAt: CREATED_AT,
   completedAt: null,
-  fromFork: false,
   pullRequests: [7],
   ...over,
 });
@@ -69,7 +68,6 @@ const repository = (name: string, runsApi: ProviderWorkflowRuns) => ({
   host: "github.com",
   remote: `github.com/acme/${name}`,
   repositoryKey: null,
-  ownProjectIds: [ProjectId.make(`project-${name}`)],
 });
 
 function makeRuns(over: Partial<ProviderWorkflowRuns> = {}) {
@@ -226,41 +224,27 @@ describe("ActionsService", () => {
     );
   });
 
-  it.effect("reads a run's jobs once more after it ends, then never again", () => {
-    let status: "running" | "passed" = "running";
+  it.effect("asks the host on every read of jobs and logs, so neither outlives access", () => {
+    let allowed = true;
+    const answer = <A>(value: A) =>
+      Effect.suspend(() => (allowed ? Effect.succeed(value) : Effect.fail(failure("not-found"))));
     const runs = makeRuns({
-      list: () => Effect.succeed({ runs: [run({ status })], quota: null }),
+      list: () => Effect.succeed({ runs: [run({ status: "passed" })], quota: null }),
+      jobs: () => answer({ jobs: [], truncated: false, quota: null }),
+      jobLog: () => answer({ lines: ["private"], truncated: false }),
     });
     return withService(
       [repository("web", runs.api)],
       Effect.gen(function* () {
         const actions = yield* ActionsService.ActionsService;
-        const jobReads = () => runs.calls.filter((call) => call === "jobs").length;
         yield* actions.list({});
         yield* actions.jobs(ref);
-        yield* actions.jobs(ref);
-        expect(jobReads()).toBe(1);
-        status = "passed";
-        yield* TestClock.adjust("15 seconds");
-        yield* actions.list({});
-        yield* actions.jobs(ref);
-        expect(jobReads()).toBe(2);
-        yield* TestClock.adjust("1 hour");
-        yield* actions.jobs(ref);
-        expect(jobReads()).toBe(2);
-      }),
-    );
-  });
-
-  it.effect("reads a log once", () => {
-    const runs = makeRuns();
-    return withService(
-      [repository("web", runs.api)],
-      Effect.gen(function* () {
-        const actions = yield* ActionsService.ActionsService;
         yield* actions.jobLog({ ...ref, jobId: 5 });
-        expect(yield* actions.jobLog({ ...ref, jobId: 5 })).toMatchObject({ lines: ["boom"] });
-        expect(runs.calls).toEqual(["log"]);
+        allowed = false;
+        expect(yield* Effect.flip(actions.jobs(ref))).toMatchObject({ reason: "no-access" });
+        expect(yield* Effect.flip(actions.jobLog({ ...ref, jobId: 5 }))).toMatchObject({
+          reason: "no-access",
+        });
       }),
     );
   });
@@ -275,13 +259,15 @@ describe("ActionsService", () => {
           { id: "linked", links: [{ number: 7, source: "agent" }] },
           { id: "dismissed", links: [{ number: 7, source: "stack-dismissed" }] },
           { id: "side", links: [{ number: 7, source: "agent" }], lineage: { sideChat: true } },
+          // Alone on the run's branch, which proves nothing.
+          { id: "on-branch", links: [], branch: "fix/it" },
           { id: "other", links: [{ number: 8, source: "agent" }] },
           { id: "elsewhere", links: [{ number: 7, source: "agent", repository: "acme/api" }] },
         ];
-        for (const { id, links, lineage } of threads) {
+        for (const { id, links, lineage, branch } of threads) {
           const payload = yield* encodePayload({
-            branch: null,
-            worktreePath: null,
+            branch: branch ?? null,
+            worktreePath: branch === undefined ? null : "/w/tree",
             lineage: lineage ?? {},
             pullRequests: links.map((link) => ({
               host: "github.com",
@@ -304,7 +290,7 @@ describe("ActionsService", () => {
             threadId: "linked",
             projectId: "project-web",
             title: "linked",
-            match: { kind: "pull-request", number: 7 },
+            match: { kind: "commit", number: 7 },
           },
         ]);
       }),
@@ -318,7 +304,6 @@ describe("matching a run to threads", () => {
     projectId: ProjectId.make("project-web"),
     host: "github.com",
     repository: "acme/web",
-    ownProjectIds: ["project-app", "project-web"],
     ...over,
   });
   const thread = {
@@ -329,30 +314,22 @@ describe("matching a run to threads", () => {
     updatedAt: CREATED_AT,
   };
   const link = { ...thread, host: "github.com", repository: "Acme/Web", number: 7, headSha: null };
-  const onBranch = { ...thread, branch: "fix/it" };
   const kinds = (run: UnmatchedRun, rows: Parameters<typeof matchActionsThreads>[1]) =>
-    matchActionsThreads(run, rows).map(({ match }) => match.kind);
+    matchActionsThreads(run, rows).map(({ match }) => match);
 
-  it("uses the pull request, then its commit", () => {
-    expect(kinds(unmatched(), { links: [link], branches: [] })).toEqual(["pull-request"]);
-    const push = unmatched({ event: "push", branch: "main" });
-    expect(kinds(push, { links: [link], branches: [] })).toEqual([]);
-    expect(kinds(push, { links: [{ ...link, headSha: SHA }], branches: [] })).toEqual(["commit"]);
+  it("uses only the commit of a linked pull request", () => {
+    const commit = [{ kind: "commit", number: 7 }];
+    expect(kinds(unmatched(), [link])).toEqual(commit);
+    const push = unmatched({ event: "push", branch: "main", pullRequests: [] });
+    expect(kinds(push, [{ ...link, headSha: SHA }])).toEqual(commit);
+    expect(kinds(unmatched({ pullRequests: [7] }), [{ ...link, number: 8 }])).toEqual([]);
+    expect(kinds({ ...push, headSha: "" }, [{ ...link, headSha: "" }])).toEqual([]);
+    expect(kinds(unmatched(), [{ ...link, repository: "acme/api" }])).toEqual([]);
   });
 
-  it("uses a branch only when it is one thread's own", () => {
-    const push = unmatched({ event: "push", pullRequests: [] });
-    expect(kinds(push, { links: [], branches: [onBranch] })).toEqual(["branch"]);
-    const none: ReadonlyArray<readonly [UnmatchedRun, ReadonlyArray<typeof onBranch>]> = [
-      [push, [onBranch, { ...onBranch, id: "t2" }]],
-      [{ ...push, branch: "dev" }, [{ ...onBranch, branch: "dev" }]],
-      [{ ...push, fromFork: true }, [onBranch]],
-      [{ ...push, ownProjectIds: [] }, [onBranch]],
-      [push, [{ ...onBranch, projectId: "another" }]],
-      [push, [{ ...onBranch, createdAt: "2026-12-03T00:00:00.000Z" }]],
-    ];
-    for (const [candidate, branches] of none) {
-      expect(kinds(candidate, { links: [], branches })).toEqual([]);
-    }
+  it("names no thread when a branch is used again by another pull request", () => {
+    // The branch of the old run now belongs to #8, whose thread is the only one on it.
+    const old = unmatched({ pullRequests: [] });
+    expect(kinds(old, [{ ...link, number: 8, headSha: "b".repeat(40) }])).toEqual([]);
   });
 });
