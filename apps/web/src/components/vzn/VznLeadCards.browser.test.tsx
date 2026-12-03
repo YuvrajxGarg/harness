@@ -568,3 +568,43 @@ it("shows a review with no clear verdict neutrally, with the extra words inside 
   await expect.element(screen.getByText("Verdict: approved")).toBeVisible();
   expect(document.querySelector('[data-slot="badge"]')?.className).not.toContain("success");
 });
+
+it.each([280, 640])("lines up a stat card's values and labels at %ipx", async (width) => {
+  const values = ["4", "Parallel builds", "Split test jobs", "Waiting for your review!", "98%"];
+  for (const count of [1, 3, 5, 6]) {
+    const items = [...values, "ABCDEFGHIJKLMNOPQRSTUVWX"]
+      .slice(0, count)
+      .map((value, at) => ({ label: `#${at}`, value }));
+    await using screen = await render(
+      <div style={{ width }}>
+        <VznLeadCards sourceId="reply" cards={[{ type: "stat", items }]} />
+      </div>,
+    );
+    const rows = new Map<number, Array<{ value: number; label: number }>>();
+    for (const item of screen.container.querySelectorAll("dl > div")) {
+      const value = item.querySelector("dd")!;
+      // Measured before the mark below, which can wrap an unbroken value.
+      const label = item.querySelector("dt")!.getBoundingClientRect().top;
+      expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+      // An empty inline box sits on the value's first baseline.
+      const mark = document.createElement("span");
+      mark.className = "inline-block";
+      value.prepend(mark);
+      const top = Math.round(item.getBoundingClientRect().top);
+      const row = rows.get(top) ?? [];
+      row.push({
+        value: mark.getBoundingClientRect().bottom,
+        label,
+      });
+      rows.set(top, row);
+      mark.remove();
+    }
+    if (width === 640 && count > 1) expect(rows.size).toBeLessThan(count);
+    for (const [first, ...others] of rows.values()) {
+      for (const other of others) {
+        expect(other.value).toBeCloseTo(first!.value, 0);
+        expect(other.label).toBeCloseTo(first!.label, 0);
+      }
+    }
+  }
+});
