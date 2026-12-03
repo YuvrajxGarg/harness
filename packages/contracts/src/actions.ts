@@ -1,0 +1,164 @@
+import * as Schema from "effect/Schema";
+
+import {
+  IsoDateTime,
+  NonNegativeInt,
+  PositiveInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
+
+/**
+ * Names, titles and logs here were written by whoever can push to the repository. The server cleans
+ * control characters out of them, and clients show them only as plain text.
+ */
+export const ActionsStatus = Schema.Literals([
+  "waiting",
+  "running",
+  "passed",
+  "failed",
+  "cancelled",
+  "skipped",
+  "neutral",
+]);
+export type ActionsStatus = typeof ActionsStatus.Type;
+
+/** How a thread was tied to a run. Every one is an exact match on something VZN or GitHub recorded. */
+export const ActionsThreadMatch = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("pull-request"), number: PositiveInt }),
+  Schema.Struct({ kind: Schema.Literal("commit"), number: PositiveInt }),
+  Schema.Struct({ kind: Schema.Literal("branch") }),
+]);
+export type ActionsThreadMatch = typeof ActionsThreadMatch.Type;
+
+export const ActionsThread = Schema.Struct({
+  threadId: ThreadId,
+  projectId: ProjectId,
+  title: Schema.String,
+  match: ActionsThreadMatch,
+});
+export type ActionsThread = typeof ActionsThread.Type;
+
+export const ActionsRun = Schema.Struct({
+  id: PositiveInt,
+  attempt: PositiveInt,
+  number: NonNegativeInt,
+  projectId: ProjectId,
+  host: TrimmedNonEmptyString,
+  repository: TrimmedNonEmptyString,
+  workflowId: NonNegativeInt,
+  workflow: Schema.String,
+  title: Schema.String,
+  event: Schema.String,
+  branch: Schema.NullOr(Schema.String),
+  headSha: Schema.String,
+  status: ActionsStatus,
+  url: Schema.String,
+  createdAt: IsoDateTime,
+  startedAt: IsoDateTime,
+  /** Null until the run ends. */
+  completedAt: Schema.NullOr(IsoDateTime),
+  threads: Schema.Array(ActionsThread),
+});
+export type ActionsRun = typeof ActionsRun.Type;
+
+export const ActionsRunError = Schema.Struct({
+  reason: Schema.Literals(["signed-out", "rate-limited", "no-access", "failed"]),
+  detail: Schema.String,
+  /** Milliseconds since the epoch, when GitHub said to come back. */
+  retryAt: Schema.optionalKey(Schema.Number),
+});
+export type ActionsRunError = typeof ActionsRunError.Type;
+
+/** One repository of the workspace. `error` may sit beside the runs of an earlier good read. */
+export const ActionsRepository = Schema.Struct({
+  projectId: ProjectId,
+  host: TrimmedNonEmptyString,
+  repository: TrimmedNonEmptyString,
+  /** When GitHub last answered; null when it never has. */
+  readAt: Schema.NullOr(Schema.Number),
+  error: Schema.NullOr(ActionsRunError),
+});
+export type ActionsRepository = typeof ActionsRepository.Type;
+
+export const ActionsQuota = Schema.Struct({
+  limit: NonNegativeInt,
+  remaining: NonNegativeInt,
+  resetAt: Schema.Number,
+});
+export type ActionsQuota = typeof ActionsQuota.Type;
+
+export const ActionsListInput = Schema.Struct({
+  /** Read every repository again now, after the Refresh button. */
+  refresh: Schema.optionalKey(Schema.Boolean),
+});
+export type ActionsListInput = typeof ActionsListInput.Type;
+
+export const ActionsListResult = Schema.Struct({
+  runs: Schema.Array(ActionsRun),
+  repositories: Schema.Array(ActionsRepository),
+  quota: Schema.NullOr(ActionsQuota),
+});
+export type ActionsListResult = typeof ActionsListResult.Type;
+
+export const ActionsRunRef = Schema.Struct({
+  projectId: ProjectId,
+  host: TrimmedNonEmptyString,
+  repository: TrimmedNonEmptyString,
+  runId: PositiveInt,
+  attempt: PositiveInt,
+});
+export type ActionsRunRef = typeof ActionsRunRef.Type;
+
+export const ActionsStep = Schema.Struct({
+  number: NonNegativeInt,
+  name: Schema.String,
+  status: ActionsStatus,
+  startedAt: Schema.NullOr(IsoDateTime),
+  completedAt: Schema.NullOr(IsoDateTime),
+});
+export type ActionsStep = typeof ActionsStep.Type;
+
+export const ActionsJob = Schema.Struct({
+  id: PositiveInt,
+  name: Schema.String,
+  status: ActionsStatus,
+  url: Schema.NullOr(Schema.String),
+  createdAt: Schema.NullOr(IsoDateTime),
+  startedAt: Schema.NullOr(IsoDateTime),
+  completedAt: Schema.NullOr(IsoDateTime),
+  steps: Schema.Array(ActionsStep),
+});
+export type ActionsJob = typeof ActionsJob.Type;
+
+export const ActionsJobsResult = Schema.Struct({
+  jobs: Schema.Array(ActionsJob),
+  /** GitHub has more jobs than were read. */
+  truncated: Schema.Boolean,
+  quota: Schema.NullOr(ActionsQuota),
+});
+export type ActionsJobsResult = typeof ActionsJobsResult.Type;
+
+export const ActionsJobLogInput = Schema.Struct({ ...ActionsRunRef.fields, jobId: PositiveInt });
+export type ActionsJobLogInput = typeof ActionsJobLogInput.Type;
+
+export const ActionsJobLogResult = Schema.Struct({
+  /** The last lines up to the failure; null when GitHub keeps no log for the job. */
+  lines: Schema.NullOr(Schema.Array(Schema.String)),
+  /** Earlier lines were left out. */
+  truncated: Schema.Boolean,
+});
+export type ActionsJobLogResult = typeof ActionsJobLogResult.Type;
+
+export class ActionsReadError extends Schema.TaggedError<ActionsReadError>()("ActionsReadError", {
+  operation: Schema.String,
+  reason: Schema.Literals(["signed-out", "rate-limited", "no-access", "failed"]),
+  detail: Schema.String,
+  retryAt: Schema.optionalKey(Schema.Number),
+  cause: Schema.optional(Schema.Defect()),
+}) {
+  override get message(): string {
+    return this.detail;
+  }
+}

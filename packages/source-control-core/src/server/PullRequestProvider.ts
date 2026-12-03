@@ -2,6 +2,9 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
 import type {
+  ActionsJob,
+  ActionsJobLogResult,
+  ActionsRun,
   PullRequestStackMembership,
   PullRequestAction,
   PullRequestStackHead,
@@ -351,7 +354,66 @@ export interface ProviderRepositoryRef {
   readonly host: string;
 }
 
+export interface ProviderQuota {
+  readonly limit: number;
+  readonly remaining: number;
+  readonly resetAt: number;
+}
+
+export interface ProviderWorkflowRun extends Pick<
+  ActionsRun,
+  | "id"
+  | "attempt"
+  | "number"
+  | "workflowId"
+  | "workflow"
+  | "title"
+  | "event"
+  | "branch"
+  | "headSha"
+  | "status"
+  | "url"
+  | "createdAt"
+  | "startedAt"
+  | "completedAt"
+> {
+  /** The head branch is in another repository, so its name says nothing about this one's. */
+  readonly fromFork: boolean;
+  readonly pullRequests: ReadonlyArray<number>;
+}
+
+/** CI runs of a repository. Reads only: none of these change anything on the host. */
+export interface ProviderWorkflowRuns {
+  /** Names the account reads are made as, without calling the host. */
+  readonly identity: (
+    input: ProviderRepositoryRef,
+  ) => Effect.Effect<string, PullRequestProviderError>;
+  /** The newest runs, newest first. */
+  readonly list: (input: ProviderRepositoryRef) => Effect.Effect<
+    {
+      readonly runs: ReadonlyArray<ProviderWorkflowRun>;
+      readonly quota: ProviderQuota | null;
+    },
+    PullRequestProviderError
+  >;
+  readonly jobs: (
+    input: ProviderRepositoryRef & { readonly runId: number; readonly attempt: number },
+  ) => Effect.Effect<
+    {
+      readonly jobs: ReadonlyArray<ActionsJob>;
+      readonly truncated: boolean;
+      readonly quota: ProviderQuota | null;
+    },
+    PullRequestProviderError
+  >;
+  readonly jobLog: (
+    input: ProviderRepositoryRef & { readonly jobId: number },
+  ) => Effect.Effect<ActionsJobLogResult, PullRequestProviderError>;
+}
+
 export interface PullRequestProviderApi {
+  readonly workflowRuns?: ProviderWorkflowRuns;
+
   readonly withVerifiedCredential?: <A, E, R>(
     /** `repository` lets a host pick the credential that can reach it. */
     input: { readonly cwd: string; readonly host: string; readonly repository?: string },
