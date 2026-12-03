@@ -5,7 +5,16 @@ const OWN_JOB = new Set(["t3", "@t3tools/web", "@t3tools/monorepo"]);
 // The groups take about the same time. "rest" is everything not named here, so a new package
 // always lands in a group.
 const NAMED_GROUPS = {
-  apps: ["@t3tools/mobile", "@t3tools/client-runtime", "@t3tools/desktop", "t3code-relay"],
+  mobile: ["@t3tools/mobile"],
+  // The lint plugin's tests fill the second slot while the others wait for shared and
+  // client-runtime.
+  core: [
+    "@t3tools/shared",
+    "@t3tools/client-runtime",
+    "@t3tools/desktop",
+    "t3code-relay",
+    "@t3tools/oxlint-plugin-t3code",
+  ],
 };
 const GROUPS = [...Object.keys(NAMED_GROUPS), "rest"];
 
