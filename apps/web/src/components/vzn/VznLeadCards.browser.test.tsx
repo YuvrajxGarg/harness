@@ -13,6 +13,8 @@ import { useArtifactViewerStore } from "../../artifactViewerStore";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { environmentThreadDetails } from "../../state/threads";
 import { TimelineRowCtx } from "../chat/timelineRowContext";
+import { toVznAgent, type VznAgent } from "./agents";
+import type * as AgentWorkspace from "./useAgentWorkspace";
 import { VznActionCardRow } from "./VznActionCard";
 import { VznDelegateResultGate } from "./VznDelegateResultCard";
 import { VznLeadCards } from "./VznLeadCards";
@@ -24,6 +26,18 @@ vi.mock("../../assets/assetUrls", async (importOriginal) => ({
     _tag: resource?.path?.startsWith("slow") ? "Loading" : "Failure",
   }),
 }));
+
+const crew = vi.hoisted((): { agents: VznAgent[] | null } => ({ agents: null }));
+vi.mock("./useAgentWorkspace", async (importOriginal) => {
+  const original = await importOriginal<typeof AgentWorkspace>();
+  return {
+    ...original,
+    useVznAgents: () => {
+      const real = original.useVznAgents();
+      return crew.agents === null ? real : { ...real, agents: crew.agents };
+    },
+  };
+});
 
 const cards: ReadonlyArray<LeadCard> = [
   {
@@ -606,5 +620,52 @@ it.each([280, 640])("lines up a stat card's values and labels at %ipx", async (w
         expect(other.label).toBeCloseTo(first!.label, 0);
       }
     }
+  }
+});
+
+const layoutCtx = {
+  threadRef: scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("lead")),
+  activeThreadEnvironmentId: EnvironmentId.make("env"),
+  timestampFormat: "locale",
+} as unknown as Parameters<typeof TimelineRowCtx.Provider>[0]["value"];
+
+it.each([280, 640])(
+  "keeps a done card inside its space with no empty row at %ipx",
+  async (width) => {
+    const pr = "https://github.com/o/r/pull/57";
+    await using screen = await render(
+      <TimelineRowCtx.Provider value={layoutCtx}>
+        <div style={{ width }}>
+          <VznLeadCards sourceId="reply" cards={[{ type: "done", result: "W".repeat(90), pr }]} />
+        </div>
+      </TimelineRowCtx.Provider>,
+    );
+    const card = screen.container.querySelector("article")!.getBoundingClientRect();
+    const link = screen.container.querySelector("article > a")!.getBoundingClientRect();
+    expect(card.width).toBeLessThanOrEqual(width);
+    // Only the card's own padding and border.
+    expect(card.bottom - link.bottom).toBeCloseTo(13, 0);
+  },
+);
+
+it("starts handoff names together with and without a face", async () => {
+  crew.agents = [
+    toVznAgent({ name: "bob", description: "", prompt: "" } as Parameters<typeof toVznAgent>[0]),
+  ];
+  try {
+    const items = ["Bob", "Helper"].map((agent) => ({ agent, task: "Check it" }));
+    await using screen = await render(
+      <TimelineRowCtx.Provider value={layoutCtx}>
+        <VznLeadCards sourceId="reply" cards={[{ type: "handoff", items }]} />
+      </TimelineRowCtx.Provider>,
+    );
+    const rows = [...screen.container.querySelectorAll("li")];
+    expect(rows.map((row) => row.querySelector(".lucide-bot") === null)).toEqual([true, false]);
+    const [face, plain] = rows.map(
+      (row) => row.querySelector("span.font-medium")!.getBoundingClientRect().left,
+    );
+    expect(plain).toBeCloseTo(face!, 0);
+  } finally {
+    crew.agents = null;
   }
 });

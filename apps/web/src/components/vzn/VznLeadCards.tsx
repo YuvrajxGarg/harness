@@ -190,7 +190,7 @@ function DoneCard(props: TappableCardProps<"done">) {
       {threadId === undefined ? null : <VznReplyThreadChip threadId={threadId} />}
       <p className="flex items-start gap-2 text-sm">
         <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-        <span className="min-w-0 break-words">{props.card.result}</span>
+        <span className="wrap-anywhere min-w-0">{props.card.result}</span>
       </p>
       {pr === undefined ? null : (
         <a
