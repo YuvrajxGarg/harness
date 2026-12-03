@@ -132,7 +132,7 @@ function HandoffCard(props: { readonly card: Extract<LeadCard, { type: "handoff"
               {crew ? (
                 <AgentFace agent={crew.agent} size={22} animated />
               ) : (
-                <BotIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <BotIcon className="mx-[3px] size-4 shrink-0 text-muted-foreground" aria-hidden />
               )}
               <span className="shrink-0 font-medium text-sm">
                 {crew?.agent.label ?? item.agent}
@@ -190,7 +190,7 @@ function DoneCard(props: TappableCardProps<"done">) {
       {threadId === undefined ? null : <VznReplyThreadChip threadId={threadId} />}
       <p className="flex items-start gap-2 text-sm">
         <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-        <span>{props.card.result}</span>
+        <span className="wrap-anywhere min-w-0">{props.card.result}</span>
       </p>
       {pr === undefined ? null : (
         <a
@@ -220,7 +220,7 @@ function DoneCard(props: TappableCardProps<"done">) {
         </a>
       )}
       {link === undefined ? null : <GitHubLinkRow url={link} />}
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="mt-2 flex flex-wrap gap-1.5 empty:hidden">
         {threadId === undefined ? null : (
           <Button size="xs" variant="outline" onClick={() => open(threadId)}>
             {gt("Open thread")}
@@ -304,17 +304,31 @@ function NeedsYouCard(props: TappableCardProps<"needs_you">) {
   );
 }
 
+/** Values up to this many characters are drawn big; longer ones are words and need the room. */
+const SHORT_STAT = 7;
+
 function StatCard(props: { readonly card: Extract<LeadCard, { type: "stat" }> }) {
   return (
     <article className={CARD} data-lead-card="stat">
       {props.card.title ? (
         <p className="mb-2 text-muted-foreground text-xs">{props.card.title}</p>
       ) : null}
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3">
         {props.card.items.map((item) => (
-          <div key={item.label} className="flex flex-col-reverse gap-0.5">
-            <dt className="text-muted-foreground text-xs">{item.label}</dt>
-            <dd className="font-semibold text-xl tabular-nums">{item.value}</dd>
+          // The value and label rows are shared, so both line up across a row of items.
+          <div
+            key={item.label}
+            className="row-span-2 grid min-w-0 grid-rows-subgrid items-baseline gap-y-0.5"
+          >
+            <dt className="wrap-anywhere order-last text-muted-foreground text-xs">{item.label}</dt>
+            <dd
+              className={cn(
+                "wrap-anywhere font-semibold tabular-nums",
+                item.value.length > SHORT_STAT ? "text-base/snug" : "text-xl",
+              )}
+            >
+              {item.value}
+            </dd>
           </div>
         ))}
       </dl>

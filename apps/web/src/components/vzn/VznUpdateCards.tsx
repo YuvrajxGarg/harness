@@ -1073,7 +1073,7 @@ function UpdateRow({
       {crew ? (
         <AgentFace agent={crew.agent} size={16} />
       ) : (
-        <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <Icon className="m-px size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       )}
       <span className="min-w-0 flex-1 break-words">{text}</span>
       <time dateTime={mention.at} className="shrink-0 text-muted-foreground tabular-nums">
