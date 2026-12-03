@@ -251,9 +251,19 @@ jobs:
 
       - name: Collect release assets
         shell: bash
+        env:
+          BUILD_PLATFORM: ${{ matrix.platform }}
+          SOURCE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           mkdir -p release-publish
+          # vzn-release.ts refuses files without a record of the commit they came from.
+          record="release/build-record-$BUILD_PLATFORM.json"
+          if ! grep -q "\"commit\": \"$SOURCE_SHA\"" "$record"; then
+            echo "::error::$record is missing or names another commit than $SOURCE_SHA."
+            exit 1
+          fi
+          cp "$record" release-publish/
           shopt -s nullglob
           for file in release/*.dmg release/*.zip release/*.exe release/*.blockmap release/*.yml; do
             [[ "$file" == */builder-debug.yml ]] && continue

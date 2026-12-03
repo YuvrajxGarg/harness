@@ -6,6 +6,8 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
+import { writeBuildRecord } from "./lib/build-record.ts";
+
 const workflowPath = NodePath.resolve(
   import.meta.dirname,
   "../.github/workflows/release-desktop.yml",
@@ -59,6 +61,7 @@ function runStep(
     readonly sourceRepo?: string;
     readonly ref?: string;
     readonly publish?: string;
+    readonly recordCommit?: string;
     readonly platforms?: string;
   } = {},
 ) {
@@ -70,6 +73,16 @@ function runStep(
   if (options.macSigned) {
     NodeFS.mkdirSync(NodePath.join(dir, "signature"));
     NodeFS.writeFileSync(NodePath.join(dir, "signature/mac-signed"), "signed\n");
+  }
+  if (options.recordCommit !== undefined) {
+    NodeFS.mkdirSync(NodePath.join(dir, "release"));
+    const commit = options.recordCommit;
+    writeBuildRecord({
+      outputDir: NodePath.join(dir, "release"),
+      platform: "win",
+      commit,
+      files: [],
+    });
   }
   const state = NodePath.join(dir, "state");
   NodeFS.writeFileSync(state, options.release ?? "missing");
@@ -87,6 +100,7 @@ function runStep(
       FAKE_TAG_SHA: options.tagSha ?? "",
       FAKE_PUBLISH_DURING_UPLOAD: options.publishDuringUpload ? "1" : "",
       GITHUB_OUTPUT: outputFile,
+      BUILD_PLATFORM: "win",
       EVENT: "workflow_dispatch",
       INPUT_VERSION: "v1.2.3",
       INPUT_PUBLISH: options.publish ?? "",
@@ -200,6 +214,16 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")(
       expect(draft.status).not.toBe(0);
       expect(draft.stdout).toContain("needs the Mac build too");
       expect(runStep("Resolve inputs", { publish: "false", platforms: "mac" }).status).not.toBe(0);
+    });
+
+    it("collects a build only with a record of the commit it ran on", () => {
+      const ok = runStep("Collect release assets", { recordCommit: "abcdef0123456789" });
+      expect(ok.status).toBe(0);
+      expect(ok.stdout).toContain("build-record-win.json");
+      expect(runStep("Collect release assets", { recordCommit: "0000" }).status).not.toBe(0);
+      const missing = runStep("Collect release assets");
+      expect(missing.status).not.toBe(0);
+      expect(missing.stdout).toContain("is missing or names another commit");
     });
 
     it("refuses to upload unless the Mac build was signed", () => {
