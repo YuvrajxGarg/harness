@@ -1028,6 +1028,126 @@ it.live("keeps an ignored repository inside a registered submodule", () =>
   ),
 );
 
+const mergedTaskFolderFixture = Effect.gen(function* () {
+  const fixture = yield* cleanupFixture({ ...cleanupDefaults, worktreeOnMerge: true });
+  const { fs, repo, command, setTaskFolders, setThreads } = fixture;
+  const trackedRepository = Effect.fnUntraced(function* (name: string) {
+    const folder = `${repo}/dist/${name}`;
+    const origin = `${repo}/dist/${name}-origin.git`;
+    yield* fs.makeDirectory(folder, { recursive: true });
+    yield* command(repo, ["init", "--bare", "-b", "main", origin]);
+    yield* command(folder, ["init", "-b", "main"]);
+    yield* command(folder, ["config", "user.email", "cleanup@example.test"]);
+    yield* command(folder, ["config", "user.name", "Cleanup test"]);
+    yield* fs.writeFileString(`${folder}/tracked.txt`, "original\n");
+    yield* command(folder, ["add", "."]);
+    yield* command(folder, ["commit", "-m", "initial"]);
+    yield* command(folder, ["remote", "add", "origin", origin]);
+    yield* command(folder, ["push", "-u", "origin", "main"]);
+    yield* command(folder, ["remote", "set-head", "origin", "main"]);
+    return { name, path: folder };
+  });
+  const api = yield* trackedRepository("api");
+  const web = yield* trackedRepository("web");
+  const context = yield* Layer.build(
+    layerTaskFoldersWithGit({
+      workspaceRoot: repo,
+      trackedFolders: [api, web],
+      thread: null,
+    }).pipe(Layer.provide(NodeCrypto.layer)),
+  );
+  const taskFolders = Context.get(context, TaskFolders.TaskFolders);
+  const plan = yield* taskFolders.plan({ projectId: ProjectId.make("project-1") });
+  const { taskFolder } = yield* taskFolders.create({
+    plan: plan!,
+    branch: "task",
+    projectStart: { refName: "main", baseRefName: "main" },
+    startFromOrigin: false,
+    projectCommands: "permitted",
+  });
+  const root = taskFolder.root;
+  setTaskFolders(taskFolders);
+  setThreads([shell({ branch: "task", worktreePath: root })]);
+  const commit = Effect.gen(function* () {
+    // Agents often move a checkout to a branch of their own.
+    yield* command(`${root}/dist/api`, ["switch", "-c", "agent-branch"]);
+    yield* fs.writeFileString(`${root}/dist/api/tracked.txt`, "changed\n");
+    yield* command(`${root}/dist/api`, ["commit", "-am", "change"]);
+    return (yield* command(`${root}/dist/api`, ["rev-parse", "HEAD"])).stdout.trim();
+  });
+  const mergedAt = (headSha: string) =>
+    fixture.setBranchPullRequests({
+      "agent-branch": {
+        state: "merged",
+        headRef: "agent-branch",
+        // Not the default branch: features may merge into a development branch first.
+        baseRef: "dev",
+        headSha,
+      } as GitManager.GitBranchPullRequest,
+    });
+  const bothExist = Effect.gen(function* () {
+    return [yield* fs.exists(`${root}/dist/api`), yield* fs.exists(`${root}/dist/web`)];
+  });
+  return { ...fixture, root, commit, mergedAt, bothExist, api };
+});
+
+it.live("removes a task folder once its changed repository's pull request is merged", () =>
+  runCleanupTest(
+    Effect.gen(function* () {
+      const { service, command, commit, mergedAt, bothExist, api } = yield* mergedTaskFolderFixture;
+      const head = yield* commit;
+      mergedAt(head);
+      yield* service.runNow;
+      expect(yield* bothExist).toEqual([false, false]);
+      // The work itself stays on its branch.
+      expect((yield* command(api.path, ["rev-parse", "agent-branch"])).stdout.trim()).toBe(head);
+    }),
+  ),
+);
+
+it.live("keeps every checkout of a task folder with unmerged commits", () =>
+  runCleanupTest(
+    Effect.gen(function* () {
+      const { service, root, commit, mergedAt, bothExist } = yield* mergedTaskFolderFixture;
+      yield* commit;
+      mergedAt("0".repeat(40));
+      const report = yield* service.runNow;
+      expect(yield* bothExist).toEqual([true, true]);
+      expect(report.entries.find((entry) => entry.path === root)).toMatchObject({
+        outcome: "kept",
+        reason: "Api: not merged",
+      });
+    }),
+  ),
+);
+
+it.live("keeps uncommitted work in a merged task folder", () =>
+  runCleanupTest(
+    Effect.gen(function* () {
+      const { service, fs, root, commit, mergedAt } = yield* mergedTaskFolderFixture;
+      mergedAt(yield* commit);
+      yield* fs.writeFileString(`${root}/dist/api/new.txt`, "keep me\n");
+      yield* service.runNow;
+      expect(yield* fs.readFileString(`${root}/dist/api/new.txt`)).toBe("keep me\n");
+    }),
+  ),
+);
+
+it.live("removes an unchanged task folder only after it has been idle", () =>
+  runCleanupTest(
+    Effect.gen(function* () {
+      const { service, root, setThreads, bothExist } = yield* mergedTaskFolderFixture;
+      const recent = DateTime.makeUnsafe(yield* Clock.currentTimeMillis);
+      setThreads([shell({ branch: "task", worktreePath: root, createdAt: recent })]);
+      yield* service.runNow;
+      expect(yield* bothExist).toEqual([true, true]);
+      setThreads([shell({ branch: "task", worktreePath: root })]);
+      yield* service.runNow;
+      expect(yield* bothExist).toEqual([false, false]);
+    }),
+  ),
+);
+
 it.live("removes a task folder's clean worktrees and keeps the one with uncommitted work", () =>
   runCleanupTest(
     Effect.gen(function* () {

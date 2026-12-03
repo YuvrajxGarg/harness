@@ -108,6 +108,8 @@ class WorktreeDirectoryReadError extends Schema.TaggedError<WorktreeDirectoryRea
 const DAY_MS = 86_400_000;
 // Give settle scripts time to open terminals that protect the worktree.
 const SETTLE_SCRIPT_GRACE_MS = 60_000;
+// Reviews and other threads that never commit have nothing to merge, so time ends them.
+const TASK_FOLDER_IDLE_MS = 3 * DAY_MS;
 // Worktree creation can precede its thread row, including review-guide checkouts.
 const ORPHAN_WORKTREE_GRACE_MS = 60 * 60 * 1_000;
 
@@ -1332,6 +1334,106 @@ const make = Effect.gen(function* () {
     // Failures are cached too, so one broken repository costs one fetch per sweep.
     const refreshedDefaultRefs = new Map<string, Map<string, Exit.Exit<void, GitCommandError>>>();
     const defaultBranches = new Map<string, string | null>();
+    // Fetched once per sweep: many worktrees share a repository.
+    const refreshDefaultBranch = Effect.fn("StorageCleanup.refreshDefaultBranch")(function* (
+      repositoryCwd: string,
+      remote: string,
+    ) {
+      const defaultBranchKey = `${repositoryCwd}\0${remote}`;
+      let branch = defaultBranches.get(defaultBranchKey);
+      if (branch === undefined) {
+        branch = yield* git.resolveDefaultBranchName(repositoryCwd, remote);
+        // Without a local HEAD ref, only the remote can identify its default;
+        // a conventional name may be a feature branch.
+        if (branch === null) {
+          branch = yield* git
+            .execute({
+              operation: "StorageCleanup.resolveDefaultBranch",
+              cwd: repositoryCwd,
+              args: ["ls-remote", "--symref", "--", remote, "HEAD"],
+              timeoutMs: 20_000,
+            })
+            .pipe(
+              Effect.map(
+                (result) => /^ref: refs\/heads\/(.+)\tHEAD\r?$/m.exec(result.stdout)?.[1] ?? null,
+              ),
+              Effect.orElseSucceed(() => null),
+            );
+        }
+        defaultBranches.set(defaultBranchKey, branch);
+      }
+      if (branch === null) return null;
+      const defaultRef = `refs/remotes/${remote}/${branch}`;
+      const refreshed =
+        refreshedDefaultRefs.get(repositoryCwd) ??
+        new Map<string, Exit.Exit<void, GitCommandError>>();
+      let refresh = refreshed.get(defaultRef);
+      if (refresh === undefined) {
+        refresh = yield* Effect.exit(
+          git.fetchRemoteTrackingBranch({
+            cwd: repositoryCwd,
+            remoteName: remote,
+            remoteBranch: branch,
+          }),
+        );
+        refreshed.set(defaultRef, refresh);
+        refreshedDefaultRefs.set(repositoryCwd, refreshed);
+      }
+      yield* refresh;
+      return branch;
+    });
+    /** How one checkout of a task folder reached its repository, or why it has not. */
+    const checkoutShipped = Effect.fn("StorageCleanup.checkoutShipped")(function* (checkout: {
+      readonly worktreePath: string;
+      readonly repositoryPath: string;
+    }) {
+      const { worktreePath, repositoryPath } = checkout;
+      const remotes = yield* git.execute({
+        operation: "StorageCleanup.listRemotes",
+        cwd: repositoryPath,
+        args: ["remote"],
+      });
+      const head = (yield* git.resolveCommit({ cwd: worktreePath, revision: "HEAD" })).commitSha;
+      const remote =
+        remotes.stdout.trim() === "" ? null : yield* git.resolvePrimaryRemoteName(repositoryPath);
+      const defaultBranch =
+        remote === null ? null : yield* refreshDefaultBranch(repositoryPath, remote);
+      if (remote !== null && defaultBranch === null)
+        return { keep: "default branch is unavailable" } as const;
+      // A repository that lives only here has the branch its main checkout is on as its default.
+      const base = yield* git.resolveCommit(
+        remote === null
+          ? { cwd: repositoryPath, revision: "HEAD" }
+          : { cwd: worktreePath, revision: `refs/remotes/${remote}/${defaultBranch}` },
+      );
+      const ancestor = yield* git.execute({
+        operation: "StorageCleanup.integratedBranch",
+        cwd: worktreePath,
+        args: ["merge-base", "--is-ancestor", head, base.commitSha],
+        allowNonZeroExit: true,
+      });
+      // The agent may have moved this checkout to another branch; that one names its pull request.
+      const branch = yield* gitWorkflow.currentBranch(worktreePath);
+      if (ancestor.exitCode === 0) return { keep: null, head, branch, merged: false } as const;
+      if (branch !== null && defaultBranch !== null) {
+        const pullRequest = yield* gitManager.branchPullRequest(
+          { cwd: worktreePath, branch },
+          { refresh: true, includeHeadRepository: true },
+        );
+        if (
+          storageCleanupPullRequestMerged(pullRequest, {
+            branch,
+            // A pull request may merge into a development branch. The exact commit is required
+            // and the local branch stays, so the base does not matter here.
+            defaultBranch: pullRequest?.baseRef ?? defaultBranch,
+            headSha: head,
+            integrated: false,
+          })
+        )
+          return { keep: null, head, branch, merged: true } as const;
+      }
+      return { keep: "not merged" } as const;
+    });
     // Threads may store one checkout through different symlinked spellings; compare real paths.
     // Keys are only compared, never opened, so they take pathKey's Windows case folding.
     const canonicalPaths = new Map<string, string>();
@@ -1656,9 +1758,40 @@ const make = Effect.gen(function* () {
           );
         }
         if (taskFolder !== null) {
-          // Merged and unchanged compare one branch with one default branch; a task folder has
-          // a repository per folder, so only age, settling and deletion remove it.
-          if (!eligible) return keep(notDueReason);
+          // A task folder is one thread's workspace, so it counts as merged only when every
+          // repository in it does. Removing some would break the layout the thread resumes in.
+          const shipped = new Map<string, { head: string; branch: string | null }>();
+          const byMerge = !eligible;
+          if (byMerge) {
+            if (!settings.worktreeOnMerge) return keep(notDueReason);
+            let merged = false;
+            const checkouts = [
+              ...taskFolder.repositories,
+              ...(taskFolder.projectIsWorktree
+                ? [{ worktreePath: taskFolder.projectPath, repositoryPath: taskFolder.projectRoot }]
+                : []),
+            ];
+            for (const checkout of checkouts) {
+              if (!(yield* fs.exists(checkout.worktreePath))) continue;
+              const state = yield* checkoutShipped(checkout);
+              if (state.keep !== null)
+                return keep(`${path.basename(checkout.worktreePath)}: ${state.keep}`);
+              if (state.merged) merged = true;
+              shipped.set(checkout.worktreePath, state);
+            }
+            if (shipped.size === 0) return keep(notDueReason);
+            // A folder with no commits of its own may not have started its work yet.
+            if (
+              !merged &&
+              settledThread === undefined &&
+              thread.archivedAt === null &&
+              now - activityAt < TASK_FOLDER_IDLE_MS
+            )
+              return keep("has no merged work and was used recently");
+            removalReason = merged
+              ? "pull request was merged"
+              : "no commits beyond the default branch";
+          }
           const blockedTaskFolder = yield* blockedSinceCheck();
           if (blockedTaskFolder !== null) return keep(blockedTaskFolder);
           return yield* withWorkspaceLease(
@@ -1680,12 +1813,26 @@ const make = Effect.gen(function* () {
                     Effect.map((adminDir) => adminDirs.set(checkout.worktreePath, adminDir)),
                     Effect.ignore,
                     Effect.andThen(
-                      inspectCheckout(
-                        checkout.worktreePath,
-                        thread.branch,
-                        settings,
-                        settingsChangedSinceCheck,
-                      ),
+                      Effect.gen(function* () {
+                        const state = shipped.get(checkout.worktreePath);
+                        // New commits after the merge check are not shipped.
+                        const unshipped = byMerge
+                          ? yield* git
+                              .resolveCommit({ cwd: checkout.worktreePath, revision: "HEAD" })
+                              .pipe(
+                                Effect.map(({ commitSha }) => commitSha !== state?.head),
+                                Effect.orElseSucceed(() => true),
+                              )
+                          : false;
+                        if (unshipped)
+                          return { keep: "commit changed since check", force: false, bytes: null };
+                        return yield* inspectCheckout(
+                          checkout.worktreePath,
+                          byMerge ? (state?.branch ?? null) : thread.branch,
+                          settings,
+                          settingsChangedSinceCheck,
+                        );
+                      }),
                     ),
                     Effect.tap(({ bytes }) =>
                       Effect.sync(() => checkoutBytes.set(checkout.worktreePath, bytes)),
@@ -1763,48 +1910,9 @@ const make = Effect.gen(function* () {
             defaultRef = projectHead.stdout.trim();
             branch = defaultRef.slice("refs/heads/".length);
           } else {
-            const defaultBranchKey = `${repositoryCwd}\0${remote}`;
-            branch = defaultBranches.get(defaultBranchKey);
-            if (branch === undefined) {
-              branch = yield* git.resolveDefaultBranchName(repositoryCwd, remote);
-              // Without a local HEAD ref, only the remote can identify its default;
-              // a conventional name may be a feature branch.
-              if (branch === null) {
-                branch = yield* git
-                  .execute({
-                    operation: "StorageCleanup.resolveDefaultBranch",
-                    cwd: repositoryCwd,
-                    args: ["ls-remote", "--symref", "--", remote, "HEAD"],
-                    timeoutMs: 20_000,
-                  })
-                  .pipe(
-                    Effect.map(
-                      (result) =>
-                        /^ref: refs\/heads\/(.+)\tHEAD\r?$/m.exec(result.stdout)?.[1] ?? null,
-                    ),
-                    Effect.orElseSucceed(() => null),
-                  );
-              }
-              defaultBranches.set(defaultBranchKey, branch);
-            }
+            branch = yield* refreshDefaultBranch(repositoryCwd, remote);
             if (branch === null) return keep("default branch is unavailable");
             defaultRef = `refs/remotes/${remote}/${branch}`;
-            const refreshed =
-              refreshedDefaultRefs.get(repositoryCwd) ??
-              new Map<string, Exit.Exit<void, GitCommandError>>();
-            let refresh = refreshed.get(defaultRef);
-            if (refresh === undefined) {
-              refresh = yield* Effect.exit(
-                git.fetchRemoteTrackingBranch({
-                  cwd: repositoryCwd,
-                  remoteName: remote,
-                  remoteBranch: branch,
-                }),
-              );
-              refreshed.set(defaultRef, refresh);
-              refreshedDefaultRefs.set(repositoryCwd, refreshed);
-            }
-            yield* refresh;
           }
           const base = yield* git.resolveCommit({
             cwd: worktreePath,
