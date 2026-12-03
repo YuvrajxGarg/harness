@@ -13271,6 +13271,7 @@
   "2bb5e5fdbc1d4ad8": "{count, plural, one {Uma coisa está andando e nada precisa de você agora.} other {{count} coisas estão andando e nada precisa de você agora.}}",
   "3317902a6412b9f8": "Nada está rodando e nada precisa de você agora.",
   "070e8d2523890f69": "{count, plural, one {{count} thread} other {{count} threads}}",
+  "acfec97bd44105d0": "Abrir thread: {title}",
   "8ed8d9ac0c0750e9": "Show another line",
   "05b29cd567604b69": "day streak",
   "fb8e71580f6c3efa": "Chat today to light it",

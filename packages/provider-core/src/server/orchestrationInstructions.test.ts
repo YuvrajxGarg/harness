@@ -80,6 +80,7 @@ describe("card instructions", () => {
   });
 
   it("reach every provider and fit Codex's entry cap", () => {
+    assert.include(CARD_INSTRUCTIONS, "- status, progress or news");
     for (const nativeSubagents of [true, false]) {
       assert.include(t3CodeOrchestrationSections(nativeSubagents), CARD_INSTRUCTIONS);
     }
