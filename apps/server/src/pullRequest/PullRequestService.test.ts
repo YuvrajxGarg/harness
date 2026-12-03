@@ -440,6 +440,41 @@ it.effect("lists GitHub Enterprise PRs for a stored unknown repository after hos
   }),
 );
 
+it.effect("lists each workspace repository once, with every project that is a checkout of it", () =>
+  Effect.gen(function* () {
+    const github = SourceControlProviderKind.make("github");
+    const web = { title: "web", repository: "acme/web" };
+    const folder = project({
+      id: "folder",
+      title: "docs",
+      workspaceRoot: "/repos/docs",
+      repository: "acme/docs",
+    }).repositoryIdentity!;
+    const service = yield* makeService({
+      projects: [
+        project({ id: "p1", workspaceRoot: "/a", ...web }),
+        project({ id: "p2", workspaceRoot: "/b", ...web }),
+        {
+          ...project({ id: "space", title: "Space", workspaceRoot: "/spaces/demo" }),
+          trackedFolders: [{ path: "/repos/docs", name: "docs" }],
+        },
+      ],
+      providers: [fakePullRequestProvider(github, {})],
+      resolveRepositoryIdentity: (cwd) => Effect.succeed(cwd === "/repos/docs" ? folder : null),
+    });
+    assert.deepStrictEqual(
+      (yield* service.workspaceRepositories).map(({ repository, ownProjectIds }) => [
+        repository,
+        ownProjectIds as ReadonlyArray<string>,
+      ]),
+      [
+        ["acme/web", ["p1", "p2"]],
+        ["acme/docs", []],
+      ],
+    );
+  }),
+);
+
 it.effect("reads and acts on a Space's folder repositories from their own checkouts", () =>
   Effect.gen(function* () {
     const provider = SourceControlProviderKind.make("github");

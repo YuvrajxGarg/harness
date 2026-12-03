@@ -274,6 +274,11 @@ export class PullRequestService extends Context.Service<
     readonly folderRepositories: (
       projectId: ProjectId,
     ) => Effect.Effect<ReadonlyArray<OrchestrationProjectShell>, PullRequestError>;
+    /** Each repository once, over every project and its folders. */
+    readonly workspaceRepositories: Effect.Effect<
+      ReadonlyArray<WorkspaceRepository>,
+      PullRequestError
+    >;
     readonly threadComments: (
       input: PullRequestThreadCommentsInput,
     ) => Effect.Effect<PullRequestThreadCommentsResult, PullRequestError>;
@@ -380,6 +385,11 @@ export interface SupportedProject {
   /** Unlike Azure repository names, remotes are unique across an organization. */
   readonly remote: string;
   readonly repositoryKey: string | null;
+}
+
+export interface WorkspaceRepository extends SupportedProject {
+  /** Every project that is a checkout of this repository itself, not only a folder in one. */
+  readonly ownProjectIds: ReadonlyArray<ProjectId>;
 }
 
 type WorkspaceProjectsFilter = Pick<PullRequestListInput, "projectId" | "projectIds" | "host"> & {
@@ -668,6 +678,16 @@ function withRateLimitBackoff(
     ...(api.rerunChecks === undefined
       ? {}
       : { rerunChecks: interactive("rerunChecks", api.rerunChecks) }),
+    ...(api.workflowRuns === undefined
+      ? {}
+      : {
+          workflowRuns: {
+            identity: api.workflowRuns.identity,
+            list: wrap("listWorkflowRuns", api.workflowRuns.list),
+            jobs: wrap("listWorkflowJobs", api.workflowRuns.jobs),
+            jobLog: wrap("readWorkflowJobLog", api.workflowRuns.jobLog),
+          },
+        }),
     ...(api.updateChangeRequest === undefined
       ? {}
       : {
@@ -1284,6 +1304,28 @@ export const make = Effect.gen(function* () {
         ),
       ),
     );
+
+  const workspaceRepositories: PullRequestService["Service"]["workspaceRepositories"] = Effect.all(
+    [listWorkspaceProjects({}), listWorkspaceProjects({ withFolders: true })],
+    { concurrency: 2 },
+  ).pipe(
+    Effect.map(([own, all]) => {
+      const ownKeys = new Set(own.supported.map(({ cursorKey }) => cursorKey));
+      return [
+        ...own.supported,
+        ...all.supported.filter(({ cursorKey }) => !ownKeys.has(cursorKey)),
+      ].map((entry) => ({
+        ...entry,
+        ownProjectIds: own.projects.flatMap(({ id, repositoryIdentity, workspaceRoot }) =>
+          repositoryIdentity != null &&
+          repositoryIdentity.canonicalKey === entry.project.repositoryIdentity?.canonicalKey &&
+          !addedFolders.isSpace(workspaceRoot)
+            ? [id]
+            : [],
+        ),
+      }));
+    }),
+  );
 
   const changes: PullRequestService["Service"]["changes"] = (input) =>
     Stream.unwrap(
@@ -4361,6 +4403,7 @@ export const make = Effect.gen(function* () {
     servesProject,
     addressedProject,
     folderRepositories,
+    workspaceRepositories,
     preview: credentialCached(preview),
     threadComments,
     diff: credentialCached(diff),
