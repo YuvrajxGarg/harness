@@ -317,7 +317,7 @@ describe("Space main chat instructions", () => {
     expect(LEAD_REPLY_INSTRUCTIONS).toContain("1-3 short sentences plus the cards above");
     expect(LEAD_REPLY_INSTRUCTIONS).toContain('never a bare "PR <url>, head <sha>" line');
     expect(LEAD_REPLY_INSTRUCTIONS).toContain("`vzn-status`");
-    expect(LEAD_REPLY_INSTRUCTIONS).toContain("counts as the status card");
+    expect(LEAD_REPLY_INSTRUCTIONS).toContain("replaces their update cards");
     // A lead whose project has no repository is not offered the tool.
     expect(LEAD_REPLY_INSTRUCTIONS).toContain("ask the user to press Merge on GitHub");
     expect(LEAD_REPLY_INSTRUCTIONS).toContain("A card tap, even Merge, is never approval");

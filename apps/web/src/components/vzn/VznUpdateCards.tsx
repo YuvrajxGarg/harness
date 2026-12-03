@@ -399,7 +399,9 @@ function CardHeader(props: {
       />
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 break-words font-medium text-sm">{props.title}</p>
-        <p className="break-words text-muted-foreground text-xs">{props.children}</p>
+        {props.children ? (
+          <p className="break-words text-muted-foreground text-xs">{props.children}</p>
+        ) : null}
       </div>
       {props.badge ? (
         <Badge variant="outline" size="sm">
@@ -894,7 +896,7 @@ export const LANE_LABEL = {
 
 /**
  * Work with no pull request. Only a thread with its own worktree gets the pull request steps: that
- * is where a change is built. Other work, such as a report, shows just its state and words.
+ * is where a change is built. Reports, reviews and other work show just their state and words.
  */
 function TaskCard({ group, mention }: { readonly group: UpdateGroup; readonly mention: Mention }) {
   const gt = useGT();
@@ -912,6 +914,7 @@ function TaskCard({ group, mention }: { readonly group: UpdateGroup; readonly me
   const lane = shell === null ? null : threadLane(shell);
   const who = card.agent === undefined ? gt("This chat") : agentName(card.agent);
   const willHavePullRequest =
+    card.kind !== "reviewing" &&
     shell != null &&
     shell.worktreePath !== null &&
     visibleThreadPullRequests(shell.pullRequests ?? []).length === 0;

@@ -325,11 +325,12 @@ it("shows a task without a pull request and a release's steps", async () => {
 });
 
 it.each([
-  ["no worktree", { pullRequests: [], worktreePath: null }, false],
-  ["its own worktree", { pullRequests: [], worktreePath: "/worktrees/bob" }, true],
+  ["no worktree", "building", { pullRequests: [], worktreePath: null }, false],
+  ["its own worktree", "building", { pullRequests: [], worktreePath: "/worktrees/bob" }, true],
+  ["a worktree to review in", "reviewing", { pullRequests: [], worktreePath: "/wt" }, false],
   // A thread with several is not one pull request's card, but it has them.
-  ["pull requests already", { worktreePath: "/worktrees/bob" }, false],
-] as const)("a task in a thread with %s", async (_name, shell, steps) => {
+  ["pull requests already", "building", { worktreePath: "/worktrees/bob" }, false],
+] as const)("a task in a thread with %s", async (_name, kind, shell, steps) => {
   freshWorld();
   world.shell = shell;
   await using screen = await render(
@@ -337,7 +338,7 @@ it.each([
       replies={one([
         {
           type: "update",
-          kind: "building",
+          kind,
           text: "Measuring the checks",
           task: "Faster checks",
           agent: "Bob",
