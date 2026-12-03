@@ -16,8 +16,6 @@ export const buildRecordName = (platform: string) => `build-record-${platform}.j
 
 const FULL_COMMIT = /^[0-9a-f]{40}$/u;
 
-export class SourceCommitError extends Error {}
-
 /** The commit checked out in `repoRoot`. Throws unless Git answers and no tracked file is changed. */
 export function readSourceCommit(repoRoot: string): string {
   const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, GIT_INDEX_FILE: _index, ...env } = process.env;
@@ -28,7 +26,7 @@ export function readSourceCommit(repoRoot: string): string {
       env,
     });
     if (result.status !== 0) {
-      throw new SourceCommitError(
+      throw new Error(
         `Git failed in ${repoRoot}: git ${args.join(" ")}\n${result.stderr || (result.error?.message ?? "")}`,
       );
     }
@@ -36,16 +34,16 @@ export function readSourceCommit(repoRoot: string): string {
   };
   // A copy of the scripts inside some other repository would report that repository's commit.
   if (git("rev-parse", "--show-prefix") !== "") {
-    throw new SourceCommitError(`${repoRoot} is not the top of a Git checkout.`);
+    throw new Error(`${repoRoot} is not the top of a Git checkout.`);
   }
   if (git("status", "--porcelain", "--untracked-files=no") !== "") {
-    throw new SourceCommitError(
+    throw new Error(
       "This checkout has uncommitted changes, so CI never tested this code. Commit and push first.",
     );
   }
   const commit = git("rev-parse", "HEAD");
   if (!FULL_COMMIT.test(commit)) {
-    throw new SourceCommitError(`Git did not report a full commit in ${repoRoot}: "${commit}".`);
+    throw new Error(`Git did not report a full commit in ${repoRoot}: "${commit}".`);
   }
   return commit;
 }
