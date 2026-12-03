@@ -114,6 +114,7 @@ import {
   type WorkGroupViewState,
   type TimelineRow,
 } from "./timelineRowContext";
+import { ActivityPixel } from "../vzn/pixel/PixelIcon";
 import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
 import {
   WorkGroupSection,
@@ -1845,6 +1846,10 @@ function ContextCompactionTimelineRow({
     <span className="flex min-w-0 items-center gap-1.5">
       {row.failed ? (
         <CircleAlertIcon aria-hidden="true" className="size-3 shrink-0" />
+      ) : row.active ? (
+        <ActivityPixel activity="compacting" seed={row.id}>
+          <Minimize2Icon aria-hidden="true" className="size-3" />
+        </ActivityPixel>
       ) : (
         <Minimize2Icon aria-hidden="true" className="size-3" />
       )}

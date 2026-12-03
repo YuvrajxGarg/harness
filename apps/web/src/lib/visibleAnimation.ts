@@ -3,6 +3,7 @@ import { onReducedMotionChange, prefersReducedMotion } from "./reducedMotion";
 interface ObservedAnimation {
   element: HTMLElement | SVGElement;
   intersecting: boolean;
+  onChange: ((running: boolean) => void) | undefined;
 }
 
 const animations = new Map<Element, ObservedAnimation>();
@@ -17,13 +18,18 @@ function updateAnimation(animation: ObservedAnimation) {
     "--visible-animation-will-change",
     running ? "transform" : "auto",
   );
+  animation.onChange?.(running);
 }
 
 function updateAnimations() {
   for (const animation of animations.values()) updateAnimation(animation);
 }
 
-export function observeVisibleAnimation(element: HTMLElement | SVGElement | null) {
+/** `onChange` is for motion CSS cannot pause, such as a canvas drawn from a timer. */
+export function observeVisibleAnimation(
+  element: HTMLElement | SVGElement | null,
+  onChange?: (running: boolean) => void,
+) {
   if (element === null) return;
   element.style.setProperty("--visible-animation-state", "paused");
   element.style.setProperty("--visible-animation-will-change", "auto");
@@ -43,7 +49,7 @@ export function observeVisibleAnimation(element: HTMLElement | SVGElement | null
     });
   }
 
-  const animation = { element, intersecting: false };
+  const animation = { element, intersecting: false, onChange };
   animations.set(element, animation);
   observer.observe(element);
 

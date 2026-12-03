@@ -19,6 +19,8 @@ export interface VznPrefs {
   readonly yourName: string;
   /** New chat headlines freshly written by a small Claude model instead of only the fixed lines. */
   readonly freshHeadlines: boolean;
+  /** Pixel pictures and varied words while an agent works; off keeps the plain icons. */
+  readonly pixelAnimations: boolean;
 }
 
 const KEY = "vzn:prefs";
@@ -31,6 +33,7 @@ const DEFAULTS: VznPrefs = {
   spacesCollapsed: false,
   yourName: "",
   freshHeadlines: true,
+  pixelAnimations: true,
 };
 
 function read(): VznPrefs {

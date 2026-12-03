@@ -42,6 +42,10 @@ import { useCrewTree } from "./useCrewTree";
 import { HandoffPreview } from "./VznHandoffBoard";
 import { VznAgentToasts } from "./VznApprovals";
 import { setVznPrefs, useVznPrefs } from "./vznPrefs";
+import { ActivityPixel } from "./pixel/PixelIcon";
+import { PixelWord } from "./pixel/PixelWord";
+import { VERB_ACTIVITY } from "./pixel/pixelToolActivity";
+import { usePixelWord } from "./pixel/usePixelWord";
 import { useLiveVerbLabel, useTaskLive, type TaskLive } from "./useTaskLive";
 import { AgentEditorDialog, NewTaskDialog, useAgentStateLabel } from "./VznParts";
 
@@ -226,6 +230,18 @@ function AgentPresence({
   const running = own.find((thread) => taskState(thread) === "running");
   const live = useTaskLive(running, running !== undefined);
   const progress = live?.progress;
+  const verbWord = usePixelWord(
+    live ? VERB_ACTIVITY[live.verb] : null,
+    running?.id ?? agent.name,
+    running?.latestRun?.startedAt ?? null,
+  );
+  const tone = (
+    <span
+      aria-hidden
+      className="size-1.5 rounded-full"
+      style={{ backgroundColor: AGENT_STATE_TONE[state] }}
+    />
+  );
   return (
     <Popover>
       <PopoverTrigger
@@ -249,12 +265,21 @@ function AgentPresence({
               <LiveAgentFace agent={agent} own={own} size={20} />
               <span className="flex-1 truncate font-medium text-sm">{agent.label}</span>
               <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
-                <span
-                  aria-hidden
-                  className="size-1.5 rounded-full"
-                  style={{ backgroundColor: AGENT_STATE_TONE[state] }}
-                />
-                {live ? verbLabel(live.verb) : stateLabel(state)}
+                {live ? (
+                  <ActivityPixel
+                    activity={VERB_ACTIVITY[live.verb]}
+                    seed={running?.id ?? agent.name}
+                  >
+                    {tone}
+                  </ActivityPixel>
+                ) : (
+                  tone
+                )}
+                {live ? (
+                  <PixelWord word={verbWord} plain={verbLabel(live.verb)} />
+                ) : (
+                  stateLabel(state)
+                )}
               </span>
             </span>
             <span className="truncate pl-7 text-muted-foreground text-xs">

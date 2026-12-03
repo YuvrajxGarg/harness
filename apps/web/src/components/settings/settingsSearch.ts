@@ -415,6 +415,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("latex tex katex equations formulas markdown")],
   },
   {
+    id: "pixel-animations",
+    title: msg("Pixel animations"),
+    to: "/settings/appearance",
+    searchTerms: [msg("thinking working spinner icons motion words")],
+  },
+  {
     id: "panel-animations",
     title: msg("Panel animations"),
     to: "/settings/appearance",

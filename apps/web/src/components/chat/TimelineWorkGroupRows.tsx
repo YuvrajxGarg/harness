@@ -33,6 +33,11 @@ import {
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
+import { ActivityPixel, PixelIcon, usePixelAnimations } from "../vzn/pixel/PixelIcon";
+import { PixelWord } from "../vzn/pixel/PixelWord";
+import { pixelAnimationFor, type PixelActivityId } from "../vzn/pixel/pixelActivities";
+import { toolActivity } from "../vzn/pixel/pixelToolActivity";
+import { usePixelWord } from "../vzn/pixel/usePixelWord";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import {
@@ -357,7 +362,7 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   const compacting = row.compacting === true || isCompacting;
   const shimmer = isPreparingWorktree || compacting;
   const label = isPreparingWorktree ? (
-    <T>Setting up worktree…</T>
+    <PreparingWorktreeLabel createdAt={row.createdAt} />
   ) : compacting ? (
     <CompactingLabel createdAt={row.createdAt} />
   ) : row.createdAt ? (
@@ -483,7 +488,9 @@ function BackgroundWorktreeSetupChip({ snapshot }: { snapshot: WorktreeSetupSnap
           />
         }
       >
-        <Spinner className="size-3 shrink-0" />
+        <ActivityPixel activity="settingUp" seed={snapshot.startedAt} className="text-xs">
+          <Spinner className="size-3 shrink-0" />
+        </ActivityPixel>
         <span className="truncate">
           <T>Background setup</T>
         </span>
@@ -501,10 +508,21 @@ function BackgroundWorktreeSetupChip({ snapshot }: { snapshot: WorktreeSetupSnap
   );
 }
 
+function PreparingWorktreeLabel({ createdAt }: { createdAt: string | null }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <ActivityPixel activity="settingUp" seed={createdAt ?? ""} />
+      <T>Setting up worktree…</T>
+    </span>
+  );
+}
+
 function CompactingLabel({ createdAt }: { createdAt: string | null }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Minimize2Icon aria-hidden="true" className="size-3" />
+      <ActivityPixel activity="compacting" seed={createdAt ?? ""}>
+        <Minimize2Icon aria-hidden="true" className="size-3" />
+      </ActivityPixel>
       {createdAt ? (
         <span>
           <T>
@@ -529,6 +547,10 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
     providerStartingLabel,
     providerStarting,
   } = use(TimelineRowActivityCtx);
+  const generic =
+    providerStartingLabel === null && row.label === undefined && liveAnswerPreview === null;
+  const seed = row.createdAt ?? ctx.routeThreadKey;
+  const word = usePixelWord(generic ? "thinking" : null, seed, row.createdAt);
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
@@ -537,10 +559,13 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
       label={
         (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
         row.label ??
-        liveAnswerPreview ??
-        gt("Thinking")
+        liveAnswerPreview ?? <PixelWord word={live ? word : null} plain={gt("Thinking")} />
       }
       iconName="brain"
+      pixel={{
+        activity: generic ? "thinking" : row.label !== undefined ? "waiting" : "writing",
+        seed,
+      }}
       iconNode={
         providerStarting === null ? undefined : (
           <ProviderStartingIcon
@@ -573,12 +598,15 @@ function LiveActivityRow({
   iconName,
   iconNode,
   toolIcon,
+  pixel,
   failed = false,
   active = false,
   shimmer = false,
 }: {
   label: ReactNode;
   iconName?: WorkEntryIconName;
+  /** Drawn in place of the named icon while the row is live; a logo or favicon stays. */
+  pixel?: { readonly activity: PixelActivityId; readonly seed: string } | undefined;
   /** Replaces the named icon. */
   iconNode?: ReactNode;
   toolIcon?: ToolActivityIcon | undefined;
@@ -588,6 +616,12 @@ function LiveActivityRow({
 }) {
   const animated = active && !failed;
   const showShimmer = animated && shimmer;
+  const pixels = usePixelAnimations();
+  const shownIcon =
+    iconNode ??
+    (pixels && animated && pixel && toolIcon === undefined ? (
+      <PixelIcon animation={pixelAnimationFor(pixel.activity, pixel.seed)} />
+    ) : undefined);
   return (
     <div
       ref={animated ? observeVisibleAnimation : undefined}
@@ -596,7 +630,8 @@ function LiveActivityRow({
       <LiveActivityContent
         label={label}
         iconName={iconName}
-        iconNode={iconNode}
+        iconNode={shownIcon}
+        bareIcon={shownIcon !== iconNode}
         toolIcon={toolIcon}
         failed={failed}
         announceFailure={failed}
@@ -607,7 +642,8 @@ function LiveActivityRow({
           <LiveActivityContent
             label={label}
             iconName={iconName}
-            iconNode={iconNode}
+            iconNode={shownIcon}
+            bareIcon={shownIcon !== iconNode}
             toolIcon={toolIcon}
             highlighted
           />
@@ -621,6 +657,7 @@ function LiveActivityContent({
   label,
   iconName,
   iconNode,
+  bareIcon = false,
   toolIcon,
   failed = false,
   announceFailure = false,
@@ -630,6 +667,8 @@ function LiveActivityContent({
   label: ReactNode;
   iconName: WorkEntryIconName | undefined;
   iconNode?: ReactNode;
+  /** The icon keeps its own colors instead of the muted look. */
+  bareIcon?: boolean;
   toolIcon?: ToolActivityIcon | undefined;
   failed?: boolean;
   announceFailure?: boolean;
@@ -657,7 +696,9 @@ function LiveActivityContent({
             aria-label={announceFailure ? gt("Tool call failed") : undefined}
           >
             {iconNode ? (
-              <span className={cn("flex", !highlighted && "opacity-70")}>{iconNode}</span>
+              <span className={cn("flex", !highlighted && !bareIcon && "opacity-70")}>
+                {iconNode}
+              </span>
             ) : (
               <ToolActivityIconView
                 icon={toolIcon}
@@ -700,6 +741,12 @@ export function LiveWorkEntryTimelineRow({
   const threadTarget = useThreadReadTarget(row.entry, ctx.activeThreadEnvironmentId);
   const label = liveWorkEntryLabel(row.entry, ctx.workspaceRoot, row.active, m);
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, m);
+
+  const thinkingWord = usePixelWord(
+    row.active && row.entry === row.thought ? "thinking" : null,
+    row.entry.id,
+    row.entry.createdAt,
+  );
 
   const item = row.entry.projectedItem?.item;
   const pendingApproval =
@@ -760,7 +807,7 @@ export function LiveWorkEntryTimelineRow({
         label={
           thoughtIsStatus ? (
             row.active ? (
-              gt("Thinking")
+              <PixelWord word={thinkingWord} plain={gt("Thinking")} />
             ) : (
               gt("Thought")
             )
@@ -788,6 +835,7 @@ export function LiveWorkEntryTimelineRow({
         }
         iconName={workEntryIconName(row.entry)}
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon}
+        pixel={row.active ? { activity: toolActivity(row.entry), seed: row.entry.id } : undefined}
         failed={failed}
         active={row.active}
       />

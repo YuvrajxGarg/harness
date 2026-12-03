@@ -27,6 +27,8 @@ import {
 import type { CrewTreeNode } from "./crewTree";
 import type { SidekickLook } from "./sidekicks/sidekicks";
 import { useTaskLive } from "./useTaskLive";
+import { ActivityPixel } from "./pixel/PixelIcon";
+import { VERB_ACTIVITY } from "./pixel/pixelToolActivity";
 
 const STATE_TONE: Record<TaskState, string> = {
   running: AGENT_STATE_TONE.working,
@@ -278,6 +280,7 @@ function LiveFacts({ node }: { readonly node: CrewTreeNode }) {
           {gt("{tokens} tok", { tokens: formatTokens(live.tokens) })}
         </span>
       ) : null}
+      {live ? <ActivityPixel activity={VERB_ACTIVITY[live.verb]} seed={node.thread.id} /> : null}
       {live ? (
         <span className="min-w-0 flex-1 truncate text-foreground/70">
           {/* The readable status, never raw command output: the rail is always on screen. */}
