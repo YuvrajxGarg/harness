@@ -63,6 +63,35 @@ export interface WhatsNewRelease {
  */
 export const WHATS_NEW_RELEASES: ReadonlyArray<WhatsNewRelease> = [
   {
+    version: "0.5.17",
+    steps: [
+      {
+        id: "status-cards",
+        icon: LayersIcon,
+        title: msg("Status shows as a card"),
+        body: msg(
+          "Ask an agent for status and the threads show as a card. Each one has its current state and a button to open it.",
+        ),
+      },
+      {
+        id: "stat-card-alignment",
+        icon: LayoutDashboardIcon,
+        title: msg("Neater cards"),
+        body: msg(
+          "Numbers and labels now line up on stat cards, and long words wrap on done cards.",
+        ),
+      },
+      {
+        id: "artifact-viewer-per-chat",
+        icon: FileTextIcon,
+        title: msg("Open pages stay in their chat"),
+        body: msg(
+          "A page, report or image you open now stays in the chat you opened it from. It no longer covers a new chat.",
+        ),
+      },
+    ],
+  },
+  {
     version: "0.5.16",
     steps: [
       {
