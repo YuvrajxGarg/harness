@@ -27,6 +27,7 @@ function createColumn(maximizedAway: boolean, scrollRef: RefObject<HTMLDivElemen
       filtersMenu={null}
       savedViewsMenu={null}
       scopeSwitch={null}
+      serverMenu={null}
       madeInVzn={false}
       rightPanelControl={null}
       titlebarControls={null}
@@ -99,6 +100,7 @@ function CondensedSearchColumn({
         filtersMenu={null}
         savedViewsMenu={null}
         scopeSwitch={null}
+        serverMenu={null}
         madeInVzn={false}
         rightPanelControl={null}
         titlebarControls={null}

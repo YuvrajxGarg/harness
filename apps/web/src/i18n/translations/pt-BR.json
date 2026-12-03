@@ -7407,6 +7407,8 @@
   "1131c8e5c0d4e5a9": "Quais pull requests listar",
   "d63236babe0129dd": "De projetos",
   "ce97d761b7adfad2": "Criados no VZN",
+  "818063cef9aac48a": "{count, plural, one {{count} pull request não pôde ser carregado: {error}} other {{count} pull requests não puderam ser carregados: {error}}}",
+  "74f7c5db150be7e5": "Filtrar por servidor",
   "17254ae3d749b406": "A API da área de transferência não está disponível ao copiar o link {term, select, mr {do merge request} cr {da solicitação de alteração} other {do pull request}}.",
   "f6d18335a8487ec9": "Falha ao copiar o link {term, select, mr {do merge request} cr {da solicitação de alteração} other {do pull request}} para a área de transferência.",
   "cde5898c2d720e4d": "Pesquise pull requests ou label:bug",

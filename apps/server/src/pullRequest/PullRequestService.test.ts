@@ -572,6 +572,25 @@ it.effect("lists a Space's added folders in the workspace listing, each reposito
     });
     assert.deepStrictEqual(statsRead.toSorted(), ["team/api", "team/web"]);
     assert.strictEqual(stats.length, 2);
+
+    // Seen from the Space alone, the shared repository is the Space's.
+    const scoped = yield* service.list({
+      projectId: "space" as ProjectId,
+      state: "open",
+      withSpaceFolders: true,
+    });
+    const scopedStats = yield* service.listStats({
+      refs: scoped.entries.map(({ projectId, host, repository, number }) => ({
+        projectId,
+        host,
+        repository,
+        number,
+      })),
+    });
+    assert.deepStrictEqual(scopedStats.stats.map(({ repository }) => repository).toSorted(), [
+      "team/api",
+      "team/web",
+    ]);
   }),
 );
 

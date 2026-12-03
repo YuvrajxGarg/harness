@@ -1224,7 +1224,9 @@ export function PullRequestsPage() {
     <PullRequestSearchInput
       value={search.q ?? ""}
       label={gt("Search pull requests")}
-      placeholder={gt("Search pull requests, or label:bug")}
+      placeholder={
+        madeInVzn ? gt("Search pull requests") : gt("Search pull requests, or label:bug")
+      }
       busy={typedQuery.length > 0 && (!querySettled || (showingCarried && !madeInVzn))}
       onChange={(query) => updateListScope({ q: query || undefined })}
       onSubmit={submitQuery}
@@ -1450,6 +1452,21 @@ export function PullRequestsPage() {
       }
     />
   );
+  const serverMenu =
+    capableEnvironments.length > 1 ? (
+      <PullRequestCompactFilterMenu
+        label={gt("Filter by server")}
+        outlined
+        value={scopedEnvironmentId ?? ""}
+        options={serverMenuOptions}
+        onChange={(server) =>
+          updateListScope({
+            environmentId: server === "" ? undefined : (server as EnvironmentId),
+            projectId: undefined,
+          })
+        }
+      />
+    ) : null;
   const columnProps = {
     refreshing: madeInVzn ? madeList.pending : refreshing,
     onRefresh: () => (madeInVzn ? madeList.refresh() : void refreshFromHost()),
@@ -1457,6 +1474,7 @@ export function PullRequestsPage() {
     involvement: search.involvement,
     state: search.made ?? search.state,
     madeInVzn,
+    serverMenu,
     scopeSwitch: (
       <ToggleGroup
         aria-label={gt("Which pull requests to list")}

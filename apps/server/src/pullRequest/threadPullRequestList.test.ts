@@ -3,7 +3,9 @@ import {
   type PullRequestRef,
   type PullRequestState,
   type PullRequestSummary,
+  SourceControlProviderKind,
 } from "@t3tools/contracts";
+import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -83,7 +85,13 @@ const host = (
       reads.push({ ...input, bypassCache: options?.bypassCache === true });
       const state = states.get(input.number);
       return state === undefined
-        ? Effect.fail(new PullRequestOperationError({ operation: "summary", detail: "Not found." }))
+        ? Effect.fail(
+            new PullRequestOperationError({
+              operation: "summary",
+              detail: "Not found.",
+              reason: "not-found",
+            }),
+          )
         : Effect.succeed({
             provider: "github" as PullRequestSummary["provider"],
             projectId: input.projectId,
@@ -172,7 +180,7 @@ it.effect("never returns a saved pull request the account in use cannot read", (
       host(new Map<number, PullRequestState>([[1, "merged"]])),
     );
     expect(result.entries.map(({ summary }) => summary.number)).toEqual([1]);
-    expect(result.unreadable).toBe(1);
+    expect([result.unreadable, result.failed]).toEqual([1, 0]);
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
@@ -203,4 +211,48 @@ it.effect("reads one page at a time and reaches every pull request", () =>
     expect(readsPerPage).toEqual([25, 25, 10]);
     expect(seen.toSorted((left, right) => left - right)).toEqual(numbers);
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect(
+  "reports a rate limit as a failure, not as missing access, and keeps the other rows",
+  () =>
+    Effect.gen(function* () {
+      yield* insertProject("project", null);
+      yield* insertThread({
+        id: "thread",
+        links: [
+          { number: 1, state: "merged" },
+          { number: 2, state: "merged" },
+          { number: 3, state: "merged" },
+        ],
+      });
+      const working = host(new Map<number, PullRequestState>([[1, "merged"]]));
+      const result = yield* listThreadPullRequests(
+        { state: "all" },
+        {
+          ...working,
+          summary: (input, options) =>
+            input.number === 2
+              ? Effect.fail(
+                  new PullRequestOperationError({
+                    operation: "summary",
+                    detail: "Rate limited until 10:00.",
+                    cause: new PullRequestProviderError({
+                      provider: SourceControlProviderKind.make("github"),
+                      operation: "summary",
+                      reason: "rate-limited",
+                      detail: "Rate limited until 10:00.",
+                    }),
+                  }),
+                )
+              : working.summary(input, options),
+        },
+      );
+      expect(result.entries.map(({ summary }) => summary.number)).toEqual([1]);
+      expect([result.unreadable, result.failed, result.failedDetail]).toEqual([
+        1,
+        1,
+        "Rate limited until 10:00.",
+      ]);
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

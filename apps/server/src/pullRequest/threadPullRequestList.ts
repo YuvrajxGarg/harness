@@ -2,12 +2,15 @@ import {
   PULL_REQUEST_THREAD_LIST_PAGE,
   PullRequestLinkedThreadsResult,
   PullRequestOperationError,
+  PullRequestUnavailableError,
   type PullRequestRef,
   type PullRequestThreadListInput,
   type PullRequestThreadListResult,
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -20,6 +23,22 @@ import type { PullRequestService } from "./PullRequestService.ts";
 const decodeThreads = Schema.decodeUnknownEffect(PullRequestLinkedThreadsResult);
 // Hosts that cannot batch answer one request per pull request.
 const UNBATCHED_CONCURRENCY = 4;
+
+const isOperationError = Schema.is(PullRequestOperationError);
+const isUnavailableError = Schema.is(PullRequestUnavailableError);
+const isProviderError = Schema.is(PullRequestProviderError);
+
+/** Hosts answer "not found" for what an account may not see. */
+const isAccessDenied = (error: unknown) =>
+  isOperationError(error) &&
+  (error.reason === "not-found" ||
+    (isProviderError(error.cause) &&
+      (error.cause.reason === "not-found" || error.cause.reason === "forbidden")));
+
+function failureDetail(error: unknown): string {
+  if (isOperationError(error)) return error.detail;
+  return isUnavailableError(error) ? error.message : "The pull requests could not be read.";
+}
 
 interface LinkRow {
   readonly id: string;
@@ -125,7 +144,7 @@ export const listThreadPullRequests = Effect.fn("listThreadPullRequests")(
       const batches = yield* pullRequests.batchesReads(reference);
       return { host, rows, reference, batches };
     });
-    const entries = yield* pullRequests.withSharedProjectReads(
+    const reads = yield* pullRequests.withSharedProjectReads(
       Effect.gen(function* () {
         const targets = (yield* Effect.forEach(page, read)).flatMap((target) =>
           target === null ? [] : [target],
@@ -147,15 +166,19 @@ export const listThreadPullRequests = Effect.fn("listThreadPullRequests")(
                   }),
                 ),
                 Effect.map(([summary, { threads }]) => ({ host, summary, threads, rows })),
-                Effect.option,
+                Effect.result,
               ),
             { concurrency: batched ? "unbounded" : UNBATCHED_CONCURRENCY },
           );
-        return [...(yield* readAll(true)), ...(yield* readAll(false))].flatMap((entry) =>
-          entry._tag === "Some" ? [entry.value] : [],
-        );
+        return [...(yield* readAll(true)), ...(yield* readAll(false))];
       }),
     );
+    const entries = reads.flatMap((result) => (Result.isSuccess(result) ? [result.success] : []));
+    const failures = reads.flatMap((result) =>
+      Result.isFailure(result) && !isAccessDenied(result.failure) ? [result.failure] : [],
+    );
+    const unreadable = reads.length - entries.length - failures.length;
+    const unrouted = page.length - reads.length;
     const byRows = new Map(entries.map((entry) => [entry.rows, entry]));
     return {
       entries: page.flatMap(({ rows }) => {
@@ -164,7 +187,14 @@ export const listThreadPullRequests = Effect.fn("listThreadPullRequests")(
         const { rows: _rows, ...shown } = entry;
         return input.state === "all" || shown.summary.state === input.state ? [shown] : [];
       }),
-      unreadable: page.length - entries.length,
+      unreadable,
+      failed: failures.length + unrouted,
+      failedDetail:
+        failures.length > 0
+          ? failureDetail(failures[0])
+          : unrouted > 0
+            ? "Add a project to read these pull requests."
+            : null,
       nextCursor: remaining.length > page.length ? page.at(-1)!.sortKey : null,
     } satisfies PullRequestThreadListResult;
   },

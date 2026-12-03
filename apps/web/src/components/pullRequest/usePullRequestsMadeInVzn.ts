@@ -109,6 +109,8 @@ export function usePullRequestsMadeInVzn(
   return {
     entries,
     unreadable: pages.reduce((count, { result }) => count + result.unreadable, 0),
+    failed: pages.reduce((count, { result }) => count + result.failed, 0),
+    failedDetail: pages.find(({ result }) => result.failedDetail !== null)?.result.failedDetail,
     failures,
     pending,
     more,

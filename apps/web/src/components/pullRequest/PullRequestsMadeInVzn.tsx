@@ -130,8 +130,10 @@ export function PullRequestsMadeInVzn({
 }) {
   const gt = useGT();
   const resolve = useMessages();
-  const { entries, failures, pending, more, unreadable } = list;
+  const { entries, failures, failed, failedDetail, pending, more, unreadable } = list;
   const failure = failures[0];
+  const error =
+    failure === undefined ? failedDetail : formatEnvironmentQueryError(failure.cause, resolve);
   return (
     <>
       {entries.length > 0 ? (
@@ -156,7 +158,9 @@ export function PullRequestsMadeInVzn({
         </div>
       ) : pending ? (
         <PullRequestListGhost rows={7} caption={gt("Loading pull requests…")} />
-      ) : failure !== undefined ? null : (
+      ) : error ? (
+        <PullRequestsUnavailableState error={error} onRetry={list.refresh} />
+      ) : unreadable > 0 || more ? null : (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>
@@ -170,12 +174,20 @@ export function PullRequestsMadeInVzn({
           </EmptyHeader>
         </Empty>
       )}
-      {failure !== undefined ? (
-        <PullRequestsUnavailableState
-          error={formatEnvironmentQueryError(failure.cause, resolve)}
-          refreshing={pending}
-          onRetry={list.refresh}
-        />
+      {error && entries.length > 0 ? (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
+          <span>
+            {failed > 0
+              ? gt(
+                  "{count, plural, one {{count} pull request could not be loaded: {error}} other {{count} pull requests could not be loaded: {error}}}",
+                  { count: failed, error },
+                )
+              : gt("{error} Showing the last pull requests loaded.", { error })}
+          </span>
+          <Button size="xs" variant="outline" disabled={pending} onClick={list.refresh}>
+            <T>Retry</T>
+          </Button>
+        </div>
       ) : null}
       {unreadable > 0 ? (
         <p className="px-3 text-xs text-muted-foreground">

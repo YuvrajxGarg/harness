@@ -7414,6 +7414,8 @@
   "1131c8e5c0d4e5a9": "Which pull requests to list",
   "d63236babe0129dd": "From projects",
   "ce97d761b7adfad2": "Made in VZN",
+  "818063cef9aac48a": "{count, plural, one {{count} pull request could not be loaded: {error}} other {{count} pull requests could not be loaded: {error}}}",
+  "74f7c5db150be7e5": "Filter by server",
   "17254ae3d749b406": "Clipboard API is unavailable while copying {term, select, mr {merge request} cr {change request} other {pull request}} link.",
   "f6d18335a8487ec9": "Failed to copy {term, select, mr {merge request} cr {change request} other {pull request}} link to the clipboard.",
   "cde5898c2d720e4d": "Search pull requests, or label:bug",

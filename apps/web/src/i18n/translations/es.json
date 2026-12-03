@@ -7407,6 +7407,8 @@
   "1131c8e5c0d4e5a9": "Qué pull requests mostrar",
   "d63236babe0129dd": "De proyectos",
   "ce97d761b7adfad2": "Creadas en VZN",
+  "818063cef9aac48a": "{count, plural, one {{count} pull request no se pudo cargar: {error}} other {{count} pull requests no se pudieron cargar: {error}}}",
+  "74f7c5db150be7e5": "Filtrar por servidor",
   "17254ae3d749b406": "La API del portapapeles no está disponible al copiar el enlace de la {term, select, mr {merge request} cr {solicitud de cambios} other {pull request}}.",
   "f6d18335a8487ec9": "No se pudo copiar el enlace de la {term, select, mr {merge request} cr {solicitud de cambios} other {pull request}} al portapapeles.",
   "cde5898c2d720e4d": "Busca pull requests, o label:bug",

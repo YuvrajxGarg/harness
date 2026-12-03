@@ -7385,6 +7385,8 @@
   "1131c8e5c0d4e5a9": "표시할 풀 리퀘스트",
   "d63236babe0129dd": "프로젝트에서",
   "ce97d761b7adfad2": "VZN에서 생성",
+  "818063cef9aac48a": "{count, plural, other {풀 리퀘스트 {count}개를 불러오지 못했습니다: {error}}}",
+  "74f7c5db150be7e5": "서버로 필터링",
   "17254ae3d749b406": "{term, select, mr {병합 요청} cr {변경 요청} other {풀 리퀘스트}} 링크를 복사하는 중 클립보드 API를 사용할 수 없습니다.",
   "f6d18335a8487ec9": "{term, select, mr {병합 요청} cr {변경 요청} other {풀 리퀘스트}} 링크를 클립보드에 복사하지 못했습니다.",
   "cde5898c2d720e4d": "풀 리퀘스트 검색 또는 label:bug",

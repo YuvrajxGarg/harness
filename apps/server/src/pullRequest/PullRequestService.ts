@@ -3061,7 +3061,12 @@ export const make = Effect.gen(function* () {
     "PullRequestService.listStatsUncached",
   )(function* (input) {
     if (input.refs.length === 0) return { stats: [] };
-    const { supported } = yield* listWorkspaceProjects({ withSpaceFolders: true });
+    // One project at a time: a workspace read gives a shared repository to only one of its projects.
+    const supported = (yield* Effect.forEach(
+      new Set(input.refs.map(({ projectId }) => projectId)),
+      (projectId) => listWorkspaceProjects({ projectId, withSpaceFolders: true }),
+      { concurrency: REPOSITORY_CONCURRENCY },
+    )).flatMap((workspace) => workspace.supported);
     // A Space's repositories share its project id.
     const repositoryKey = (projectId: ProjectId, repository: string) =>
       `${projectId} ${repository.trim().toLowerCase()}`;

@@ -571,6 +571,10 @@ export const PullRequestThreadListResult = Schema.Struct({
   ),
   /** Pull requests on this page the host would not show to the account in use. */
   unreadable: NonNegativeInt,
+  /** Pull requests on this page whose read failed for another reason, such as a rate limit. */
+  failed: NonNegativeInt,
+  /** The first such failure, in the host's words. */
+  failedDetail: Schema.NullOr(TrimmedNonEmptyString),
   nextCursor: Schema.NullOr(TrimmedNonEmptyString),
 });
 export type PullRequestThreadListResult = typeof PullRequestThreadListResult.Type;

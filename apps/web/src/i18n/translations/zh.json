@@ -7421,6 +7421,8 @@
   "1131c8e5c0d4e5a9": "要列出的拉取请求",
   "d63236babe0129dd": "来自项目",
   "ce97d761b7adfad2": "在 VZN 中创建",
+  "818063cef9aac48a": "{count, plural, other {有 {count} 个拉取请求无法加载：{error}}}",
+  "74f7c5db150be7e5": "按服务器筛选",
   "17254ae3d749b406": "复制 {term, select, mr {merge request} cr {change request} other {pull request}} 链接时剪贴板 API 不可用。",
   "f6d18335a8487ec9": "无法将 {term, select, mr {merge request} cr {change request} other {pull request}} 链接复制到剪贴板。",
   "cde5898c2d720e4d": "搜索 PR，或 label:bug",

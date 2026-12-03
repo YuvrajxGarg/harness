@@ -90,6 +90,7 @@ export function PullRequestsColumn({
   filtersMenu,
   savedViewsMenu,
   scopeSwitch,
+  serverMenu,
   madeInVzn,
   rightPanelControl,
   titlebarControls,
@@ -113,6 +114,8 @@ export function PullRequestsColumn({
   filtersMenu: ReactNode;
   savedViewsMenu: ReactNode;
   scopeSwitch: ReactNode;
+  /** The server scope, which the filters menu holds outside Made in VZN. */
+  serverMenu: ReactNode;
   /** Only the state and search apply to the pull requests threads made. */
   madeInVzn: boolean;
   rightPanelControl: ReactNode;
@@ -261,13 +264,16 @@ export function PullRequestsColumn({
                 {searchInput}
               </div>
               {madeInVzn ? (
-                <PullRequestCompactFilterMenu
-                  label={gt("Filter by state")}
-                  outlined
-                  value={state}
-                  options={resolveFilterOptions(STATE_TABS, resolve)}
-                  onChange={onState}
-                />
+                <>
+                  <PullRequestCompactFilterMenu
+                    label={gt("Filter by state")}
+                    outlined
+                    value={state}
+                    options={resolveFilterOptions(STATE_TABS, resolve)}
+                    onChange={onState}
+                  />
+                  {serverMenu}
+                </>
               ) : (
                 <>
                   {sortMenu}

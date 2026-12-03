@@ -10,6 +10,8 @@ it("starts each page where the one before it ends and asks for no page past the 
   const page = (nextCursor: string | null): PullRequestThreadListResult => ({
     entries: [],
     unreadable: 0,
+    failed: 0,
+    failedDetail: null,
     nextCursor,
   });
   const read = ({

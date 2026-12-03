@@ -7406,6 +7406,8 @@
   "1131c8e5c0d4e5a9": "Welche Pull Requests aufgelistet werden",
   "d63236babe0129dd": "Aus Projekten",
   "ce97d761b7adfad2": "In VZN erstellt",
+  "818063cef9aac48a": "{count, plural, one {{count} Pull Request konnte nicht geladen werden: {error}} other {{count} Pull Requests konnten nicht geladen werden: {error}}}",
+  "74f7c5db150be7e5": "Nach Server filtern",
   "17254ae3d749b406": "{term, select, mr {Die Zwischenablage-API ist beim Kopieren des Merge-Request-Links nicht verfügbar.} cr {Die Zwischenablage-API ist beim Kopieren des Änderungsanfrage-Links nicht verfügbar.} other {Die Zwischenablage-API ist beim Kopieren des Pull-Request-Links nicht verfügbar.}}",
   "f6d18335a8487ec9": "{term, select, mr {Der Merge-Request-Link konnte nicht in die Zwischenablage kopiert werden.} cr {Der Änderungsanfrage-Link konnte nicht in die Zwischenablage kopiert werden.} other {Der Pull-Request-Link konnte nicht in die Zwischenablage kopiert werden.}}",
   "cde5898c2d720e4d": "Pull Requests durchsuchen oder label:bug",
