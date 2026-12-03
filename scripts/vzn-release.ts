@@ -2,7 +2,9 @@
 // Usage: node scripts/vzn-release.ts <version> [--upload | --publish | --ci-check]. No flag is a dry run.
 // --upload sends this machine's build to a draft release; run it on the Mac and on Windows.
 // --publish makes the draft public once both are on it. Drafts are invisible to installed apps.
-// --ci-check only checks that main's CI passed on this checkout's commit, which every build needs.
+// --upload and --publish need main's CI to have passed on this checkout's commit, and the build
+// records to show that every file came from it. Building needs neither.
+// --ci-check runs only that check.
 // Releases go dev -> main -> here: docs/operations/07_vzn-release.md.
 // Notes come from the What's new entry for the version. To pull a bad release: docs/operations/06_vzn-release-rollback.md.
 import * as NodeChildProcess from "node:child_process";
@@ -10,6 +12,12 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import {
+  buildRecordName,
+  buildRecordProblem,
+  readSourceCommit,
+  sha256File,
+} from "./lib/build-record.ts";
 
 const repo = process.env.VZN_RELEASE_REPO ?? "YuvrajxGarg/vzn";
 const releaseDir = NodePath.resolve(process.env.VZN_RELEASE_DIR ?? "release");
@@ -54,8 +62,15 @@ function readRelease() {
     allowFailure: true,
   });
   if (result.status !== 0) return null;
-  const parsed = JSON.parse(result.stdout) as { isDraft: boolean; assets: { name: string }[] };
-  return { isDraft: parsed.isDraft, assets: new Set(parsed.assets.map((asset) => asset.name)) };
+  const parsed = JSON.parse(result.stdout) as {
+    isDraft: boolean;
+    assets: { name: string; digest?: string | null }[];
+  };
+  return {
+    isDraft: parsed.isDraft,
+    // GitHub's own "sha256:<hex>" of each uploaded file.
+    assets: new Map(parsed.assets.map((asset) => [asset.name, asset.digest ?? undefined])),
+  };
 }
 
 function localFiles() {
@@ -72,20 +87,19 @@ function feedVersion(file: string) {
   return match?.[1];
 }
 
-function git(gitArgs: string[]) {
-  return NodeChildProcess.spawnSync("git", gitArgs, { encoding: "utf8" }).stdout.trim();
-}
-
 // A release is only as good as the commit it was built from, so that commit must be the one CI
-// tested: committed, merged to main, and with every CI job finished and passing.
-function requireGreenCi() {
-  if (git(["status", "--porcelain", "--untracked-files=no"]) !== "") {
-    console.error(
-      "This checkout has uncommitted changes, so CI never tested this build. Commit and push first.",
-    );
+// tested: committed, merged to main, and with every CI job finished and passing. It is the commit of
+// the checkout this script sits in, whatever folder it is started from.
+function checkedOutCommit() {
+  try {
+    return readSourceCommit(NodePath.resolve(import.meta.dirname, ".."));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
   }
-  const sha = git(["rev-parse", "HEAD"]);
+}
+
+function requireGreenCi(sha: string) {
   // Only CI's own runs count: this release's workflow also runs on the commit. And only its runs
   // for a push to main: dev's are light, and a commit that was never main's head has none.
   const result = gh(
@@ -108,13 +122,13 @@ function requireGreenCi() {
   } | null;
   if (run === null) {
     console.error(
-      `CI has not run for main on ${sha} on ${sourceRepo}. Releases come only from main: merge into main, check out that commit and wait for CI.`,
+      `CI has not run for main on ${sha} on ${sourceRepo}. Releases come only from main: merge into main, check out that commit and wait for CI. Starting CI by hand does not count. If the merge started no run (for example its message had [skip ci]), merge a new pull request into main and build from that commit.`,
     );
     process.exit(1);
   }
   if (run.status !== "completed" || run.conclusion !== "success") {
     console.error(
-      `CI is ${run.conclusion ?? run.status} on ${sha}: ${run.url}\nRelease from a commit whose CI passed.`,
+      `CI is ${run.conclusion ?? run.status} on ${sha}: ${run.url}\nRelease from a commit whose CI passed. Wait if it is running; if it failed, you can re-run that same run.`,
     );
     process.exit(1);
   }
@@ -144,8 +158,10 @@ async function releaseNotes() {
   return entry.steps.map((step) => `- **${step.title}.** ${step.body}`).join("\n");
 }
 
+const sha = checkedOutCommit();
+
 if (ciCheckOnly) {
-  requireGreenCi();
+  requireGreenCi(sha);
   process.exit(0);
 }
 
@@ -164,9 +180,63 @@ if (publish) {
     console.error(`${tag} is missing:\n  ${missing.join("\n  ")}`);
     process.exit(1);
   }
+  requireGreenCi(sha);
   // Drafts made by the CI workflow carry a placeholder, so publishing sets the real notes.
   const notes = await releaseNotes();
-  gh(["release", "edit", tag, "--repo", repo, "--notes", notes, "--draft=false", "--latest"]);
+  // The draft may hold files from another commit, so check the records uploaded with them.
+  const recordDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "vzn-records-"));
+  for (const [platform, names] of Object.entries(required)) {
+    if (release.assets.has(buildRecordName(platform))) {
+      gh([
+        "release",
+        "download",
+        tag,
+        "--repo",
+        repo,
+        "--pattern",
+        buildRecordName(platform),
+        "--dir",
+        recordDir,
+      ]);
+    }
+    const problem = buildRecordProblem({
+      recordDir,
+      platform,
+      commit: sha,
+      names,
+      hashOf: (name) => release.assets.get(name)?.replace(/^sha256:/u, ""),
+    });
+    if (problem !== undefined) {
+      console.error(`Not publishing ${tag}. ${problem}`);
+      process.exit(1);
+    }
+  }
+  const records = Object.keys(required).map(buildRecordName);
+  const known = new Set([...required.win, ...required.mac, ...records]);
+  const extra = [...release.assets.keys()].filter((name) => !known.has(name));
+  if (extra.length > 0) {
+    console.error(`Not publishing ${tag}. It has files nobody checked: ${extra.join(", ")}.`);
+    process.exit(1);
+  }
+  // The records are only for this check. If publishing fails, put them back so it can be retried.
+  const edits = [
+    ...records.map((name) => ["release", "delete-asset", tag, name, "--repo", repo, "--yes"]),
+    ["release", "edit", tag, "--repo", repo, "--notes", notes, "--draft=false", "--latest"],
+  ];
+  for (const edit of edits) {
+    const result = gh(edit, { allowFailure: true });
+    if (result.status === 0) continue;
+    console.error(result.stderr || result.stdout);
+    // A failed call can still have published, and a public release is never touched.
+    for (const name of readRelease()?.isDraft ? records : []) {
+      gh(["release", "upload", tag, NodePath.join(recordDir, name), "--repo", repo], {
+        allowFailure: true,
+      });
+    }
+    console.error(`Publishing ${tag} failed. Its build records are kept in ${recordDir}.`);
+    process.exit(1);
+  }
+  NodeFS.rmSync(recordDir, { recursive: true, force: true });
   console.log(`Published ${tag}: https://github.com/${repo}/releases/tag/${tag}`);
   process.exit(0);
 }
@@ -212,9 +282,11 @@ function verifyMacSignature(zipName: string) {
     const identity = run(process.execPath, [
       NodePath.join(import.meta.dirname, "verify-desktop-identity.ts"),
       app,
+      "--commit",
+      sha,
     ]);
     if (identity.status !== 0) {
-      console.error(`${zipName} would brick installed Macs: ${identity.stderr.trim()}`);
+      console.error(`${zipName} cannot be released: ${identity.stderr.trim()}`);
       process.exit(1);
     }
     const details = run("codesign", ["-dvv", app]).stderr;
@@ -240,9 +312,26 @@ function verifyMacSignature(zipName: string) {
 }
 const notes = await releaseNotes();
 if (platforms.includes("mac")) verifyMacSignature(`VZN-${version}-arm64.zip`);
-requireGreenCi();
+for (const platform of platforms) {
+  const problem = buildRecordProblem({
+    recordDir: releaseDir,
+    platform,
+    commit: sha,
+    names: required[platform],
+    hashOf: (name) => sha256File(NodePath.join(releaseDir, name)),
+  });
+  if (problem !== undefined) {
+    console.error(`${problem}\nRebuild the ${platform} files from this commit.`);
+    process.exit(1);
+  }
+}
+requireGreenCi(sha);
 
-const toUpload = platforms.flatMap((platform) => required[platform]);
+// --publish checks the records again, then takes them off the draft.
+const toUpload = platforms.flatMap((platform) => [
+  ...required[platform],
+  buildRecordName(platform),
+]);
 
 console.log(`${tag} → ${repo} (${platforms.join(" + ")} from ${releaseDir})`);
 for (const name of toUpload) console.log(`  ${name}`);
