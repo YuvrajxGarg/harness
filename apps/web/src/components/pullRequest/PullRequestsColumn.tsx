@@ -89,6 +89,8 @@ export function PullRequestsColumn({
   sortMenu,
   filtersMenu,
   savedViewsMenu,
+  scopeSwitch,
+  madeInVzn,
   rightPanelControl,
   titlebarControls,
   rightPanelOpen,
@@ -110,6 +112,9 @@ export function PullRequestsColumn({
   sortMenu: ReactNode;
   filtersMenu: ReactNode;
   savedViewsMenu: ReactNode;
+  scopeSwitch: ReactNode;
+  /** Only the state and search apply to the pull requests threads made. */
+  madeInVzn: boolean;
   rightPanelControl: ReactNode;
   titlebarControls: ReactNode;
   rightPanelOpen: boolean;
@@ -200,13 +205,15 @@ export function PullRequestsColumn({
                 onChange={onState}
                 className="shrink-0"
               />
-              <PullRequestCompactFilterMenu
-                label={gt("Filter by involvement")}
-                value={involvement}
-                options={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
-                onChange={onInvolvement}
-              />
-              {hostMenuOptions.length > 2 ? (
+              {madeInVzn ? null : (
+                <PullRequestCompactFilterMenu
+                  label={gt("Filter by involvement")}
+                  value={involvement}
+                  options={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
+                  onChange={onInvolvement}
+                />
+              )}
+              {!madeInVzn && hostMenuOptions.length > 2 ? (
                 <PullRequestCompactFilterMenu
                   label={gt("Filter by host")}
                   value={host ?? ""}
@@ -253,23 +260,36 @@ export function PullRequestsColumn({
               <div className="min-w-0 basis-full @lg/pr-list:basis-0 @lg/pr-list:flex-1">
                 {searchInput}
               </div>
-              {sortMenu}
-              {filtersMenu}
-              {savedViewsMenu}
-              <PullRequestCompactFilterMenu
-                label={gt("Filter by provider")}
-                outlined
-                iconOnly={host !== undefined}
-                triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
-                triggerLabel={gt("All", { $context: "all providers" })}
-                value={host ?? ""}
-                options={hostMenuOptions}
-                onChange={(next) => onHost(next === "" ? undefined : next)}
-              />
+              {madeInVzn ? (
+                <PullRequestCompactFilterMenu
+                  label={gt("Filter by state")}
+                  outlined
+                  value={state}
+                  options={resolveFilterOptions(STATE_TABS, resolve)}
+                  onChange={onState}
+                />
+              ) : (
+                <>
+                  {sortMenu}
+                  {filtersMenu}
+                  {savedViewsMenu}
+                  <PullRequestCompactFilterMenu
+                    label={gt("Filter by provider")}
+                    outlined
+                    iconOnly={host !== undefined}
+                    triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
+                    triggerLabel={gt("All", { $context: "all providers" })}
+                    value={host ?? ""}
+                    options={hostMenuOptions}
+                    onChange={(next) => onHost(next === "" ? undefined : next)}
+                  />
+                </>
+              )}
               {!condensed ? (
                 <PullRequestRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
               ) : null}
             </div>
+            {scopeSwitch}
             <div ref={markerRef} aria-hidden className="-mt-3 h-px w-full" />
           </div>
 

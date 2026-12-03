@@ -509,6 +509,72 @@ it.effect("reads and acts on a Space's folder repositories from their own checko
   }),
 );
 
+it.effect("lists a Space's added folders in the workspace listing, each repository once", () =>
+  Effect.gen(function* () {
+    const identityOf = (repository: string) =>
+      project({ id: "x", title: "x", workspaceRoot: "/x", repository }).repositoryIdentity!;
+    const statsRead: Array<string> = [];
+    const service = yield* makeService({
+      projects: [
+        {
+          ...project({ id: "space", title: "Space", workspaceRoot: "/spaces/demo" }),
+          repositoryIdentity: null,
+          trackedFolders: [
+            { path: "/repos/web", name: "web" },
+            { path: "/repos/api", name: "api" },
+            { path: "/repos/found", name: "found", discovered: true },
+          ],
+        },
+        project({ id: "own", title: "own", workspaceRoot: "/own/web", repository: "team/web" }),
+      ],
+      providers: [
+        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          listChangeRequests: () =>
+            Effect.succeed({
+              items: [changeRequest(42, "2026-07-05T00:00:00Z")],
+              truncated: false,
+              continues: false,
+            }),
+          listChangeRequestStats: ({ changeRequests }) => {
+            statsRead.push(...changeRequests.map(({ repository }) => repository));
+            return Effect.succeed(
+              changeRequests.map((stat) => ({ ...stat, additions: 1, deletions: 2 })),
+            );
+          },
+        }),
+      ],
+      resolveRepositoryIdentity: (cwd) =>
+        Effect.succeed(
+          cwd === "/repos/web"
+            ? identityOf("team/web")
+            : cwd === "/repos/api"
+              ? identityOf("team/api")
+              : cwd === "/repos/found"
+                ? identityOf("team/found")
+                : null,
+        ),
+    });
+    const { entries } = yield* service.list({ state: "open", withSpaceFolders: true });
+    assert.deepStrictEqual(
+      entries.map(({ projectId, repository }) => [projectId, repository]).toSorted(),
+      [
+        ["own", "team/web"],
+        ["space", "team/api"],
+      ],
+    );
+    const { stats } = yield* service.listStats({
+      refs: entries.map(({ projectId, host, repository, number }) => ({
+        projectId,
+        host,
+        repository,
+        number,
+      })),
+    });
+    assert.deepStrictEqual(statsRead.toSorted(), ["team/api", "team/web"]);
+    assert.strictEqual(stats.length, 2);
+  }),
+);
+
 it.effect("works from a Space's added folder before any other checkout of the repository", () =>
   Effect.gen(function* () {
     const provider = SourceControlProviderKind.make("github");

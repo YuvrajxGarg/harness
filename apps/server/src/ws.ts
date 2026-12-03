@@ -284,6 +284,7 @@ import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
 import { listLinkedPullRequestThreads } from "./pullRequest/linkedThreads.ts";
+import { listThreadPullRequests } from "./pullRequest/threadPullRequestList.ts";
 import { pullRequestSyncKey } from "./pullRequest/pullRequestSyncKey.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
@@ -2984,7 +2985,8 @@ export const layerWsRpc = (
                 Effect.forkScoped,
               ),
           ),
-        [WS_METHODS.pullRequestsList]: (input) => pullRequests.list(input),
+        [WS_METHODS.pullRequestsList]: (input) =>
+          pullRequests.list({ ...input, withSpaceFolders: true }),
         [WS_METHODS.pullRequestsListStats]: (input) => pullRequests.listStats(input),
         [WS_METHODS.pullRequestsFilterOptions]: (input) => pullRequests.filterOptions(input),
         [WS_METHODS.pullRequestsRoutingIdentity]: (input) => pullRequests.routingIdentity(input),
@@ -3002,6 +3004,10 @@ export const layerWsRpc = (
                     Effect.provideService(SqlClient.SqlClient, sql),
                   ),
             ),
+          ),
+        [WS_METHODS.pullRequestsThreadList]: (input) =>
+          listThreadPullRequests(input, pullRequests).pipe(
+            Effect.provideService(SqlClient.SqlClient, sql),
           ),
         [WS_METHODS.pullRequestsDetail]: (input) =>
           withPullRequestViewer(input, openedPullRequestRead(pullRequests.detail(input))),
