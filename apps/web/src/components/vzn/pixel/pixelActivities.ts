@@ -160,6 +160,10 @@ export const PIXEL_ACTIVITIES = {
     animations: ["code"],
     words: ["Running code", "Scripting", "Coding", "Crunching code"],
   },
+  working: {
+    animations: ["gear"],
+    words: ["Working", "On it", "Busy"],
+  },
   running: {
     animations: ["prompt"],
     words: ["Running", "Running a command", "At the terminal", "Executing"],

@@ -52,7 +52,7 @@ export const ITEM_ACTIVITY: Record<OrchestrationV2TurnItem["type"], PixelActivit
   error: "failed",
   compaction: "compacting",
   handoff: "delegating",
-  fork: "delegating",
+  fork: "working",
   thread_created: "delegating",
   subagent: "delegating",
   dynamic_tool: "tool",
@@ -71,11 +71,15 @@ export const COMMAND_ACTIVITY: Record<CommandPhrase, PixelActivityId> = {
   other: "running",
 };
 
+/**
+ * The picture of a crew status. Each verb covers several kinds of work (`running` is any tool, not
+ * only a command), so its picture must be true of all of them, and its word stays the plain verb.
+ */
 export const VERB_ACTIVITY: Record<LiveVerb, PixelActivityId> = {
   thinking: "thinking",
-  researching: "researching",
+  researching: "searching",
   writing: "writing",
-  running: "running",
+  running: "working",
   delegating: "delegating",
   planning: "planning",
 };
@@ -85,7 +89,7 @@ export const SETUP_STAGE_ACTIVITY: Record<WorktreeSetupStage["id"], PixelActivit
   checkout: "settingUp",
   submodules: "downloading",
   "setup-script": "running",
-  agent: "connecting",
+  agent: "settingUp",
 };
 
 // Commands commandPhrase leaves as "other" or "read" that are clear from their first words.
@@ -93,7 +97,7 @@ const COMMAND_PATTERNS: ReadonlyArray<readonly [PixelActivityId, RegExp]> = [
   ["merging", /(?:^|[;&|]\s*)(?:git\s+(?:merge|rebase|cherry-pick)|gh\s+pr\s+merge)\b/],
   ["reverting", /(?:^|[;&|]\s*)git\s+(?:revert|reset|restore)\b/],
   ["comparing", /(?:^|[;&|]\s*)(?:git\s+diff|diff|cmp)\b/],
-  ["downloading", /(?:^|[;&|]\s*)(?:git\s+(?:fetch|pull|clone)|curl|wget)\b/],
+  ["downloading", /(?:^|[;&|]\s*)(?:git\s+(?:fetch|pull|clone)|wget)\b/],
   ["searching", /(?:^|[;&|]\s*)(?:rg|grep|ag|find|fd)\b/],
   ["exploring", /(?:^|[;&|]\s*)(?:ls|tree)\b/],
   ["cleaning", /(?:^|[;&|]\s*)(?:rm|rmdir|trash)\s/],
@@ -107,29 +111,30 @@ const COMMAND_PATTERNS: ReadonlyArray<readonly [PixelActivityId, RegExp]> = [
 
 const TOOL_PATTERNS: ReadonlyArray<readonly [PixelActivityId, RegExp]> = [
   ["merging", /pull_request_merge/],
-  ["reviewing", /pull_request_(?:review|comment|diff)|code_review|reportfindings/],
+  ["reviewing", /pull_request_(?:review|diff)|code_review|reportfindings/],
   ["pullRequest", /pull_request/],
-  ["remembering", /memory/],
-  ["receiving", /task_status|thread_wait|taskoutput/],
+  ["remembering", /memory_(?:suggest|save|write|add)|remember/],
+  ["receiving", /task_status|taskoutput/],
   ["delegating", /delegate_task|create_threads|thread_launch|^(?:task|agent)$/],
   ["messaging", /thread_send|send_message|sendmessage|send_to_user/],
-  ["waiting", /background_wait|wait_for|schedulewakeup/],
-  ["waitingForYou", /askuserquestion|pending_request/],
-  ["signingIn", /request_secret/],
+  ["waiting", /background_wait|thread_wait|wait_for|schedulewakeup/],
+  ["waitingForYou", /askuserquestion|request_secret/],
   ["filming", /generate_video|recording_start/],
   ["imaging", /generate_image|image_generation|imagegen/],
-  ["drawing", /html_render|html_preview|artifact/],
+  ["generating", /html_render|html_preview|^artifact$/],
   ["speaking", /text_to_speech|voice_speak/],
   ["computer", /(?:^|_)computer$/],
-  ["browser", /preview_|browser_|chrome/],
-  ["device", /device_/],
+  ["browser", /^(?:t3_)?preview_|^browser_/],
+  ["device", /^device_/],
   ["planning", /todowrite|taskcreate|taskupdate|enterplanmode|exitplanmode/],
   ["searching", /toolsearch|(?:^|_)search$|grep|glob/],
-  ["configuring", /configure|settings|theme_set/],
+  ["configuring", /configure$|theme_set$/],
 ];
 
 function commandActivity(command: string): PixelActivityId {
-  const text = command.trim();
+  const wrapped = /^\S*sh\s+-l?c\s+(['"])([\s\S]*)\1$/.exec(command.trim());
+  // Text inside quotes is data, so `echo 'x; git push'` is not a push.
+  const text = (wrapped?.[2] ?? command.trim()).replace(/'[^']*'|"[^"]*"/g, "''");
   const phrase = commandPhrase(text);
   if (phrase === "other" || phrase === "read" || phrase === "github" || phrase === "pull-request") {
     for (const [activity, pattern] of COMMAND_PATTERNS) if (pattern.test(text)) return activity;

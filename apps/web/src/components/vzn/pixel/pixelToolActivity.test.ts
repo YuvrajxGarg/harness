@@ -2,6 +2,7 @@ import { WorktreeSetupStageId } from "@t3tools/contracts";
 import type { WorkLogPresentationEntry } from "@t3tools/client-runtime/work-log/presentation";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { LiveVerb } from "../liveStatus";
 import { PIXEL_ACTIVITIES } from "./pixelActivities";
 import {
   ACTION_ACTIVITY,
@@ -55,6 +56,10 @@ describe("toolActivity", () => {
     ["pnpm run build", "building"],
     ["node script.mjs", "running"],
     ["", "running"],
+    ["curl -X POST https://x.dev", "connecting"],
+    ["echo 'x; git merge main'", "running"],
+    ['echo "x; git push"', "running"],
+    ["/bin/zsh -lc 'pnpm test'", "testing"],
     ["echo 'git merge later'", "running"],
   ])("a command %j is %s", (text, activity) => {
     expect(command(text)).toBe(activity);
@@ -66,8 +71,21 @@ describe("toolActivity", () => {
     ["mcp__t3-code__pull_request_merge", "merging"],
     ["TodoWrite", "planning"],
     ["something_unknown", "tool"],
+    ["memory_search", "searching"],
+    ["pull_request_comment", "pullRequest"],
+    ["get_settings", "tool"],
+    ["thread_wait", "waiting"],
   ])("the tool %s is %s", (name, activity) => {
     expect(tool(name)).toBe(activity);
+  });
+
+  it("gives every crew verb a picture that is true of all the work it covers", () => {
+    const pictures = (verb: LiveVerb): ReadonlyArray<string> =>
+      PIXEL_ACTIVITIES[VERB_ACTIVITY[verb]].animations;
+    // `running` is any tool, and `researching` includes searching local files.
+    expect(pictures("running")).toEqual(["gear"]);
+    expect(pictures("researching")).toEqual(["magnifier"]);
+    expect(pictures("writing")).toEqual(["typing"]);
   });
 
   it("falls back to the thinking pool when nothing is known", () => {

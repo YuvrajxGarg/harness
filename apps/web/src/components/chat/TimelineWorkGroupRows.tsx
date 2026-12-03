@@ -509,6 +509,7 @@ function BackgroundWorktreeSetupChip({ snapshot }: { snapshot: WorktreeSetupSnap
 }
 
 function PreparingWorktreeLabel({ createdAt }: { createdAt: string | null }) {
+  if (!usePixelAnimations()) return <T>Setting up worktree…</T>;
   return (
     <span className="inline-flex items-center gap-1.5">
       <ActivityPixel activity="settingUp" seed={createdAt ?? ""} />

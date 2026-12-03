@@ -42,11 +42,8 @@ import { useCrewTree } from "./useCrewTree";
 import { HandoffPreview } from "./VznHandoffBoard";
 import { VznAgentToasts } from "./VznApprovals";
 import { setVznPrefs, useVznPrefs } from "./vznPrefs";
-import { ActivityPixel } from "./pixel/PixelIcon";
-import { PixelWord } from "./pixel/PixelWord";
-import { VERB_ACTIVITY } from "./pixel/pixelToolActivity";
-import { usePixelWord } from "./pixel/usePixelWord";
-import { useLiveVerbLabel, useTaskLive, type TaskLive } from "./useTaskLive";
+import { LiveVerbStatus } from "./pixel/LiveVerbStatus";
+import { useTaskLive, type TaskLive } from "./useTaskLive";
 import { AgentEditorDialog, NewTaskDialog, useAgentStateLabel } from "./VznParts";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -223,18 +220,12 @@ function AgentPresence({
   readonly compact?: boolean;
 }) {
   const stateLabel = useAgentStateLabel();
-  const verbLabel = useLiveVerbLabel();
   const statusLine = useStatusLine();
   const state = agentState(own);
   const focus = focusTask(own);
   const running = own.find((thread) => taskState(thread) === "running");
   const live = useTaskLive(running, running !== undefined);
   const progress = live?.progress;
-  const verbWord = usePixelWord(
-    live ? VERB_ACTIVITY[live.verb] : null,
-    running?.id ?? agent.name,
-    running?.latestRun?.startedAt ?? null,
-  );
   const tone = (
     <span
       aria-hidden
@@ -266,19 +257,14 @@ function AgentPresence({
               <span className="flex-1 truncate font-medium text-sm">{agent.label}</span>
               <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
                 {live ? (
-                  <ActivityPixel
-                    activity={VERB_ACTIVITY[live.verb]}
-                    seed={running?.id ?? agent.name}
-                  >
+                  <LiveVerbStatus verb={live.verb} seed={running?.id ?? agent.name}>
                     {tone}
-                  </ActivityPixel>
+                  </LiveVerbStatus>
                 ) : (
-                  tone
-                )}
-                {live ? (
-                  <PixelWord word={verbWord} plain={verbLabel(live.verb)} />
-                ) : (
-                  stateLabel(state)
+                  <>
+                    {tone}
+                    {stateLabel(state)}
+                  </>
                 )}
               </span>
             </span>

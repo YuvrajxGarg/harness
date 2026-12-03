@@ -12,17 +12,21 @@ import {
 /** One step of the shared clock. Every animation holds each frame for a whole number of steps. */
 const PIXEL_TICK_MS = 125;
 
+/** With more icons than this on the clock, they all move at half speed. */
+const FULL_SPEED_ICONS = 8;
+
 const FAINT = [0, 0.3, 0.62, 1, 1] as const;
 
 interface Painter {
   readonly canvas: HTMLCanvasElement;
   readonly animation: PixelAnimation;
-  running: boolean;
   frame: number;
 }
 
 const painters = new Set<Painter>();
 const running = new Set<Painter>();
+let ticks = 0;
+let step = 0;
 let clock: ReturnType<typeof setInterval> | null = null;
 let stopWatchingLook: (() => void) | null = null;
 
@@ -79,13 +83,14 @@ function resize(painter: Painter) {
   paint(painter);
 }
 
-const frameAt = (animation: PixelAnimation, now: number) =>
-  Math.floor(now / PIXEL_TICK_MS / animation.every) % animation.frames.length;
-
 function tick() {
-  const now = performance.now();
+  ticks += 1;
+  if (running.size > FULL_SPEED_ICONS && ticks % 2 === 1) return;
+  // Counted, not read from the time, so half speed plays every frame instead of dropping some.
+  step += 1;
   for (const painter of running) {
-    const frame = frameAt(painter.animation, now);
+    const { every, frames } = painter.animation;
+    const frame = Math.floor(step / every) % frames.length;
     if (frame === painter.frame) continue;
     painter.frame = frame;
     paint(painter);
@@ -93,7 +98,6 @@ function tick() {
 }
 
 function setRunning(painter: Painter, next: boolean) {
-  painter.running = next;
   if (next) running.add(painter);
   else running.delete(painter);
   // A row that scrolled away keeps its frame; less motion shows the still one.
@@ -121,7 +125,7 @@ function watchLook(): () => void {
   const observer = new MutationObserver(repaint);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["class", "style", "data-theme"],
+    attributeFilter: ["class", "style", "data-theme-id"],
   });
   window.addEventListener("resize", repaint);
   return () => {
@@ -135,7 +139,7 @@ function watchLook(): () => void {
 /** Draws an animation on a canvas until the returned function is called. */
 export function startPixelAnimation(canvas: HTMLCanvasElement, id: PixelAnimationId): () => void {
   const animation = pixelAnimation(id);
-  const painter: Painter = { canvas, animation, running: false, frame: animation.still };
+  const painter: Painter = { canvas, animation, frame: animation.still };
   stopWatchingLook ??= watchLook();
   painters.add(painter);
   resize(painter);

@@ -8,6 +8,7 @@ import "~/index.css";
 import { act, fakeTimers, render } from "../../../../test/render";
 import { MessagesTimeline } from "../../chat/MessagesTimeline";
 import { setVznPrefs } from "../vznPrefs";
+import { LiveVerbStatus } from "./LiveVerbStatus";
 import { PixelIcon } from "./PixelIcon";
 import { WORD_HOLD_MS } from "./pixelActivities";
 import { pixelAnimation, PIXEL_ANIMATION_IDS } from "./pixelAnimations";
@@ -195,4 +196,51 @@ it("uses whole pixels per cell and never grows past the text beside it", async (
   expect(canvas.width % 7).toBe(0);
   expect(canvas.getBoundingClientRect().width).toBe(14);
   expect(pixelAnimation("check").frames.length).toBeGreaterThan(1);
+});
+
+it.each([
+  ["thinking", "Thinking"],
+  ["researching", "Researching"],
+  ["writing", "Writing"],
+  ["running", "Running"],
+  ["delegating", "Coordinating"],
+  ["planning", "Planning"],
+] as const)("keeps the plain crew word for %s beside its picture", async (verb, plain) => {
+  await using screen = await render(
+    <LiveVerbStatus verb={verb} seed="run-1">
+      <i data-tone />
+    </LiveVerbStatus>,
+  );
+  expect(screen.container.textContent).toBe(plain);
+  expect(pixels(screen.container)).toHaveLength(1);
+  await setPrefs({ pixelAnimations: false });
+  expect(pixels(screen.container)).toEqual([]);
+  expect(screen.container.querySelector("[data-tone]")).not.toBeNull();
+  expect(screen.container.textContent).toBe(plain);
+});
+
+it.each([
+  [8, 8],
+  [9, 4],
+])("moves %i icons with %i steps in a second", async (count, steps) => {
+  await using screen = await render(
+    <>
+      {Array.from({ length: count }, (_, index) => (
+        <PixelIcon key={index} animation="orbit" />
+      ))}
+    </>,
+  );
+  await vi.waitFor(() => expect(pixelEngineState().running).toBe(count));
+  const canvas = pixels(screen.container)[0] as HTMLCanvasElement;
+  const context = canvas.getContext("2d")!;
+  const clear = vi.spyOn(context, "clearRect");
+  onTestFinished(() => clear.mockRestore());
+  using _timers = fakeTimers();
+  await setPrefs({ motion: "reduced" });
+  await setPrefs({ motion: "full" });
+  clear.mockClear();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(clear).toHaveBeenCalledTimes(steps);
 });
