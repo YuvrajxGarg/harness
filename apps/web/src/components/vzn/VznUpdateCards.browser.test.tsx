@@ -14,6 +14,7 @@ import { PullRequestMention, VznReplyCards } from "./VznUpdateCards";
 
 const world = vi.hoisted(() => ({
   link: null as unknown,
+  shell: {} as object,
   phase: "connected",
   lead: null as unknown,
   bursts: 0,
@@ -22,7 +23,9 @@ const world = vi.hoisted(() => ({
 vi.mock("../../state/entities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/entities")>()),
   useQuietThreadShell: (ref: unknown) =>
-    ref === null ? null : { id: "child", title: "[Bob] Filters", pullRequests: [world.link] },
+    ref === null
+      ? null
+      : { id: "child", title: "[Bob] Filters", pullRequests: [world.link], ...world.shell },
 }));
 vi.mock("../../state/presentation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/presentation")>()),
@@ -122,7 +125,13 @@ function Chat(props: {
 
 /** Called first in each test, so none sees another's link. */
 function freshWorld() {
-  Object.assign(world, { link: linkFixture(), phase: "connected", lead: null, bursts: 0 });
+  Object.assign(world, {
+    link: linkFixture(),
+    shell: {},
+    phase: "connected",
+    lead: null,
+    bursts: 0,
+  });
 }
 
 const live = () => document.querySelector<HTMLElement>("[data-live-card]");
@@ -309,10 +318,39 @@ it("shows a task without a pull request and a release's steps", async () => {
     />,
   );
   const text = document.body.textContent ?? "";
-  expect(text).toContain("No pull request yet");
+  expect(text).toContain('Agent said: "Writing the parser"');
   expect(text).toContain("Steps reported by the agent");
   expect(text).toContain("Checks live from #84");
   expect(text).toContain("Passing");
+});
+
+it.each([
+  ["no worktree", { pullRequests: [], worktreePath: null }, false],
+  ["its own worktree", { pullRequests: [], worktreePath: "/worktrees/bob" }, true],
+  // A thread with several is not one pull request's card, but it has them.
+  ["pull requests already", { worktreePath: "/worktrees/bob" }, false],
+] as const)("a task in a thread with %s", async (_name, shell, steps) => {
+  freshWorld();
+  world.shell = shell;
+  await using screen = await render(
+    <Chat
+      replies={one([
+        {
+          type: "update",
+          kind: "building",
+          text: "Measuring the checks",
+          task: "Faster checks",
+          agent: "Bob",
+          threadId: "child",
+        },
+      ])}
+    />,
+  );
+  expect(step("merge") != null).toBe(steps);
+  const text = live()?.textContent ?? "";
+  expect(text.includes("No pull request yet")).toBe(steps);
+  expect(text).toContain('Agent said: "Measuring the checks"');
+  await expect.element(screen.getByRole("button", { name: "Open thread" })).toBeVisible();
 });
 
 it("keeps a serious finding's own card", async () => {

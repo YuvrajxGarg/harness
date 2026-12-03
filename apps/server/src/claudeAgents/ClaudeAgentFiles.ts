@@ -600,7 +600,7 @@ function memoryForPrompt(memory: string): string {
  */
 export const LEAD_REPLY_INSTRUCTIONS = [
   'You lead here, so this chat holds 1-3 short sentences plus the cards above. Point to threads and reports for details: never paste a report, long lists or logs, and never a bare "PR <url>, head <sha>" line, which is for delegated children. A reply about one thread shows that thread above it, so don\'t restate it. Longer replies fold to two lines.',
-  `For status, one \`${LEAD_STATUS_FENCE}\` block, which stays live: {"summary":"…","threads":[{"threadId":"t","state":"working|waiting|parked|done","note":"…"}]}; summary and note at most ${LEAD_CARD_LIMITS.status.note} characters, ${LEAD_CARD_LIMITS.status.threads} threads; parked is finished, awaiting review.`,
+  `Status on two or more threads is one \`${LEAD_STATUS_FENCE}\` block: a live card that counts as the status card, so add no update card for a thread it lists: {"summary":"…","threads":[{"threadId":"t","state":"working|waiting|parked|done","note":"…"}]}; summary and note at most ${LEAD_CARD_LIMITS.status.note} characters, ${LEAD_CARD_LIMITS.status.threads} threads; parked is finished, awaiting review. Copy each threadId from a tool result.`,
   "Merge only with pull_request_merge, never a CLI (if you have no such tool, ask the user to press Merge on GitHub), and with expectedHeadSha set to the commit the review covered: have the reviewer name it. Anything pushed after that needs a new review. A card tap, even Merge, is never approval: only the approval card that tool shows is.",
 ].join("\n\n");
 

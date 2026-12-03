@@ -1,12 +1,13 @@
 import type { ThreadId } from "@t3tools/contracts";
-import { useGT } from "gt-react";
-import { CheckCircle2Icon, CircleIcon } from "lucide-react";
+import { useGT, useMessages } from "gt-react";
+import { CheckCircle2Icon, CircleIcon, ListChecksIcon } from "lucide-react";
 import { use } from "react";
 
 import { cn } from "../../lib/utils";
-import { useRightPanelStore } from "../../rightPanelStore";
 import { useQuietThreadShell, useQuietThreadShells } from "../../state/entities";
 import { TimelineRowCtx } from "../chat/timelineRowContext";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
 import {
   STATUS_SECTIONS,
   statusRows,
@@ -15,10 +16,12 @@ import {
   type StatusSection,
 } from "./statusList";
 import { inSameProject } from "./replyThreads";
+import { LANE_ICON, useOpenThread } from "./VznReplyThread";
+import { LANE_LABEL } from "./VznUpdateCards";
 
 /**
- * A compact, live list of a Space's threads: a count, one line, then Still working, Waiting for
- * you, Parked and Done. A row strikes through as its thread finishes, with no new message.
+ * A live card of a Space's threads: one line and a count, then Still working, Waiting for you,
+ * Parked and Done. Each row shows its thread's state now and strikes through once it finishes.
  */
 export function VznLiveStatusCard(props: {
   readonly entries: ReadonlyArray<StatusEntry>;
@@ -28,6 +31,8 @@ export function VznLiveStatusCard(props: {
   readonly trusted?: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
+  const open = useOpenThread();
   const ctx = use(TimelineRowCtx);
   const shells = useQuietThreadShells();
   const current = useQuietThreadShell(ctx.threadRef);
@@ -42,7 +47,7 @@ export function VznLiveStatusCard(props: {
       )
       .map((shell) => [shell.id as string, shell] as const),
   );
-  const rows = statusRows(props.entries, live, gt("Untitled thread"));
+  const rows = statusRows(props.entries, live);
   const summary = statusSummary(rows);
   const heading: Record<StatusSection, string> = {
     working: gt("Still working"),
@@ -62,63 +67,91 @@ export function VznLiveStatusCard(props: {
             { count: summary.count },
           )
         : gt("Nothing is running and nothing needs you right now."));
-  const open = (threadId: ThreadId) => {
-    if (ctx.threadRef) useRightPanelStore.getState().openSpaceThread(ctx.threadRef, threadId);
-  };
   return (
-    <div className="my-1 grid gap-2 px-1" data-live-status="">
-      <p className="text-muted-foreground text-xs">
-        {gt("{count, plural, one {{count} thread} other {{count} threads}}", {
-          count: rows.length,
-        })}
-      </p>
-      <p className="text-sm">{line}</p>
+    <article
+      className="mt-2 grid animate-step-in gap-3 rounded-xl border border-border/70 bg-card/60 px-3.5 py-3 motion-reduce:animate-none"
+      data-live-status=""
+      aria-label={line}
+    >
+      <div className="flex min-w-0 items-start gap-2">
+        <ListChecksIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="min-w-0 flex-1" data-thread-find-text="true">
+          <p className="wrap-anywhere font-medium text-sm">{line}</p>
+          <p className="text-muted-foreground text-xs">
+            {gt("{count, plural, one {{count} thread} other {{count} threads}}", {
+              count: rows.length,
+            })}
+          </p>
+        </div>
+      </div>
       {STATUS_SECTIONS.map((section) => {
         const sectionRows = rows.filter((row) => row.section === section);
         if (sectionRows.length === 0) return null;
         return (
-          <section key={section} className="grid gap-1" data-live-status-section={section}>
-            <h4 className="font-semibold text-sm">{heading[section]}</h4>
-            <ul className="grid gap-1 ps-1">
-              {sectionRows.map((row) => (
-                <li
-                  key={row.threadId}
-                  className={cn(
-                    "flex items-start gap-2 text-sm",
-                    row.finished && "text-muted-foreground line-through",
-                  )}
-                  data-live-status-row={row.threadId}
-                  data-finished={row.finished ? "" : undefined}
-                >
-                  {row.finished ? (
-                    <CheckCircle2Icon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                  ) : (
-                    <CircleIcon
-                      className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                      aria-hidden
-                    />
-                  )}
-                  <span className="min-w-0">
-                    {row.linked || props.trusted === true ? (
-                      <button
-                        type="button"
-                        onClick={() => open(row.threadId as ThreadId)}
-                        className="underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-current"
-                        aria-label={gt("Open {title}", { title: row.title })}
+          <section key={section} className="grid gap-1.5" data-live-status-section={section}>
+            <h4 className="text-muted-foreground text-xs">{heading[section]}</h4>
+            <ul className="grid gap-1.5">
+              {sectionRows.map((row) => {
+                const Icon =
+                  row.lane !== null
+                    ? LANE_ICON[row.lane]
+                    : row.section === "done"
+                      ? CheckCircle2Icon
+                      : CircleIcon;
+                const name = row.title ?? row.note ?? gt("Thread");
+                return (
+                  <li
+                    key={row.threadId}
+                    className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/60 px-2.5 py-2"
+                    data-live-status-row={row.threadId}
+                    data-finished={row.finished ? "" : undefined}
+                  >
+                    <div className="flex min-w-0 flex-1 basis-48 items-start gap-2">
+                      <Icon
+                        className={cn(
+                          "mt-0.5 size-3.5 shrink-0 text-muted-foreground",
+                          row.lane === "working" &&
+                            "animate-spin text-info motion-reduce:animate-none",
+                          row.lane === "waiting" && "text-warning",
+                          row.lane === "finished" && "text-success",
+                        )}
+                        aria-hidden
+                      />
+                      <div
+                        className={cn(
+                          "wrap-anywhere min-w-0 text-xs",
+                          row.finished && "text-muted-foreground line-through",
+                        )}
+                        data-thread-find-text="true"
                       >
-                        {row.title}
-                      </button>
-                    ) : (
-                      <span>{row.title}</span>
+                        <p className="font-medium">{name}</p>
+                        {row.title !== null && row.note !== null ? (
+                          <p className="text-muted-foreground">{row.note}</p>
+                        ) : null}
+                      </div>
+                    </div>
+                    {row.lane === null ? null : (
+                      <Badge variant="outline" size="sm">
+                        {m(LANE_LABEL[row.lane])}
+                      </Badge>
                     )}
-                    {row.note ? <span>: {row.note}</span> : null}
-                  </span>
-                </li>
-              ))}
+                    {row.linked || props.trusted === true ? (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => open(row.threadId as ThreadId)}
+                        aria-label={gt("Open thread: {title}", { title: name })}
+                      >
+                        {gt("Open thread")}
+                      </Button>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         );
       })}
-    </div>
+    </article>
   );
 }
