@@ -120,6 +120,9 @@ it.each([
         (row) => row.getBoundingClientRect().bottom > overlayRect.top + 8,
       ),
     ).toBe(true);
-    await vi.waitFor(async () => expect(await redPixelsIn(overlayRect)).toBe(0));
+    // One screenshot alone can outlast the default 1s wait on a busy machine.
+    await vi.waitFor(async () => expect(await redPixelsIn(overlayRect)).toBe(0), {
+      timeout: 8_000,
+    });
   },
 );

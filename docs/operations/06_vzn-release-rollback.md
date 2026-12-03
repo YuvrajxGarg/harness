@@ -17,9 +17,10 @@ Apps that already installed the bad version stay on it. They need step 2, or, if
 
 ## 2. Ship the fix as a higher version (the real rollback)
 
-1. On `main`, revert the bad change (`git revert <merge commit>`) or fix it, in a PR, and merge once CI is green.
+1. Branch from `main`, then fix the bad change or revert **only the bad pull request's commit**. Use `git revert -m 1 <commit>` if it is a merge commit and `git revert <commit>` if it was squashed (`git show -s --format=%P <commit>` prints two commits for a merge). Do not revert the `dev` into `main` merge: that commit is the whole release, and step 3 would remove all of that release's work from `dev` too.
+   - If you must revert a whole release, do it on `main`. Right after the `main` into `dev` merge in step 3, open a pull request into `dev` that **reverts the revert** (`git revert <revert commit>`) and also fixes the bad change. If the version conflicts, keep the higher one. Without it, the release's work never comes back: Git thinks `main` already has it.
 2. Bump the version above the bad one (bad `0.5.14` → fix `0.5.15`) and add a What's new entry for it in `apps/web/src/components/vzn/whatsNew/releases.ts`. Say plainly what was broken and that this update fixes it; the entry becomes the release notes, and the release script refuses a version without one.
-3. Build and release as usual: `node scripts/vzn-release.ts 0.5.15 --upload` on the Mac and on Windows, then `--publish`. Mac builds must be signed (`pnpm run dist:vzn:mac`), or installed Macs reject the update.
+3. Open the PR into `main` and follow the [hotfix steps](./07_vzn-release.md#hotfix), which also bring the fix back to `dev`. Mac builds must be signed (`pnpm run dist:vzn:mac`), or installed Macs reject the update.
 4. Delete the bad draft once installs have moved past it: `gh release delete v0.5.14 --repo YuvrajxGarg/vzn --cleanup-tag`.
 
 Never re-upload files to an already-published version or reuse its number. Apps that downloaded it already cached it under that version, and the updater compares versions, not file contents.

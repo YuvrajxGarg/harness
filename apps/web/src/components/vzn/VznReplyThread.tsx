@@ -63,7 +63,7 @@ export function VznReplyThreadChip(props: { readonly threadId: ThreadId }) {
   );
 }
 
-const LANE_ICON: Record<ThreadLane, typeof CircleIcon> = {
+export const LANE_ICON: Record<ThreadLane, typeof CircleIcon> = {
   working: LoaderCircleIcon,
   waiting: CircleAlertIcon,
   review: CircleIcon,

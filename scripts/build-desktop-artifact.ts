@@ -36,6 +36,7 @@ import {
   resolveWebAssetBrandForChannel,
   type WebAssetBrand,
 } from "./lib/brand-assets.ts";
+import { readSourceCommit, writeBuildRecord } from "./lib/build-record.ts";
 import { getDefaultBuildArch } from "./lib/build-target-arch.ts";
 import {
   findInlinedExternalPackages,
@@ -3927,6 +3928,15 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     options.version ?? resolveTaggedSourceVersion(repoRoot, serverPackageJson.version);
   const iconAssets = resolveDesktopBuildIconAssets(appVersion);
   const commitHash = yield* resolveGitCommitHash(repoRoot);
+  const sourceCommit = Effect.try({
+    try: () => readSourceCommit(repoRoot),
+    catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+  }).pipe(
+    Effect.catch((reason) =>
+      Effect.as(Effect.logWarning(`[desktop-artifact] No build record: ${reason}`), undefined),
+    ),
+  );
+  const commitAtStart = yield* sourceCommit;
   const mkdir = options.keepStage ? fs.makeTempDirectory : fs.makeTempDirectoryScoped;
   const stageRoot = yield* mkdir({
     prefix: `t3code-desktop-${options.platform}-stage-`,
@@ -4384,6 +4394,18 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       arch: options.arch,
     });
   }
+
+  // vzn-release.ts needs this to release the files. A test build never is, and --skip-build may
+  // package files built from another commit.
+  const commitAtEnd = options.testBuild || options.skipBuild ? undefined : yield* sourceCommit;
+  yield* Effect.sync(() =>
+    writeBuildRecord({
+      outputDir: options.outputDir,
+      platform: options.platform,
+      commit: commitAtEnd === commitAtStart ? commitAtEnd : undefined,
+      files: options.target === "dir" ? [] : copiedArtifacts,
+    }),
+  );
 
   yield* Effect.log("[desktop-artifact] Done. Artifacts:").pipe(
     Effect.annotateLogs({ artifacts: copiedArtifacts }),

@@ -336,6 +336,18 @@ it.each(["upstream", "team/upstream"])(
   },
 );
 
+it("compares against dev when main lags it", async () => {
+  using project = fixture({ origin: "A" });
+  NodeChildProcess.execFileSync(
+    "git",
+    ["update-ref", "refs/remotes/origin/dev", project.commits.B!],
+    { cwd: project.root, env },
+  );
+  const result = await compare(project.root, Option.none());
+  assert.strictEqual(result.base, project.commits.B);
+  assert.strictEqual(result.ref, "origin/dev");
+});
+
 it("compares against an explicit ref instead of the closest remote main", async () => {
   using project = fixture({ origin: "A", upstream: "B" });
   const result = await compare(project.root, Option.some("origin/main"));

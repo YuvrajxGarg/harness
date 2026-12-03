@@ -38,7 +38,7 @@ describe("status list", () => {
       { threadId: ThreadId.make("c"), title: "C", state: "failed" },
       { threadId: ThreadId.make("d"), title: "D", state: "working" },
     ]);
-    const rows = statusRows(entries, new Map(), "Untitled");
+    const rows = statusRows(entries, new Map());
     expect(rows.map((row) => [row.threadId, row.section])).toEqual([
       ["d", "working"],
       ["b", "waiting"],
@@ -52,14 +52,15 @@ describe("status list", () => {
     const entries: ReadonlyArray<StatusEntry> = [
       { threadId: "a", title: "Old title", section: "working" },
     ];
-    const running = statusRows(entries, new Map([shell("a", "Ship it", "running")]), "U");
+    const running = statusRows(entries, new Map([shell("a", "Ship it", "running")]));
     expect(running[0]).toMatchObject({
       title: "Ship it",
       section: "working",
+      lane: "working",
       finished: false,
       linked: true,
     });
-    const finished = statusRows(entries, new Map([shell("a", "Ship it", "completed", true)]), "U");
+    const finished = statusRows(entries, new Map([shell("a", "Ship it", "completed", true)]));
     expect(finished[0]).toMatchObject({ section: "working", finished: true });
   });
 
@@ -67,12 +68,11 @@ describe("status list", () => {
     const rows = statusRows(
       [{ threadId: "a" }, { threadId: "b" }, { threadId: "missing" }],
       new Map([shell("a", "A", "running"), shell("b", "B", "completed", true)]),
-      "Untitled",
     );
     expect(rows.map((row) => [row.threadId, row.section, row.title, row.linked])).toEqual([
       ["a", "working", "A", true],
-      // Unknown here (another project, or made up): plain text, no link.
-      ["missing", "parked", "Untitled", false],
+      // Unknown here (another project, or made up): no title and no link.
+      ["missing", "parked", null, false],
       ["b", "done", "B", true],
     ]);
   });
@@ -83,6 +83,7 @@ describe("status list", () => {
       title: section,
       note: null,
       section,
+      lane: null,
       finished,
       linked: true,
     });

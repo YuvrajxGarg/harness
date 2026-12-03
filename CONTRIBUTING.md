@@ -119,6 +119,23 @@ days with no activity, it is closed.
 Vouched contributors in [.github/VOUCHED.td](.github/VOUCHED.td) are exempt from this rule and from
 the open PR limit. The [feature PR limit](#vouched-features) still applies to them.
 
+## Branches and checks
+
+Start your branch from `dev` and open your PR into `dev`. Check for conflicts against `dev` too. Only
+a release or an urgent fix (a hotfix) goes into `main`. See
+[Releasing VZN](docs/operations/07_vzn-release.md).
+
+Checks are automatic tests that GitHub runs on a PR.
+
+- A PR into `dev` must pass "Format, lint, knip, typecheck" and "Test packages".
+- A PR into `main` must pass those two and "Test web".
+- Before a release is merged, every check must be green, including "Test server". GitHub does not
+  block the merge when "Test server" fails, so look at it yourself.
+
+Auto-merge tells GitHub to merge a PR by itself once it is allowed to. On a PR into `dev`, turn it on
+only after a review approves the latest commit. If you push again, turn it off until the new commit
+is reviewed.
+
 ## Bans
 
 - If we decide that you spam us with automation, you will be banned.

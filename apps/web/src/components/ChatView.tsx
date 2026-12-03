@@ -153,7 +153,11 @@ import {
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { WorkspaceMutationIdContext } from "./chat/ChatMarkdownMedia";
 import { ArtifactPane } from "./chat/ArtifactPane";
-import { artifactViewerItemKey, useArtifactViewerStore } from "../artifactViewerStore";
+import {
+  artifactViewerItemKey,
+  selectOpenArtifact,
+  useArtifactViewerStore,
+} from "../artifactViewerStore";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   assistantCitationFromLocation,
@@ -509,7 +513,6 @@ export default function ChatView(props: ChatViewProps) {
     embedded: parentPanel,
   } = props;
   const embedded = parentPanel !== undefined;
-  const artifactViewerItem = useArtifactViewerStore((state) => state.item);
   const panelHostShell = useQuietThreadShell(parentPanel?.hostRef ?? null);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -517,6 +520,9 @@ export default function ChatView(props: ChatViewProps) {
   const handleNewThread = useNewThreadHandler();
   const routeThreadRef = scopeThreadRef(environmentId, threadId);
   const routeThreadKey = scopedThreadKey(routeThreadRef);
+  const artifactViewerItem = useArtifactViewerStore((state) =>
+    selectOpenArtifact(state, routeThreadRef),
+  );
   const currentRouteThreadKeyRef = useRef<string | null>(routeThreadKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed route thread key to a ref that async handlers check before applying results
   useLayoutEffect(() => {
@@ -3888,6 +3894,7 @@ export default function ChatView(props: ChatViewProps) {
                 <ArtifactPane
                   key={artifactViewerItemKey(artifactViewerItem)}
                   item={artifactViewerItem}
+                  hostRef={routeThreadRef}
                 />
               ) : null}
 

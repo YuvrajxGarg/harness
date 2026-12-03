@@ -6,7 +6,9 @@ name: Release VZN desktop
 # `node scripts/vzn-release.ts <version> --publish`.
 #
 # Releases are built on our own machines and uploaded with scripts/vzn-release.ts.
-# This workflow only runs when started by hand, so pushing a tag builds nothing.
+# This workflow only runs when started by hand, so pushing a tag builds nothing. The default branch
+# is dev and releases come only from main, so start it with `--ref main`; any other ref fails.
+# It uses no Actions caches: main can read caches that code on dev wrote.
 #
 # Settings (repository Settings > Secrets and variables > Actions):
 #   vars.VZN_RELEASE_REPO        owner/name of the public repository that hosts releases
@@ -27,6 +29,11 @@ on:
         description: Upload to a draft GitHub release (off builds and uploads workflow artifacts only)
         type: boolean
         default: true
+      platforms:
+        description: What to build. windows needs publish off
+        type: choice
+        options: [all, windows]
+        default: all
 
 permissions:
   contents: read
@@ -48,7 +55,17 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
+      matrix: ${{ steps.version.outputs.matrix }}
     steps:
+      - name: Require main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [[ "$REF" != refs/heads/main ]]; then
+            echo "::error::Releases come only from main, not $REF. Start this workflow with --ref main."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -58,16 +75,12 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           install: "false"
+          cache: "false"
 
-      # Never build a release from a commit whose CI failed or has not finished.
-      - name: Require green CI
+      - name: Resolve inputs
+        id: version
         env:
-          GH_TOKEN: ${{ github.token }}
-          VZN_SOURCE_REPO: ${{ github.repository }}
-        run: node scripts/vzn-release.ts 0.0.0 --ci-check
-
-      - id: version
-        env:
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_PUBLISH: ${{ inputs.publish }}
           REF_NAME: ${{ github.ref_name }}
@@ -84,8 +97,35 @@ jobs:
             echo "Version '$version' must look like 1.2.3." >&2
             exit 1
           fi
+          mac='{"os":"macos-26","platform":"mac","target":"dmg","arch":"arm64"}'
+          windows='{"os":"windows-2025","platform":"win","target":"nsis","arch":"x64"}'
+          case "${INPUT_PLATFORMS:-all}" in
+            all) matrix="[$mac,$windows]" ;;
+            windows)
+              if [[ "$publish" != "false" ]]; then
+                echo "::error::A draft release needs the Mac build too. Use publish=false with platforms=windows."
+                exit 1
+              fi
+              matrix="[$windows]"
+              ;;
+            *)
+              echo "::error::Unknown platforms '$INPUT_PLATFORMS'. Use all or windows."
+              exit 1
+              ;;
+          esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+      # A run that uploads a release must start from a commit whose CI passed. With publish=false
+      # the files stay on this run, so it may build while CI is still running: vzn-release.ts
+      # refuses to upload or publish until CI passes. Anything but a plain "false" is checked.
+      - name: Require green CI
+        if: steps.version.outputs.publish != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VZN_SOURCE_REPO: ${{ github.repository }}
+        run: node scripts/vzn-release.ts 0.0.0 --ci-check
 
   build:
     name: Build ${{ matrix.platform }}-${{ matrix.arch }}
@@ -95,15 +135,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-26
-            platform: mac
-            target: dmg
-            arch: arm64
-          - os: windows-2025
-            platform: win
-            target: nsis
-            arch: x64
+        include: ${{ fromJSON(needs.version.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -114,6 +146,8 @@ jobs:
 
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
+        with:
+          cache: "false"
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
@@ -217,9 +251,19 @@ jobs:
 
       - name: Collect release assets
         shell: bash
+        env:
+          BUILD_PLATFORM: ${{ matrix.platform }}
+          SOURCE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           mkdir -p release-publish
+          # vzn-release.ts refuses files without a record of the commit they came from.
+          record="release/build-record-$BUILD_PLATFORM.json"
+          if ! grep -q "\"commit\": \"$SOURCE_SHA\"" "$record"; then
+            echo "::error::$record is missing or names another commit than $SOURCE_SHA."
+            exit 1
+          fi
+          cp "$record" release-publish/
           shopt -s nullglob
           for file in release/*.dmg release/*.zip release/*.exe release/*.blockmap release/*.yml; do
             [[ "$file" == */builder-debug.yml ]] && continue

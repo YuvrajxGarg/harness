@@ -28,6 +28,7 @@ runs:
       shell: bash
       env:
         EVENT_NAME: ${{ github.event_name }}
+        BASE_REF: ${{ github.base_ref }}
         BEFORE_SHA: ${{ github.event.before }}
       run: |
         set -uo pipefail
@@ -48,13 +49,15 @@ runs:
           # A pull request checks out GitHub's merge commit with fetch-depth: 2,
           # so its first parent is the base branch and the diff is the PR's change.
           base=HEAD^1
-          mode=()
+          # Only dev's pull requests are trimmed. A release pull request into main runs everything,
+          # because the ones merged into dev never ran the web and server tests.
+          if [[ "$BASE_REF" == dev ]]; then full=""; else full=1; fi
         else
           base=$BEFORE_SHA
           git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$base" \
             || fail_open "Could not fetch ${base}."
-          # main keeps a full run as the backstop for anything the gate misses.
-          mode=(--full)
+          # main and dev keep a full run as the backstop for anything the gate misses.
+          full=1
         fi
 
         # --no-renames lists a rename as its old and new path: renaming a file out
@@ -62,4 +65,4 @@ runs:
         # git from fetching file contents to score renames.
         git diff --name-only --no-renames "$base" HEAD > "$RUNNER_TEMP/changed-paths" \
           || fail_open "Could not diff against ${base}."
-        decide --paths "$RUNNER_TEMP/changed-paths" "${mode[@]}"
+        decide --paths "$RUNNER_TEMP/changed-paths" ${full:+--full}

@@ -399,7 +399,9 @@ function CardHeader(props: {
       />
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 break-words font-medium text-sm">{props.title}</p>
-        <p className="break-words text-muted-foreground text-xs">{props.children}</p>
+        {props.children ? (
+          <p className="break-words text-muted-foreground text-xs">{props.children}</p>
+        ) : null}
       </div>
       {props.badge ? (
         <Badge variant="outline" size="sm">
@@ -885,14 +887,17 @@ function nextText(gt: GT, state: LiveCardState, reviewer: string): string {
   }
 }
 
-const LANE_LABEL = {
+export const LANE_LABEL = {
   working: msg("Working", { $context: "thread state" }),
   waiting: msg("Waiting for you", { $context: "thread state" }),
   review: msg("In review", { $context: "thread state" }),
   finished: msg("Finished", { $context: "thread state" }),
 } as const;
 
-/** Work that has no pull request yet. */
+/**
+ * Work with no pull request. Only a thread with its own worktree gets the pull request steps: that
+ * is where a change is built. Reports, reviews and other work show just their state and words.
+ */
 function TaskCard({ group, mention }: { readonly group: UpdateGroup; readonly mention: Mention }) {
   const gt = useGT();
   const m = useMessages();
@@ -908,6 +913,11 @@ function TaskCard({ group, mention }: { readonly group: UpdateGroup; readonly me
   if (card.type !== "update") return null;
   const lane = shell === null ? null : threadLane(shell);
   const who = card.agent === undefined ? gt("This chat") : agentName(card.agent);
+  const willHavePullRequest =
+    card.kind !== "reviewing" &&
+    shell != null &&
+    shell.worktreePath !== null &&
+    visibleThreadPullRequests(shell.pullRequests ?? []).length === 0;
   const build = {
     working: "now",
     waiting: "warn",
@@ -929,38 +939,42 @@ function TaskCard({ group, mention }: { readonly group: UpdateGroup; readonly me
         title={card.task ?? (child?.title.trim() || card.text)}
         badge={lane === null ? null : { text: m(LANE_LABEL[lane]) }}
       >
-        {group.threadId !== null && card.agent === undefined ? "" : `${who} · `}
-        {gt("No pull request yet")}
+        {[
+          ...(group.threadId !== null && card.agent === undefined ? [] : [who]),
+          ...(willHavePullRequest ? [gt("No pull request yet")] : []),
+        ].join(" · ")}
       </CardHeader>
-      <CardSteps
-        steps={[
-          {
-            id: "build",
-            label: gt("Build", { $context: "a step of a pull request" }),
-            status: build,
-            detail: lane === null ? card.text : m(LANE_LABEL[lane]),
-            current: true,
-          },
-          {
-            id: "review",
-            label: gt("Review", { $context: "a step of a pull request" }),
-            status: "todo",
-            detail: notYet,
-          },
-          {
-            id: "checks",
-            label: gt("Checks", { $context: "a step of a pull request" }),
-            status: "todo",
-            detail: notYet,
-          },
-          {
-            id: "merge",
-            label: gt("Merge", { $context: "a step of a pull request" }),
-            status: "todo",
-            detail: notYet,
-          },
-        ]}
-      />
+      {willHavePullRequest ? (
+        <CardSteps
+          steps={[
+            {
+              id: "build",
+              label: gt("Build", { $context: "a step of a pull request" }),
+              status: build,
+              detail: lane === null ? card.text : m(LANE_LABEL[lane]),
+              current: true,
+            },
+            {
+              id: "review",
+              label: gt("Review", { $context: "a step of a pull request" }),
+              status: "todo",
+              detail: notYet,
+            },
+            {
+              id: "checks",
+              label: gt("Checks", { $context: "a step of a pull request" }),
+              status: "todo",
+              detail: notYet,
+            },
+            {
+              id: "merge",
+              label: gt("Merge", { $context: "a step of a pull request" }),
+              status: "todo",
+              detail: notYet,
+            },
+          ]}
+        />
+      ) : null}
       <CardNext text={gt('Agent said: "{text}"', { text: card.text })}>
         {child === null ? null : (
           <Button size="xs" variant="outline" onClick={() => open(child.id)}>
@@ -1059,7 +1073,7 @@ function UpdateRow({
       {crew ? (
         <AgentFace agent={crew.agent} size={16} />
       ) : (
-        <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <Icon className="m-px size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       )}
       <span className="min-w-0 flex-1 break-words">{text}</span>
       <time dateTime={mention.at} className="shrink-0 text-muted-foreground tabular-nums">

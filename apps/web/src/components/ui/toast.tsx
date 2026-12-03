@@ -25,7 +25,6 @@ import {
 
 import { cn } from "~/lib/utils";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { useComposerDraftStore } from "~/composerDraftStore";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import {
   buildVisibleToastLayout,
@@ -33,7 +32,7 @@ import {
   shouldHideCollapsedToastContent,
   shouldRenderThreadScopedToast,
 } from "./toast.logic";
-import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
+import { useRouteThreadRef } from "~/hooks/useRouteThreadRef";
 import { SharedTooltipTrigger } from "./shared-tooltip";
 import { ToastVisual, toastVisualForType, type ToastVisualKind } from "./toastVisual";
 
@@ -470,24 +469,6 @@ interface ToastProviderProps extends Toast.Provider.Props {
   position?: ToastPosition;
 }
 
-function useActiveThreadRefFromRoute(): ScopedThreadRef | null {
-  const routeTarget = useThreadRouteTarget();
-  const activeDraftSession = useComposerDraftStore((store) =>
-    routeTarget?.kind === "draft" ? store.getDraftSession(routeTarget.draftId) : null,
-  );
-
-  if (routeTarget?.kind === "server") {
-    return routeTarget.threadRef;
-  }
-  if (routeTarget?.kind === "draft" && activeDraftSession) {
-    return {
-      environmentId: activeDraftSession.environmentId,
-      threadId: activeDraftSession.threadId,
-    };
-  }
-  return null;
-}
-
 function ThreadToastVisibleAutoDismiss({
   toastId,
   dismissAfterVisibleMs,
@@ -578,7 +559,7 @@ function ToastProvider({ children, position = "top-right", ...props }: ToastProv
 
 function Toasts({ position }: { position: ToastPosition }) {
   const { toasts } = Toast.useToastManager<ThreadToastData>();
-  const activeThreadRef = useActiveThreadRefFromRoute();
+  const activeThreadRef = useRouteThreadRef();
   const gt = useGT();
   const isTop = position.startsWith("top");
   const visibleToasts = toasts.filter((toast) =>
@@ -738,7 +719,7 @@ function AnchoredToastProvider({ children, ...props }: Toast.Provider.Props) {
 
 function AnchoredToasts() {
   const { toasts } = Toast.useToastManager<ThreadToastData>();
-  const activeThreadRef = useActiveThreadRefFromRoute();
+  const activeThreadRef = useRouteThreadRef();
   const gt = useGT();
 
   return (

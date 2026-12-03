@@ -91,6 +91,9 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 
 - Never make a PR unless the developer explicitly asks you to do so.
 - `origin` is not always GitHub. Check `git remote get-url origin` before your first forge command and use that forge's CLI and skill. See [Forge mirror](docs/operations/00_development.md#forge-mirror-optional).
+- Branch from `origin/dev` and target `dev`. Only a release (`dev` → `main`) or a hotfix (branched from `main`) targets `main`, merged with a merge commit, never squash. See [Releasing VZN](docs/operations/07_vzn-release.md).
+- Auto-merge into `dev` goes on only after Thanos approves the current head commit. After a new push, turn it off until that commit is reviewed.
+- Before merging into `main`, look at Test server and every other check: all must be green. GitHub does not block on Test server.
 - Conventional commit titles, plain language: `fix(web): new threads no longer spike CPU`.
 - Body: the problem in a sentence or two, then how you fixed it. End with the model and harness that did the work.
 - UI changes need before/after images; motion or timing needs a short video. Upload PR evidence to GitHub—never commit PR-only screenshots or assets.

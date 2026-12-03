@@ -1,14 +1,19 @@
 name: CI
 
-# Checks every pull request into main, and main itself after a merge. Jobs a change cannot
-# affect are skipped; .github/scripts/ci-changes.cjs decides which (vp run check:changed uses
-# the same rules locally).
+# Daily pull requests go into dev and run only the light set: "Format, lint, knip, typecheck" and
+# "Test packages". Jobs a change cannot affect are skipped; .github/scripts/ci-changes.cjs decides
+# which (vp run check:changed uses the same rules locally). Pushes to dev run the light set in
+# full, which also saves the caches dev's pull requests read.
+#
+# Everything else runs the full set with nothing skipped: pull requests into main (a release or a
+# hotfix), main after a merge, and runs started by hand on other branches. Server and web tests
+# run nowhere else.
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -20,8 +25,11 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# GitHub's free plan runs 20 jobs at once. At most 10 of these run together, so two pull requests
-# fit without queueing.
+# GitHub's free plan runs 20 jobs at once. A full run uses at most 14 and a light run 4, so one of
+# each fits without queueing.
+#
+# The split jobs have plain names: GitHub adds the matrix value itself, and a skipped job would
+# show a ${{ }} name unresolved.
 jobs:
   changes:
     name: Changes
@@ -31,8 +39,6 @@ jobs:
       typecheck: ${{ steps.changes.outputs.typecheck }}
       test: ${{ steps.changes.outputs.test }}
       test_packages: ${{ steps.changes.outputs.test_packages }}
-      test_web: ${{ steps.changes.outputs.test_web }}
-      test_server: ${{ steps.changes.outputs.test_server }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -72,7 +78,7 @@ jobs:
         run: vp run typecheck
 
   test-packages-group:
-    name: Test packages (${{ matrix.group }})
+    name: Test packages part
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
@@ -81,7 +87,7 @@ jobs:
       fail-fast: false
       matrix:
         # The groups in .github/scripts/ci-test-groups.cjs.
-        group: [apps, rest]
+        group: [mobile, core, rest]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -95,7 +101,7 @@ jobs:
 
       # The desktop tests compile the Linux libsecret helper.
       - name: Install libsecret headers
-        if: matrix.group == 'apps'
+        if: matrix.group == 'core'
         uses: ./.github/actions/install-apt-packages
         with:
           name: libsecret
@@ -119,15 +125,15 @@ jobs:
           vp run --concurrency-limit 2 "${filters[@]}" test
 
   test-server-shard:
-    name: Test server (${{ matrix.shard }}/6)
+    name: Test server part
     needs: changes
-    if: needs.changes.outputs.test_server == 'true'
+    if: (github.base_ref || github.ref_name) != 'dev'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -150,14 +156,19 @@ jobs:
         working-directory: apps/server
         env:
           SHARD: ${{ matrix.shard }}
-        run: vp test run --shard="$SHARD/6"
+        run: vp test run --shard="$SHARD/8"
 
-  test-web:
-    name: Test web
+  test-web-project:
+    name: Test web part
     needs: changes
-    if: needs.changes.outputs.test_web == 'true'
+    if: (github.base_ref || github.ref_name) != 'dev'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The projects in apps/web/package.json's test command.
+        project: [unit, browser]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -170,6 +181,7 @@ jobs:
           save-pnpm-store: "false"
 
       - name: Install Chromium for browser tests
+        if: matrix.project == 'browser'
         uses: ./.github/actions/install-apt-packages
         with:
           name: playwright
@@ -177,9 +189,12 @@ jobs:
           run: vp exec playwright install --with-deps chromium
 
       - name: Test
-        run: vp run --filter @t3tools/web test
+        working-directory: apps/web
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: vp test run --project "$PROJECT"
 
-  # One result per split suite. Branch protection requires "Test packages" by name, so
+  # One result per suite. Branch protection requires "Test packages" and "Test web" by name, so
   # these names must not change with the number of parts.
   test-packages:
     name: Test packages
@@ -198,19 +213,39 @@ jobs:
           [[ "$CHANGES" == success ]] || exit 1
           [[ "$TESTS" == success ]] || [[ "$NEEDED" == false && "$TESTS" == skipped ]]
 
-  test-server:
-    name: Test server
-    needs: [changes, test-server-shard]
-    if: always()
+  # GitHub counts a skipped job as passed, and a result belongs to the commit, not to the pull
+  # request. So a light run must not report the names "Test web" and "Test server" at all: the
+  # same commit in a pull request into main would look tested. GitHub shows a skipped job's name
+  # with the ${{ }} unresolved, so on dev the name is never exactly one of those two.
+  #
+  # "Test web" also waits for main's other required checks, so a light result left on the commit
+  # cannot stand in for one of them while this run is going.
+  test-web:
+    name: Test web${{ (github.base_ref || github.ref_name) == 'dev' && ' (main only)' || '' }}
+    needs: [checks, test-packages, test-web-project]
+    if: always() && (github.base_ref || github.ref_name) != 'dev'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every part to pass
         env:
-          CHANGES: ${{ needs.changes.result }}
-          NEEDED: ${{ needs.changes.outputs.test_server }}
+          CHECKS: ${{ needs.checks.result }}
+          PACKAGES: ${{ needs.test-packages.result }}
+          TESTS: ${{ needs.test-web-project.result }}
+        run: |
+          echo "checks=$CHECKS packages=$PACKAGES tests=$TESTS"
+          [[ "$CHECKS" == success && "$PACKAGES" == success && "$TESTS" == success ]]
+
+  test-server:
+    name: Test server${{ (github.base_ref || github.ref_name) == 'dev' && ' (main only)' || '' }}
+    needs: test-server-shard
+    if: always() && (github.base_ref || github.ref_name) != 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every part to pass
+        env:
           TESTS: ${{ needs.test-server-shard.result }}
         run: |
-          echo "changes=$CHANGES needed=$NEEDED tests=$TESTS"
-          [[ "$CHANGES" == success ]] || exit 1
-          [[ "$TESTS" == success ]] || [[ "$NEEDED" == false && "$TESTS" == skipped ]]
+          echo "tests=$TESTS"
+          [[ "$TESTS" == success ]]

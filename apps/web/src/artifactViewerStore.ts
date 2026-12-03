@@ -177,16 +177,29 @@ function sameRevision(left: ArtifactViewerItem, right: ArtifactViewerItem) {
     : true;
 }
 
+/** Whether `next` is a newer render of `open`, so the viewer shows it in place. */
+function replacesOpenRender(open: ArtifactViewerItem, next: ArtifactViewerItem): boolean {
+  return (
+    open.kind === "html-render" &&
+    next.kind === "html-render" &&
+    artifactViewerItemKey(open) === artifactViewerItemKey(next) &&
+    open.htmlRender.attachmentId !== next.htmlRender.attachmentId &&
+    (next.createdAt ?? "") >= (open.createdAt ?? "")
+  );
+}
+
 interface ArtifactViewerState {
-  readonly item: ArtifactViewerItem | null;
+  /** The open item of each chat, by the key of the thread it was opened in. */
+  readonly itemByThreadKey: Readonly<Record<string, ArtifactViewerItem>>;
   readonly pins: ReadonlyArray<ArtifactPin>;
   readonly recent: ReadonlyArray<RecentArtifact>;
   /** Item keys opened in this session; the strip marks the others New. */
   readonly viewed: ReadonlyArray<string>;
   /** What the reader pinned to the Threads home strip; kept across restarts. */
   readonly pinned: ReadonlyArray<RecentArtifact>;
-  readonly open: (item: ArtifactViewerItem) => void;
-  readonly close: () => void;
+  /** Opens `item` in `host`'s chat; with no chat on screen, in the chat of the item's thread. */
+  readonly open: (host: ScopedThreadRef | null, item: ArtifactViewerItem) => void;
+  readonly close: (host: ScopedThreadRef) => void;
   readonly addPin: (pin: ArtifactPin) => void;
   readonly removePin: (id: string) => void;
   /** The viewer saw `revision` of `itemKey`: pins made on an older one resolve. */
@@ -201,22 +214,31 @@ interface ArtifactViewerState {
 export const useArtifactViewerStore = create<ArtifactViewerState>()(
   persist(
     (set) => ({
-      item: null,
+      itemByThreadKey: {},
       pins: [],
       recent: [],
       pinned: [],
       viewed: [],
-      open: (item) =>
+      open: (host, item) =>
         set((state) => {
           const key = artifactViewerItemKey(item);
           return {
-            item,
+            itemByThreadKey: {
+              ...state.itemByThreadKey,
+              [scopedThreadKey(host ?? item.threadRef)]: item,
+            },
             viewed: state.viewed.includes(key)
               ? state.viewed
               : [key, ...state.viewed].slice(0, MAX_RECENT * 2),
           };
         }),
-      close: () => set({ item: null }),
+      close: (host) =>
+        set((state) => {
+          const threadKey = scopedThreadKey(host);
+          if (!(threadKey in state.itemByThreadKey)) return state;
+          const { [threadKey]: _closed, ...itemByThreadKey } = state.itemByThreadKey;
+          return { itemByThreadKey };
+        }),
       addPin: (pin) => set((state) => ({ pins: [...state.pins, pin] })),
       removePin: (id) => set((state) => ({ pins: state.pins.filter((pin) => pin.id !== id) })),
       observeRevision: (itemKey, revision) =>
@@ -227,20 +249,20 @@ export const useArtifactViewerStore = create<ArtifactViewerState>()(
       noteArtifact: (item) =>
         set((state) => {
           const recent = rememberRecentArtifact(state.recent, item, Date.now());
-          const open = state.item;
-          const replacesOpen =
-            open !== null &&
-            open.kind === "html-render" &&
-            item.kind === "html-render" &&
-            artifactViewerItemKey(open) === artifactViewerItemKey(item) &&
-            open.htmlRender.attachmentId !== item.htmlRender.attachmentId &&
-            (item.createdAt ?? "") >= (open.createdAt ?? "");
+          let replacesOpen = false;
+          const itemByThreadKey = Object.fromEntries(
+            Object.entries(state.itemByThreadKey).map(([threadKey, open]) => {
+              if (!replacesOpenRender(open, item)) return [threadKey, open];
+              replacesOpen = true;
+              return [threadKey, item];
+            }),
+          );
           if (recent === state.recent && !replacesOpen) return state;
           return {
             recent,
-            ...(replacesOpen
+            ...(replacesOpen && item.kind === "html-render"
               ? {
-                  item,
+                  itemByThreadKey,
                   pins: resolvePins(
                     state.pins,
                     artifactViewerItemKey(item),
@@ -281,3 +303,10 @@ export const useArtifactViewerStore = create<ArtifactViewerState>()(
     },
   ),
 );
+
+export function selectOpenArtifact(
+  state: Pick<ArtifactViewerState, "itemByThreadKey">,
+  host: ScopedThreadRef | null,
+): ArtifactViewerItem | null {
+  return host === null ? null : (state.itemByThreadKey[scopedThreadKey(host)] ?? null);
+}

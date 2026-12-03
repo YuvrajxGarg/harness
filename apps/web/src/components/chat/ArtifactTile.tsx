@@ -8,9 +8,11 @@ import {
   artifactViewerItemKey,
   artifactViewerItemName,
   type ArtifactViewerItem,
+  selectOpenArtifact,
   useArtifactViewerStore,
 } from "~/artifactViewerStore";
 import { useAssetUrlState } from "~/assets/assetUrls";
+import { useRouteThreadRef } from "~/hooks/useRouteThreadRef";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
 import { cn } from "~/lib/utils";
 
@@ -50,9 +52,11 @@ export function ArtifactTile(props: {
   const name = artifactViewerItemName(item);
   const key = artifactViewerItemKey(item);
   const revision = item.kind === "html-render" ? item.htmlRender.attachmentId : null;
-  const isOpen = useArtifactViewerStore(
-    (state) => state.item !== null && artifactViewerItemKey(state.item) === key,
-  );
+  const hostRef = useRouteThreadRef();
+  const isOpen = useArtifactViewerStore((state) => {
+    const open = selectOpenArtifact(state, hostRef ?? item.threadRef);
+    return open !== null && artifactViewerItemKey(open) === key;
+  });
   const note = useEffectEvent((_key: string, _revision: string | null) =>
     useArtifactViewerStore.getState().noteArtifact(item),
   );
@@ -66,7 +70,7 @@ export function ArtifactTile(props: {
       disabled={props.disabled}
       aria-label={gt("Open {name}", { name })}
       className="group/tile my-1 flex w-fit max-w-full flex-col gap-1.5 rounded-xl border border-border/70 bg-card p-1.5 text-start text-card-foreground outline-none hover:border-border hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-60 data-[open]:border-primary/50"
-      onClick={() => useArtifactViewerStore.getState().open(item)}
+      onClick={() => useArtifactViewerStore.getState().open(hostRef, item)}
     >
       <span
         className="relative block overflow-hidden rounded-lg border border-border/60 bg-background"

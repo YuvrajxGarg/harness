@@ -5,7 +5,11 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import { readPackagedAppIdentity, verifyPackagedAppIdentity } from "./verify-desktop-identity.ts";
+import {
+  readPackagedAppIdentity,
+  verifyPackagedAppCommit,
+  verifyPackagedAppIdentity,
+} from "./verify-desktop-identity.ts";
 
 const plist = (bundleId: string) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>\n<key>CFBundleIdentifier</key>\n<string>${bundleId}</string>\n</dict></plist>\n`;
@@ -34,6 +38,21 @@ const fixture = Effect.fn(function* (input: {
 });
 
 describe("verify-desktop-identity", () => {
+  it.effect("accepts only an app built from the expected commit", () =>
+    Effect.gen(function* () {
+      const commit = "0123456789ab".padEnd(40, "c");
+      const built = (t3codeCommitHash?: string) =>
+        fixture({ mac: true, packageJson: { name: "vzn", t3codeCommitHash } });
+      yield* verifyPackagedAppCommit({ appPath: yield* built("0123456789ab"), commit });
+      for (const hash of ["ba9876543210", "0123456", "", "unknown", undefined]) {
+        const error = yield* Effect.flip(
+          verifyPackagedAppCommit({ appPath: yield* built(hash), commit }),
+        );
+        assert.strictEqual(error._tag, "PackagedCommitError", String(hash));
+      }
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("verifies a Mac release and refuses it as a test build", () =>
     Effect.gen(function* () {
       const appPath = yield* fixture({

@@ -20,6 +20,7 @@ import {
 } from "../../artifactViewerStore";
 import { cn } from "../../lib/utils";
 import { readProject, readThreadShell, useProject } from "../../state/entities";
+import { useRouteThreadRef } from "../../hooks/useRouteThreadRef";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { formatRelativeTimeLabel, formatShortTimestamp } from "../../timestampFormat";
 import { ArtifactThumbnail } from "../chat/ArtifactTile";
@@ -155,7 +156,11 @@ export function spaceFilePath(threadRef: ScopedThreadRef, relativePath: string):
 }
 
 /** Opens an output in the viewer; Markdown reports open in the files viewer, as their cards do. */
-function openSpaceOutput(output: SpaceOutput, panelRef: ScopedThreadRef | null) {
+function openSpaceOutput(
+  output: SpaceOutput,
+  panelRef: ScopedThreadRef | null,
+  viewerHost: ScopedThreadRef | null,
+) {
   const { item } = output;
   if (output.oldPinKey !== undefined)
     useArtifactViewerStore.getState().movePin(output.oldPinKey, item);
@@ -164,7 +169,7 @@ function openSpaceOutput(output: SpaceOutput, panelRef: ScopedThreadRef | null) 
     useRightPanelStore.getState().openFile(ref, spaceFilePath(ref, item.path));
     return;
   }
-  useArtifactViewerStore.getState().open(item);
+  useArtifactViewerStore.getState().open(viewerHost, item);
 }
 
 /** Under a list a scan limit may have left short. */
@@ -184,6 +189,7 @@ export function SpaceArtifactRows(props: {
   readonly limit?: number;
 }) {
   const gt = useGT();
+  const viewerHost = useRouteThreadRef();
   const [showAll, setShowAll] = useState(false);
   const { outputs, limit } = props;
   if (outputs.length === 0) {
@@ -202,7 +208,7 @@ export function SpaceArtifactRows(props: {
             type="button"
             className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-start hover:bg-muted/50"
             aria-label={gt("Open {name}", { name: artifactViewerItemName(output.item) })}
-            onClick={() => openSpaceOutput(output, props.threadRef ?? null)}
+            onClick={() => openSpaceOutput(output, props.threadRef ?? null, viewerHost)}
           >
             <span className="shrink-0 rounded-xs bg-muted px-1 font-medium text-3xs text-muted-foreground">
               {artifactViewerBadge(output.item)}
@@ -244,6 +250,7 @@ export function SpaceArtifactsStrip(props: {
   readonly threadRef?: ScopedThreadRef | null;
 }) {
   const gt = useGT();
+  const viewerHost = useRouteThreadRef();
   const { timestampFormat } = usePrimarySettings();
   const viewed = useArtifactViewerStore((state) => state.viewed);
   const [open, setOpen] = useState(true);
@@ -274,7 +281,7 @@ export function SpaceArtifactsStrip(props: {
                 type="button"
                 className="group/strip relative grid gap-1 rounded-xl border border-border/70 bg-card p-1.5 text-start hover:bg-muted/40"
                 aria-label={gt("Open {name}", { name: artifactViewerItemName(output.item) })}
-                onClick={() => openSpaceOutput(output, props.threadRef ?? null)}
+                onClick={() => openSpaceOutput(output, props.threadRef ?? null, viewerHost)}
               >
                 <ArtifactThumbnail item={output.item} width={128} height={64} />
                 {fresh ? (

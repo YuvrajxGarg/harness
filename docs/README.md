@@ -70,3 +70,5 @@ anything.
 - [03 · Release](./operations/03_release.md)
 - [04 · Observability](./operations/04_observability.md)
 - [05 · Relay observability](./operations/05_relay-observability.md)
+- [06 · Pulling a bad VZN release](./operations/06_vzn-release-rollback.md)
+- [07 · Releasing VZN](./operations/07_vzn-release.md)

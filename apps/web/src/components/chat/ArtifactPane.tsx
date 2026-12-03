@@ -195,7 +195,10 @@ function usePaneSource(item: ArtifactViewerItem, polling: boolean, reloadNonce: 
  * opens a box at that spot, and the comment goes to the item's thread as a steer message. Its pin
  * stays until the file changes, then the viewer reloads in place and the pin resolves.
  */
-export function ArtifactPane(props: { readonly item: ArtifactViewerItem }) {
+export function ArtifactPane(props: {
+  readonly item: ArtifactViewerItem;
+  readonly hostRef: ScopedThreadRef;
+}) {
   const gt = useGT();
   const { item } = props;
   const itemKey = artifactViewerItemKey(item);
@@ -224,7 +227,7 @@ export function ArtifactPane(props: { readonly item: ArtifactViewerItem }) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new revision of the file resolves the comments made on the old one
   useEffect(() => observeRevision(source.revision), [source.revision]);
 
-  const close = () => useArtifactViewerStore.getState().close();
+  const close = () => useArtifactViewerStore.getState().close(props.hostRef);
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     if (draft !== null) setDraft(null);

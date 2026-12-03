@@ -1,4 +1,4 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { injectHtmlRenderBootstrap } from "@t3tools/shared/htmlRender";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -75,7 +75,11 @@ vi.mock(import("~/components/vzn/artifacts/useArtifacts"), async (importOriginal
   };
 });
 
-import { type ArtifactViewerItem, useArtifactViewerStore } from "~/artifactViewerStore";
+import {
+  type ArtifactViewerItem,
+  selectOpenArtifact,
+  useArtifactViewerStore,
+} from "~/artifactViewerStore";
 
 import { ArtifactPane } from "./ArtifactPane";
 import { probeArtifactFrame } from "./artifactPinFrame";
@@ -104,14 +108,14 @@ function freshState(): Disposable {
       sent.length = 0;
       saved.version = 1;
       saved.content = "";
-      useArtifactViewerStore.setState({ item: null, pins: [] });
+      useArtifactViewerStore.setState({ itemByThreadKey: {}, pins: [] });
     },
   };
 }
 
 function Pane() {
-  const item = useArtifactViewerStore((state) => state.item);
-  return item === null ? null : <ArtifactPane item={item} />;
+  const item = useArtifactViewerStore((state) => selectOpenArtifact(state, threadRef));
+  return item === null ? null : <ArtifactPane item={item} hostRef={threadRef} />;
 }
 
 // Page script for the test only: it reports the pins the pin script drew, so the host can see
@@ -165,7 +169,10 @@ async function openRender(attachmentId: string, title: string, html: string) {
   pages.set(attachmentId, html);
   const container = document.createElement("div");
   container.style.cssText = "position:relative;width:900px;height:640px";
-  useArtifactViewerStore.setState({ item: renderItem(attachmentId, title), pins: [] });
+  useArtifactViewerStore.setState({
+    itemByThreadKey: { [scopedThreadKey(threadRef)]: renderItem(attachmentId, title) },
+    pins: [],
+  });
   const screen = await render(<Pane />, { container });
   return { screen, container, frame: await frameIn(container) };
 }
@@ -352,13 +359,15 @@ describe("ArtifactPane pins on HTML pages", () => {
     const container = document.createElement("div");
     container.style.cssText = "position:relative;width:900px;height:640px";
     useArtifactViewerStore.setState({
-      item: {
-        kind: "artifact",
-        threadRef,
-        projectId: "project",
-        artifactId: "plan",
-        title: "Plan",
-        type: "html",
+      itemByThreadKey: {
+        [scopedThreadKey(threadRef)]: {
+          kind: "artifact",
+          threadRef,
+          projectId: "project",
+          artifactId: "plan",
+          title: "Plan",
+          type: "html",
+        },
       },
       pins: [],
     });
@@ -395,13 +404,15 @@ describe("ArtifactPane pins on HTML pages", () => {
     const container = document.createElement("div");
     container.style.cssText = "position:relative;width:900px;height:640px";
     useArtifactViewerStore.setState({
-      item: {
-        kind: "artifact",
-        threadRef,
-        projectId: "project",
-        artifactId: "plan",
-        title: "Plan",
-        type: "html",
+      itemByThreadKey: {
+        [scopedThreadKey(threadRef)]: {
+          kind: "artifact",
+          threadRef,
+          projectId: "project",
+          artifactId: "plan",
+          title: "Plan",
+          type: "html",
+        },
       },
       pins: [],
     });

@@ -29,12 +29,15 @@ export interface StatusEntry {
 
 export interface StatusRow {
   readonly threadId: string;
-  readonly title: string;
+  /** Null when neither the thread nor its report names it, such as for a wrong thread ID. */
+  readonly title: string | null;
   readonly note: string | null;
   readonly section: StatusSection;
+  /** Where the thread stands now, or null when it is not known here. */
+  readonly lane: ThreadLane | null;
   /** The thread finished since, so the row strikes through. */
   readonly finished: boolean;
-  /** The thread is known in this project, so the row links to it; otherwise it is plain text. */
+  /** The thread is known in this project, so the row can open it. */
   readonly linked: boolean;
 }
 
@@ -79,7 +82,6 @@ type LiveShell = Parameters<typeof threadLane>[0] & Pick<EnvironmentThreadShell,
 export function statusRows(
   entries: ReadonlyArray<StatusEntry>,
   shells: ReadonlyMap<string, LiveShell>,
-  fallbackTitle: string,
 ): ReadonlyArray<StatusRow> {
   const seen = new Set<string>();
   const rows: StatusRow[] = [];
@@ -90,9 +92,10 @@ export function statusRows(
     const lane = shell === undefined ? null : threadLane(shell);
     rows.push({
       threadId: entry.threadId,
-      title: shell?.title.trim() || entry.title?.trim() || fallbackTitle,
+      title: shell?.title.trim() || entry.title?.trim() || null,
       note: entry.note?.trim() || null,
       section: entry.section ?? (lane === null ? "parked" : sectionOfLane(lane)),
+      lane,
       finished: lane === "finished",
       linked: shell !== undefined,
     });

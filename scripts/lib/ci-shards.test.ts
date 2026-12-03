@@ -2,6 +2,7 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
@@ -86,9 +87,9 @@ describe("CI shards", () => {
     const shards = matrix(block, "shard") ?? [];
     const count = shards.length;
     expect(count).toBeGreaterThan(1);
-    // The matrix, the job name and the --shard argument must agree, or a shard never runs.
+    // The matrix and the --shard argument must agree, or a shard never runs.
     expect(shards).toEqual(Array.from({ length: count }, (_, index) => String(index + 1)));
-    expect(block).toContain(`name: Test server (\${{ matrix.shard }}/${count})\n`);
+    expect(block).toContain("          SHARD: ${{ matrix.shard }}\n");
     expect(block).toContain(`run: vp test run --shard="$SHARD/${count}"\n`);
 
     const picked: string[] = [];
@@ -98,6 +99,23 @@ describe("CI shards", () => {
       picked.push(...files.map((file) => NodePath.relative(root, file).replaceAll("\\", "/")));
     }
     expect(picked.toSorted()).toEqual(await testFiles("apps/server"));
+  });
+
+  it("runs every web test project in exactly one job", () => {
+    const block = job("test-web-project");
+    const { scripts } = JSON.parse(
+      NodeFS.readFileSync(NodePath.join(root, "apps/web/package.json"), "utf8"),
+    );
+    const projects = [...scripts.test.matchAll(/ --project (\S+)/g)].map((match) => match[1]);
+    expect(projects.length).toBeGreaterThan(1);
+    // The next test checks that the same command finds every web test file.
+    expect(scripts.test).toBe(
+      `vp test run --passWithNoTests${projects.map((name) => ` --project ${name}`).join("")}`,
+    );
+    expect(matrix(block, "project")).toEqual(projects);
+    expect(block).toContain("        working-directory: apps/web\n        env:\n");
+    expect(block).toContain("          PROJECT: ${{ matrix.project }}\n");
+    expect(block).toContain('run: vp test run --project "$PROJECT"\n');
   });
 
   it("finds every test file with exactly one package's test command", async () => {
@@ -166,10 +184,71 @@ describe("CI shards", () => {
     expect(missed.map(({ name }) => name)).toEqual([]);
   });
 
-  it("keeps two pull requests under GitHub's 20 jobs at once", () => {
+  it("trims only pull requests into dev", () => {
+    const action = NodeFS.readFileSync(
+      NodePath.join(root, ".github/actions/ci-changes/action.yml"),
+      "utf8",
+    );
+    const script = action.split(/^ {6}run: \|\n/m)[1]!.replace(/^ {8}/gm, "");
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "vzn-ci-changes-"));
+    try {
+      // The script's own git and node calls, answered by stand-ins that print node's arguments.
+      NodeFS.writeFileSync(NodePath.join(dir, "git"), "#!/bin/sh\n", { mode: 0o755 });
+      NodeFS.writeFileSync(NodePath.join(dir, "node"), '#!/bin/sh\necho "$@"\n', { mode: 0o755 });
+      const run = (EVENT_NAME: string, BASE_REF: string) =>
+        NodeChildProcess.execFileSync("bash", ["-c", script], {
+          encoding: "utf8",
+          env: {
+            PATH: `${dir}:${process.env.PATH ?? ""}`,
+            RUNNER_TEMP: dir,
+            GITHUB_OUTPUT: NodePath.join(dir, "output"),
+            BEFORE_SHA: "abc",
+            EVENT_NAME,
+            BASE_REF,
+          },
+        });
+      expect(run("pull_request", "dev")).not.toContain("--full");
+      expect(run("pull_request", "main")).toContain("--full");
+      expect(run("push", "")).toContain("--full");
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // GitHub counts a skipped job as passed, so a light run must not use main's check names.
+  it("reports Test web and Test server only on a full run", () => {
+    const full = "(github.base_ref || github.ref_name) != 'dev'";
+    for (const id of ["test-web", "test-server"]) {
+      expect(job(id)).toContain(`    if: always() && ${full}\n`);
+      expect(job(id)).toMatch(
+        /^ {4}name: Test (web|server)\$\{\{ .* == 'dev' && ' \(main only\)' \|\| '' \}\}$/m,
+      );
+    }
+    for (const id of ["test-web-project", "test-server-shard"]) {
+      expect(job(id)).toContain(`    if: ${full}\n`);
+    }
+  });
+
+  // Branch protection requires these by name. A split job must never be able to report one.
+  it("keeps the required check names on jobs that cannot be split", () => {
+    const named = (name: string) => workflow.split(`\n    name: ${name}\n`).length - 1;
+    expect(named("Format, lint, knip, typecheck")).toBe(1);
+    expect(named("Test packages")).toBe(1);
+    expect(job("checks")).toContain("    name: Format, lint, knip, typecheck\n");
+    expect(job("test-packages")).toContain("    name: Test packages\n");
+    for (const id of ["checks", "test-packages", "test-web", "test-server"]) {
+      expect(job(id)).not.toContain("strategy:");
+    }
+    expect(job("test-packages-group")).toContain("    name: Test packages part\n");
+    expect(job("test-server-shard")).toContain("    name: Test server part\n");
+    expect(job("test-web-project")).toContain("    name: Test web part\n");
+  });
+
+  it("keeps a full run and a light run under GitHub's 20 jobs at once", () => {
     const parts = (id: string, key: string) => matrix(job(id), key)?.length ?? 0;
-    // Plus the checks and web jobs.
-    const jobs = parts("test-server-shard", "shard") + parts("test-packages-group", "group") + 2;
-    expect(jobs).toBeLessThanOrEqual(10);
+    // Plus the checks job.
+    const light = parts("test-packages-group", "group") + 1;
+    const full = light + parts("test-server-shard", "shard") + parts("test-web-project", "project");
+    expect(full + light).toBeLessThanOrEqual(20);
   });
 });

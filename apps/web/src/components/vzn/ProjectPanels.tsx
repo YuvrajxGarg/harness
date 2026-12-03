@@ -33,6 +33,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { canShareWithGuestAtom } from "../chat/guestShareAvailability";
 import type { ThreadActionMenuId } from "../threadActionMenu.logic";
 import { toastManager } from "../ui/toast";
+import { useRouteThreadRef } from "../../hooks/useRouteThreadRef";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
@@ -118,6 +119,7 @@ function ThreadRow({
   const { agents } = useAgentWorkspace();
   const { timestampFormat } = usePrimarySettings();
   const resolve = useResolveThread();
+  const viewerHost = useRouteThreadRef();
   const agent = agentForThread(thread, agents);
   const state = spaceThreadState(thread);
   const { icon: StateIcon, tone } = STATE_ICON[state];
@@ -158,7 +160,7 @@ function ThreadRow({
               className="mt-0.5 justify-self-start"
               onClick={(event) => {
                 event.stopPropagation();
-                useArtifactViewerStore.getState().open(output.item);
+                useArtifactViewerStore.getState().open(viewerHost, output.item);
               }}
             >
               <ArtifactThumbnail item={output.item} width={128} height={72} />
