@@ -47,6 +47,7 @@ import {
   getInitialServerConfig,
   isRpcClientError,
   request,
+  requestInSession,
 } from "../rpc/client.ts";
 import { repositoryCheckpointScopeIds } from "../state/threadRepositories.ts";
 
@@ -222,6 +223,8 @@ export interface InterruptThreadTurnInput extends ThreadCommandInput {
 export interface RespondToThreadApprovalInput extends ThreadCommandInput {
   readonly requestId: RuntimeRequestId;
   readonly decision: ProviderApprovalDecision;
+  /** `approvalRevision` of the approval the person was looking at. */
+  readonly shownRevision?: string;
   readonly feedback?: string;
 }
 
@@ -1042,14 +1045,51 @@ export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThrea
   });
 });
 
+const ANSWER_CONNECTION_CHECK_TIMEOUT = "5 seconds";
+
+/**
+ * Sends an answer only over a connection that just replied. A frame written to a socket that went
+ * quiet can arrive once the network is back, long after the person gave up on it.
+ */
+const dispatchAnswer = Effect.fn("EnvironmentCommands.dispatchAnswer")(function* (
+  command: Extract<OrchestrationV2Command, { type: "runtime-request.respond" }>,
+) {
+  const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+  const session = yield* SubscriptionRef.get(supervisor.session);
+  const replied = Option.isSome(session)
+    ? yield* session.value.probe.pipe(
+        Effect.timeout(ANSWER_CONNECTION_CHECK_TIMEOUT),
+        Effect.exit,
+        Effect.map(Exit.isSuccess),
+      )
+    : false;
+  if (Option.isNone(session) || !replied) {
+    return yield* new EnvironmentRpcUnavailableError({
+      environmentId: supervisor.target.environmentId,
+      ...translatableMessage(
+        msg(
+          "Your answer was not sent because {host} is not responding. It will not be sent later. Answer again once you are connected.",
+          { host: supervisor.target.label },
+        ),
+      ),
+    });
+  }
+  return yield* requestInSession(
+    session.value,
+    ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
+    command,
+  );
+});
+
 export const respondToThreadApproval = Effect.fn("EnvironmentCommands.respondToThreadApproval")(
   function* (input: RespondToThreadApprovalInput) {
-    return yield* dispatch({
+    return yield* dispatchAnswer({
       type: "runtime-request.respond",
       commandId: yield* allocateCommandId(input),
       threadId: input.threadId,
       requestId: input.requestId,
       decision: input.decision,
+      ...(input.shownRevision === undefined ? {} : { shownRevision: input.shownRevision }),
       ...(input.feedback === undefined ? {} : { feedback: input.feedback }),
     });
   },
@@ -1057,7 +1097,7 @@ export const respondToThreadApproval = Effect.fn("EnvironmentCommands.respondToT
 
 export const respondToThreadUserInput = Effect.fn("EnvironmentCommands.respondToThreadUserInput")(
   function* (input: RespondToThreadUserInputInput) {
-    return yield* dispatch({
+    return yield* dispatchAnswer({
       type: "runtime-request.respond",
       commandId: yield* allocateCommandId(input),
       threadId: input.threadId,

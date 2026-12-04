@@ -9,6 +9,7 @@ import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
 import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import { ModThemeHost } from "../components/vzn/mods/ModThemeHost";
+import { RequestLinkNotice } from "../components/vzn/phone/RequestLinkNotice";
 import { VoicePopupHost } from "../components/vzn/VoicePopupHost";
 import { WhatsNewHost } from "../components/vzn/whatsNew/WhatsNewHost";
 
@@ -18,7 +19,10 @@ function ChatRouteLayout() {
   return (
     <>
       {shownTarget?.kind === "server" && !modalOpen ? (
-        <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
+        <>
+          <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
+          <RequestLinkNotice environmentId={shownTarget.threadRef.environmentId} />
+        </>
       ) : null}
       {shownTarget ? (
         <ThreadRouteView target={shownTarget} background={modalOpen} />

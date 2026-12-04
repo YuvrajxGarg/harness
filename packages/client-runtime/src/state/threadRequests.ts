@@ -67,6 +67,21 @@ export interface ThreadPendingApproval {
   readonly supportsFeedback?: boolean;
 }
 
+export type ClosedRequestOutcome = "approved" | "denied" | "answered" | "expired" | "gone";
+
+/** How a request that was once shown ended, or null while it is still pending. */
+export function closedRequestOutcome(
+  requests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
+  requestId: string,
+): ClosedRequestOutcome | null {
+  const request = requests.find((candidate) => candidate.id === requestId);
+  if (request === undefined) return "gone";
+  if (request.status === "pending") return null;
+  if (request.status === "expired" || request.status === "cancelled") return "expired";
+  if (request.kind === "user_input" || request.decision === undefined) return "answered";
+  return request.decision === "decline" || request.decision === "cancel" ? "denied" : "approved";
+}
+
 export interface ApprovalTextPart {
   readonly text: string;
   /** Set when `text` names a character a screen would not draw. */

@@ -98,6 +98,7 @@ import {
   isRealCardTap,
 } from "@t3tools/shared/cardTapTargets";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import { approvalRevision } from "@t3tools/shared/approvalRevision";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { quoteDelegatedResult } from "./delegatedResultText.ts";
@@ -249,6 +250,30 @@ import * as ServerSettings from "../serverSettings.ts";
 const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
 );
+
+/** The approval as a client shows it, or null when the request is not an approval. */
+function runtimeRequestRevision(
+  request: OrchestrationV2RuntimeRequest,
+  item: OrchestrationV2TurnItem | undefined,
+): string | null {
+  if (
+    request.kind === "user_input" ||
+    request.kind === "auth_refresh" ||
+    request.kind === "dynamic_tool_call"
+  )
+    return null;
+  const approval = item?.type === "approval_request" ? item : undefined;
+  return approvalRevision({
+    requestId: request.id,
+    requestKind: request.kind,
+    createdAt: DateTime.formatIso(request.createdAt),
+    detail: approval?.prompt,
+    reason: approval?.reason,
+    appName: approval?.appName,
+    pushHooks: approval?.pushHooks,
+    options: approval?.options,
+  });
+}
 
 export class OrchestratorDispatchError extends Schema.TaggedError<OrchestratorDispatchError>()(
   "OrchestratorDispatchError",
@@ -11884,14 +11909,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: `Runtime request ${command.requestId} was not found.`,
+          cause: "This request no longer exists, so your answer was not used.",
         });
       }
       if (runtimeRequest.status !== "pending") {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: `Runtime request ${command.requestId} is ${runtimeRequest.status}.`,
+          cause:
+            runtimeRequest.status === "resolved"
+              ? "This request was already answered, so your answer was not used."
+              : runtimeRequest.status === "expired"
+                ? "This request expired, so your answer was not used."
+                : "This request was cancelled, so your answer was not used.",
         });
       }
       if (runtimeRequest.responseCapability.type === "not_resumable") {
@@ -11899,6 +11929,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           commandId: command.commandId,
           commandType: command.type,
           cause: runtimeRequest.responseCapability.reason,
+        });
+      }
+      if (
+        command.shownRevision !== undefined &&
+        command.shownRevision !== runtimeRequestRevision(runtimeRequest, context.item)
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "This request changed after you saw it, so your answer was not used.",
         });
       }
       if (runtimeRequest.kind === "user_input") {

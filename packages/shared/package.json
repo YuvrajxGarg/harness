@@ -75,6 +75,10 @@
       "types": "./src/advertisedEndpoint.ts",
       "import": "./src/advertisedEndpoint.ts"
     },
+    "./approvalRevision": {
+      "types": "./src/approvalRevision.ts",
+      "import": "./src/approvalRevision.ts"
+    },
     "./agentAwareness": {
       "types": "./src/agentAwareness.ts",
       "import": "./src/agentAwareness.ts"

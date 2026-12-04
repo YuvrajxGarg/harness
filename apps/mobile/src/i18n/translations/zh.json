@@ -5695,5 +5695,6 @@
   "99451a5d2d40440f": "已由 {by} 撤回。",
   "3ee30a50b70fffab": "已由 {by} 撤回：{reason}",
   "201490988858b511": "已由 {by} 撤回",
-  "46d614fa7b4bf1e5": "工作流运行"
+  "46d614fa7b4bf1e5": "工作流运行",
+  "85c38c10765fbe3b": "Your answer was not sent because {host} is not responding. It will not be sent later. Answer again once you are connected."
 }

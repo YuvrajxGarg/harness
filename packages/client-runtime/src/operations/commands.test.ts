@@ -11,6 +11,7 @@ import {
   ProviderInstanceId,
   ProviderDriverKind,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
   WS_METHODS,
@@ -48,6 +49,8 @@ import {
   interruptThreadTurn,
   promoteQueuedRun,
   revertThreadCheckpoint,
+  respondToThreadApproval,
+  respondToThreadUserInput,
   resumeThreadQueue,
   startThreadTurn,
 } from "./commands.ts";
@@ -169,6 +172,76 @@ describe("V2 environment commands", () => {
       ]);
     }).pipe(Effect.provide(layerTestRandom)),
   );
+
+  describe("answering a request", () => {
+    const threadId = ThreadId.make("thread-1");
+    const requestId = RuntimeRequestId.make("request-1");
+    const answers = {
+      approval: respondToThreadApproval({
+        commandId: CommandId.make("answer"),
+        threadId,
+        requestId,
+        decision: "accept",
+        shownRevision: "as shown",
+      }),
+      question: respondToThreadUserInput({
+        commandId: CommandId.make("answer"),
+        threadId,
+        requestId,
+        answers: { color: "Blue" },
+      }),
+    };
+
+    it.effect.each(["approval", "question"] as const)(
+      "sends the %s answer over a connection that replies",
+      (kind) =>
+        Effect.gen(function* () {
+          const commands: OrchestrationV2Command[] = [];
+          const supervisor = yield* makeSupervisor({ commands, projects: [] });
+          yield* answers[kind].pipe(
+            Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+          );
+          expect(commands).toEqual([
+            {
+              type: "runtime-request.respond",
+              commandId: "answer",
+              threadId,
+              requestId,
+              ...(kind === "approval"
+                ? { decision: "accept", shownRevision: "as shown" }
+                : { answers: { color: "Blue" } }),
+            },
+          ]);
+        }).pipe(Effect.provide(layerTestRandom)),
+    );
+
+    it.effect.each([
+      ["approval", "gone"],
+      ["approval", "silent"],
+      ["question", "gone"],
+      ["question", "silent"],
+    ] as const)("never sends the %s answer later when the connection is %s", ([kind, connection]) =>
+      Effect.gen(function* () {
+        const commands: OrchestrationV2Command[] = [];
+        const supervisor = yield* makeSupervisor({ commands, projects: [] });
+        const healthy = Option.getOrThrow(yield* SubscriptionRef.get(supervisor.session));
+        yield* SubscriptionRef.set(
+          supervisor.session,
+          connection === "gone" ? Option.none() : Option.some({ ...healthy, probe: Effect.never }),
+        );
+        const answer = yield* answers[kind].pipe(
+          Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+          Effect.flip,
+          Effect.forkScoped({ startImmediately: true }),
+        );
+        yield* TestClock.adjust("5 seconds");
+        expect((yield* Fiber.join(answer)).message).toContain("It will not be sent later.");
+        yield* SubscriptionRef.set(supervisor.session, Option.some(healthy));
+        yield* TestClock.adjust("10 minutes");
+        expect(commands).toEqual([]);
+      }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerTestRandom, TestClock.layer()))),
+    );
+  });
 
   it.effect("preserves caller command ids for idempotent V2 commands", () =>
     Effect.gen(function* () {

@@ -116,6 +116,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
       }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );
 
+  it.effect("counts a session as signed in until it is revoked or expires", () =>
+    Effect.gen(function* () {
+      const sessions = yield* SessionStore.SessionStore;
+      const owner = yield* sessions.issue({ subject: "owner" });
+      const revoked = yield* sessions.issue({ subject: "phone" });
+      const signedOutByOwner = yield* sessions.issue({ subject: "phone" });
+      const short = yield* sessions.issue({ subject: "phone", ttl: Duration.minutes(1) });
+      expect(yield* sessions.isSignedIn(revoked.sessionId)).toBe(true);
+      yield* sessions.revoke(revoked.sessionId);
+      expect(yield* sessions.isSignedIn(revoked.sessionId)).toBe(false);
+      expect(yield* sessions.isSignedIn(short.sessionId)).toBe(true);
+      yield* TestClock.adjust("2 minutes");
+      expect(yield* sessions.isSignedIn(short.sessionId)).toBe(false);
+      yield* sessions.revokeAllExcept(owner.sessionId);
+      expect(yield* sessions.isSignedIn(signedOutByOwner.sessionId)).toBe(false);
+      expect(yield* sessions.isSignedIn(owner.sessionId)).toBe(true);
+    }).pipe(Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
+  );
+
   it.effect("expires a connected session at its credential deadline", () =>
     Effect.gen(function* () {
       const sessions = yield* SessionStore.SessionStore;

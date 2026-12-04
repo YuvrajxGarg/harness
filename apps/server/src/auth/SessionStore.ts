@@ -465,6 +465,10 @@ export class SessionStore extends Context.Service<
       SessionCredentialInternalError
     >;
     readonly streamChanges: Stream.Stream<SessionCredentialChange>;
+    /** Whether the session exists and is neither revoked nor expired. */
+    readonly isSignedIn: (
+      sessionId: AuthSessionId,
+    ) => Effect.Effect<boolean, SessionCredentialVerificationError>;
     /** Completes when a live socket's session is revoked or expires without a renewal for its DPoP key. */
     readonly awaitInvalidation: (
       sessionId: AuthSessionId,
@@ -1155,6 +1159,22 @@ const make = Effect.gen(function* () {
     } satisfies VerifiedWebSocketTicket;
   });
 
+  const isSignedIn: SessionStore["Service"]["isSignedIn"] = Effect.fn("SessionStore.isSignedIn")(
+    function* (sessionId) {
+      const row = yield* authSessions.getById({ sessionId });
+      const now = yield* DateTime.now;
+      return (
+        Option.isSome(row) &&
+        row.value.revokedAt === null &&
+        row.value.expiresAt.epochMilliseconds > now.epochMilliseconds
+      );
+    },
+    (effect, sessionId) =>
+      effect.pipe(
+        Effect.mapError((cause) => new SessionCredentialVerificationError({ sessionId, cause })),
+      ),
+  );
+
   const listActive: SessionStore["Service"]["listActive"] = Effect.fn("SessionStore.listActive")(
     function* () {
       const now = yield* DateTime.now;
@@ -1348,6 +1368,7 @@ const make = Effect.gen(function* () {
     issueWebSocketToken,
     verifyWebSocketToken,
     listActive,
+    isSignedIn,
     awaitInvalidation,
     get streamChanges() {
       return Stream.fromPubSub(changesPubSub);

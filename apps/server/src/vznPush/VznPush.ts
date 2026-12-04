@@ -1,7 +1,9 @@
 import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.ts";
 import {
+  type AuthSessionId,
   type EnvironmentId,
   isListedThreadLineage,
+  type RuntimeRequestId,
   type ThreadId,
   type VznPushMessage,
   type VznPushStatus,
@@ -21,6 +23,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -45,17 +48,26 @@ const REPEAT_ALERT_MS = 60_000;
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 interface StoredDevice extends VznPushSubscription {
+  /** The sign-in that turned alerts on. Absent on devices saved before alerts were tied to one. */
+  readonly sessionId?: AuthSessionId;
   readonly label: string;
   readonly createdAt: string;
 }
 
 type AlertPhase = "waiting_for_approval" | "waiting_for_input" | "completed" | "failed";
 
-const ALERT_COPY: Record<AlertPhase, string> = {
-  waiting_for_approval: "Needs your approval",
-  waiting_for_input: "Has a question for you",
-  completed: "Finished",
-  failed: "Failed",
+// Shown on a locked screen, so it never names the chat, the project or the command.
+const ALERT_COPY: Record<AlertPhase, { readonly title: string; readonly body: string }> = {
+  waiting_for_approval: {
+    title: "Your crew needs your OK",
+    body: "Unlock to see what and answer.",
+  },
+  waiting_for_input: {
+    title: "Your crew has a question",
+    body: "Unlock to read it and answer.",
+  },
+  completed: { title: "Your crew finished", body: "Unlock to see the result." },
+  failed: { title: "Your crew hit a problem", body: "Unlock to see what happened." },
 };
 
 /** Whether moving between two phases is worth buzzing a phone for. */
@@ -94,14 +106,21 @@ export function finishAlertAllowed(
 export function threadPushMessage(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  readonly threadTitle: string;
-  readonly projectTitle: string;
   readonly phase: AlertPhase;
+  /** The request the alert is about, so opening it later can say it was already answered. */
+  readonly request: { readonly threadId: ThreadId; readonly requestId: RuntimeRequestId } | null;
 }): VznPushMessage {
+  const path = `/${encodeURIComponent(input.environmentId)}/${encodeURIComponent(input.threadId)}`;
+  const search =
+    input.request === null
+      ? ""
+      : `?${new URLSearchParams({
+          request: input.request.requestId,
+          requestThread: input.request.threadId,
+        }).toString()}`;
   return {
-    title: input.threadTitle,
-    body: `${ALERT_COPY[input.phase]} · ${input.projectTitle}`,
-    url: `/${encodeURIComponent(input.environmentId)}/${encodeURIComponent(input.threadId)}`,
+    ...ALERT_COPY[input.phase],
+    url: `${path}${search}`,
     tag: `thread:${input.threadId}`,
   };
 }
@@ -112,6 +131,7 @@ export class VznPush extends Context.Service<
     readonly status: Effect.Effect<VznPushStatus, VznPushError>;
     readonly subscribe: (
       input: VznPushSubscribeInput,
+      sessionId: AuthSessionId,
     ) => Effect.Effect<VznPushStatus, VznPushError>;
     readonly unsubscribe: (endpoint: string) => Effect.Effect<VznPushStatus, VznPushError>;
     readonly test: (endpoint: string) => Effect.Effect<void, VznPushError>;
@@ -121,6 +141,7 @@ export class VznPush extends Context.Service<
 
 const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
+  const sessions = yield* SessionStore.SessionStore;
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projects = yield* ProjectService.ProjectService;
@@ -131,10 +152,15 @@ const make = Effect.gen(function* () {
   // phase back and re-send the same approval alert each time.
   const waitingChildren = new Map<
     ThreadId,
-    { readonly parentId: ThreadId; readonly phase: string }
+    {
+      readonly parentId: ThreadId;
+      readonly phase: string;
+      readonly requestId: RuntimeRequestId;
+    }
   >();
   const finishedRunByThread = new Map<ThreadId, string>();
-  const lastAlertByThread = new Map<ThreadId, { readonly body: string; readonly atMs: number }>();
+  const lastAlertByThread = new Map<ThreadId, { readonly key: string; readonly atMs: number }>();
+  const alertedRequestByThread = new Map<ThreadId, RuntimeRequestId>();
 
   const fail = (message: string) => (cause: unknown) =>
     new VznPushError({
@@ -174,10 +200,26 @@ const make = Effect.gen(function* () {
         Effect.tap((devices) => writeJson(SUBSCRIPTIONS_SECRET, devices)),
       ),
     );
+  // The sign-in is read each time, not only on a revocation event: the CLI can revoke from another
+  // process. A device with no sign-in cannot be shown to be allowed, so it goes too.
+  const signedInDevices = lock
+    .withPermits(1)(
+      Effect.gen(function* () {
+        const devices = yield* readDevices;
+        const kept = yield* Effect.filter(devices, (device) =>
+          device.sessionId === undefined
+            ? Effect.succeed(false)
+            : sessions.isSignedIn(device.sessionId),
+        );
+        if (kept.length < devices.length) yield* writeJson(SUBSCRIPTIONS_SECRET, kept);
+        return kept;
+      }),
+    )
+    .pipe(Effect.mapError(fail("Could not check which phones are signed in")));
 
   const status = Effect.gen(function* () {
     const keys = yield* vapidKeys;
-    const devices = yield* readDevices;
+    const devices = yield* signedInDevices;
     return {
       publicKey: keys.publicKey,
       devices: devices.map(({ endpoint, label, createdAt }) => ({ endpoint, label, createdAt })),
@@ -225,7 +267,13 @@ const make = Effect.gen(function* () {
   });
 
   const broadcast = Effect.fn("VznPush.broadcast")(function* (message: VznPushMessage) {
-    const devices = yield* readDevices.pipe(Effect.orElseSucceed(() => []));
+    const devices = yield* signedInDevices.pipe(
+      Effect.catch((error) =>
+        Effect.logWarning("phone notification not sent", { reason: error.message }).pipe(
+          Effect.as([] as ReadonlyArray<StoredDevice>),
+        ),
+      ),
+    );
     yield* Effect.forEach(
       devices,
       (device) =>
@@ -273,13 +321,16 @@ const make = Effect.gen(function* () {
             shell.pendingRuntimeRequest.kind === "user_input"
               ? "waiting_for_input"
               : "waiting_for_approval",
+          requestId: shell.pendingRuntimeRequest.id,
         });
       } else {
         waitingChildren.delete(shell.id);
       }
     }
-    const childWaits =
-      [...waitingChildren.values()].find((child) => child.parentId === thread.id)?.phase ?? null;
+    const [waitingChildId, waitingChild] = [...waitingChildren].find(
+      ([, child]) => child.parentId === thread.id,
+    ) ?? [null, null];
+    const childWaits = waitingChild?.phase ?? null;
     const project = yield* projects.getById(thread.projectId);
     if (Option.isNone(project)) return;
     const environmentId = yield* serverEnvironment.getEnvironmentId;
@@ -293,7 +344,26 @@ const make = Effect.gen(function* () {
     if (!run.backgroundWake && run.id !== null && finishedRunByThread.get(thread.id) !== run.id) {
       if (phase === "starting" || phase === "running") finishedRunByThread.delete(thread.id);
     }
-    const alert = pushAlertFor(previous, phase);
+    const request =
+      waitingChildId !== null
+        ? { threadId: waitingChildId, requestId: waitingChild.requestId }
+        : thread.pendingRuntimeRequest != null
+          ? { threadId: thread.id, requestId: thread.pendingRuntimeRequest.id }
+          : null;
+    // A secret or link card is a turn item; only runtime requests can be looked up later.
+    const linkedRequest =
+      waitingChildId === null && thread.pendingRuntimeRequest?.userOnly === true ? null : request;
+    // A second request with no pause between them is a new thing to answer.
+    const alert = pushAlertFor(
+      (phase === "waiting_for_approval" || phase === "waiting_for_input") &&
+        request !== null &&
+        alertedRequestByThread.get(thread.id) !== request.requestId
+        ? undefined
+        : previous,
+      phase,
+    );
+    if (request === null) alertedRequestByThread.delete(thread.id);
+    else alertedRequestByThread.set(thread.id, request.requestId);
     if (alert === null) return;
     if (alert === "completed" || alert === "failed") {
       if (!finishAlertAllowed(finishedRunByThread.get(thread.id), run)) return;
@@ -304,23 +374,27 @@ const make = Effect.gen(function* () {
     const message = threadPushMessage({
       environmentId,
       threadId: thread.id,
-      threadTitle: thread.title,
-      projectTitle: project.value.title,
       phase: alert,
+      request:
+        alert === "waiting_for_approval" || alert === "waiting_for_input" ? linkedRequest : null,
     });
     const last = lastAlertByThread.get(thread.id);
-    if (last && last.body === message.body && nowMs - last.atMs < REPEAT_ALERT_MS) return;
-    lastAlertByThread.set(thread.id, { body: message.body, atMs: nowMs });
+    const alertKey = `${alert}:${message.url}`;
+    if (last && last.key === alertKey && nowMs - last.atMs < REPEAT_ALERT_MS) return;
+    lastAlertByThread.set(thread.id, { key: alertKey, atMs: nowMs });
     yield* broadcast(message);
   });
 
   return VznPush.of({
     status,
-    subscribe: Effect.fn("VznPush.subscribe")(function* (input: VznPushSubscribeInput) {
+    subscribe: Effect.fn("VznPush.subscribe")(function* (
+      input: VznPushSubscribeInput,
+      sessionId: AuthSessionId,
+    ) {
       const createdAt = DateTime.formatIso(yield* DateTime.now);
       yield* updateDevices((devices) =>
         [
-          { ...input.subscription, label: input.label.trim() || "Phone", createdAt },
+          { ...input.subscription, label: input.label.trim() || "Phone", createdAt, sessionId },
           ...devices.filter((device) => device.endpoint !== input.subscription.endpoint),
         ].slice(0, MAX_DEVICES),
       );
@@ -331,7 +405,7 @@ const make = Effect.gen(function* () {
       return yield* status;
     }),
     test: Effect.fn("VznPush.test")(function* (endpoint: string) {
-      const device = (yield* readDevices).find((d) => d.endpoint === endpoint);
+      const device = (yield* signedInDevices).find((d) => d.endpoint === endpoint);
       if (!device) {
         return yield* new VznPushError({ message: "Turn on notifications on this phone first." });
       }
@@ -343,6 +417,18 @@ const make = Effect.gen(function* () {
       });
     }),
     start: Effect.fn("VznPush.start")(function* () {
+      const forgetSignedOut = signedInDevices.pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("signed-out phones not cleared", { reason: error.message }),
+        ),
+      );
+      yield* forkParked(
+        Stream.runForEach(
+          sessions.streamChanges.pipe(Stream.filter((change) => change.type === "clientRemoved")),
+          () => forgetSignedOut,
+        ),
+      );
+      yield* Effect.forkScoped(forgetSignedOut);
       yield* forkParked(
         Stream.runForEach(threads.streamDomainEvents, (event) =>
           shouldPublishAgentAwarenessEvent(event)
