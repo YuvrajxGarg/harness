@@ -41,6 +41,27 @@ describe("JPEG screenshot dimensions", () => {
   });
 });
 
+describe("timeout reasons", () => {
+  // Processor time, so a busy machine does not matter. Quadratic time is far over the limit.
+  it("reads a huge call log in time that grows with its length", () => {
+    const cause = new Error(
+      `Timeout\n    - element is not stable\n    - <x${"\u001b]".repeat(100_000)}> covers it\n    - \u001b[2melement is not enabled\u001b[22m`,
+    );
+    cause.name = "TimeoutError";
+    const start = process.threadCpuUsage();
+    const error = ServerBrowserPage.toOperationError(cause);
+    const used = process.threadCpuUsage(start);
+    expect(used.user + used.system).toBeLessThan(5_000_000);
+    expect(error.message).toBe("Timeout Playwright last saw: element is not enabled.");
+  });
+
+  it("limits the reason's length", () => {
+    const cause = new Error(`Timeout\n    - element is ${"x".repeat(1_000)}`);
+    cause.name = "TimeoutError";
+    expect(ServerBrowserPage.toOperationError(cause).message.length).toBeLessThan(250);
+  });
+});
+
 describe("snapshot deadline diagnostics", () => {
   const never = () => new Promise<never>(() => {});
   const stalledSnapshot = async (options: {

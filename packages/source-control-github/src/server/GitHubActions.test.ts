@@ -227,6 +227,19 @@ describe("hostile text", () => {
     expect(await finishesInWorker(kind, text)).toBe(true);
   });
 
+  // Processor time, so a busy machine does not matter.
+  it("reads job names of many marks in time that grows with their length", () => {
+    const jobs = Array.from({ length: 10_000 }, (_, index) => ({
+      id: index + 1,
+      name: `${"(".repeat(1_199)}x`,
+    }));
+    const raw = JSON.stringify({ total_count: jobs.length, jobs });
+    const start = process.threadCpuUsage();
+    assert.isTrue(Result.isSuccess(decodeJobs(raw, "")));
+    const used = process.threadCpuUsage(start);
+    assert.isBelow(used.user + used.system, 5_000_000);
+  });
+
   it("still removes whole sequences", () => {
     const line = `${ESC}]8;;https://x.example\u0007link${ESC}]8;;${ESC}\\ ${ESC}[1;31mred${ESC}[0m \u009b2Kok`;
     expect(failureLines(line).lines).toEqual(["link red ok"]);

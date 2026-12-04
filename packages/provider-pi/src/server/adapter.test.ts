@@ -788,6 +788,33 @@ describe("PiAdapterV2", () => {
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
+  // Processor time, so a busy machine does not matter. Quadratic time is far over the limit.
+  it.effect("cleans many long extension statuses in time that grows with their length", () =>
+    Effect.gen(function* () {
+      const fake = yield* makeFakePi;
+      const { runtime, takeEvent } = yield* openRuntime(fake);
+      const start = process.threadCpuUsage();
+      for (let index = 0; index < 400; index++) {
+        yield* fake.emit({
+          type: "extension_ui_request",
+          method: "setStatus",
+          statusKey: "long",
+          statusText: `${index} ${"\u001b]".repeat(8_000)}`,
+        });
+      }
+      yield* fake.emit({
+        type: "extension_ui_request",
+        id: "status-barrier",
+        method: "input",
+        title: "Continue?",
+      });
+      yield* takeEvent((event) => event.type === "runtime_request.updated");
+      const used = process.threadCpuUsage(start);
+      assert.isBelow(used.user + used.system, 10_000_000);
+      assert.equal(runtime.providerSession.extensionStatuses?.[0]?.text.length, 4096);
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
   it.effect("publishes extension status while native work awaits adoption", () =>
     Effect.gen(function* () {
       const fake = yield* makeFakePi;

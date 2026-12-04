@@ -7,6 +7,7 @@ import {
   type ServerProviderUpdatedPayload,
   type ServerProviderUpdateState,
 } from "@t3tools/contracts";
+import { stripTerminalSequences } from "@t3tools/shared/stripTerminalSequences";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -21,7 +22,6 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import * as NodeUtil from "node:util";
 
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
@@ -212,7 +212,7 @@ export function toProgressLine(line: string): string | null {
   if (/\x1b(?:\[[0-9]*)?$/.test(line)) {
     return null;
   }
-  const text = NodeUtil.stripVTControlCharacters(line).replace(/\s+/g, " ").trim();
+  const text = stripTerminalSequences(line).replace(/\s+/g, " ").trim();
   if (text.length === 0) {
     return null;
   }
