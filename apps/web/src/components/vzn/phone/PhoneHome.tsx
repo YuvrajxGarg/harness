@@ -4,8 +4,8 @@ import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { type EnvironmentId, isListedThreadLineage } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
-import { T, useGT, Var } from "gt-react";
-import { BellIcon, ChevronRightIcon, PenSquareIcon } from "lucide-react";
+import { T, useGT, useMessages, Var } from "gt-react";
+import { BellIcon, ChevronRightIcon, PauseIcon, PenSquareIcon, PlayIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { cn } from "../../../lib/utils";
@@ -20,9 +20,12 @@ import { Button } from "../../ui/button";
 import { SidebarInset } from "../../ui/sidebar";
 import { AgentFace } from "../AgentFace";
 import { agentForThread, agentState, taskTitle, threadsByAgent, type VznAgent } from "../agents";
+import { PAUSE_REASON_TEXT } from "../host/hostModel";
+import { useHostControls } from "../host/useHostControls";
 import { useSpaceActions, useSpaceEntries } from "../SpaceParts";
 import { useVznAgents } from "../useAgentWorkspace";
 import { type CardSlot, nextCardOrder } from "./cardOrder";
+import { PhoneHostPanel } from "./PhoneHostPanel";
 import { PhoneRequestCard } from "./PhoneRequestCard";
 import { currentPushSubscription, webPushSupport } from "./phonePush";
 
@@ -49,6 +52,9 @@ function greeting(gt: ReturnType<typeof useGT>) {
 export function PhoneHome({ onNewChat }: { readonly onNewChat: () => void }) {
   const gt = useGT();
   const host = usePrimaryEnvironment();
+  const m = useMessages();
+  const workEnvironmentId = useWorkEnvironmentId();
+  const controls = useHostControls(workEnvironmentId);
   const projects = useProjects();
   const allThreads = useVisibleThreadShells();
   const { agents } = useVznAgents();
@@ -85,7 +91,20 @@ export function PhoneHome({ onNewChat }: { readonly onNewChat: () => void }) {
         !thread.hasPendingUserInput,
     )
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const busy = new Set([...cards, ...working].map((thread) => thread.id));
+  // Pause and resume are offered for the computer whose status the panel shows.
+  const onThisComputer = (thread: EnvironmentThreadShell) =>
+    controls.status !== null && thread.environmentId === workEnvironmentId;
+  const pausedById = new Map(
+    (controls.guards?.pausedThreads ?? []).map((paused) => [paused.threadId, paused]),
+  );
+  const paused = threads.filter(
+    (thread) =>
+      onThisComputer(thread) &&
+      pausedById.has(thread.id) &&
+      !cards.includes(thread) &&
+      !working.includes(thread),
+  );
+  const busy = new Set([...cards, ...working, ...paused].map((thread) => thread.id));
   const recent = threads
     .filter((thread) => !busy.has(thread.id))
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -132,6 +151,8 @@ export function PhoneHome({ onNewChat }: { readonly onNewChat: () => void }) {
           </p>
         </section>
 
+        <PhoneHostPanel host={controls} working={working.filter(onThisComputer).length} />
+
         {agents.length > 0 ? (
           <PhoneCrewStrip
             agents={agents}
@@ -166,7 +187,46 @@ export function PhoneHome({ onNewChat }: { readonly onNewChat: () => void }) {
 
         {working.length > 0 ? (
           <PhoneSection title={gt("Working")} count={working.length}>
-            <ThreadList threads={working} agents={agents} projectByKey={projectByKey} live />
+            <ThreadList
+              threads={working}
+              agents={agents}
+              projectByKey={projectByKey}
+              live
+              renderAction={(thread) =>
+                onThisComputer(thread) ? (
+                  <RowButton
+                    label={gt("Pause {task}", { task: taskTitle(thread) })}
+                    disabled={!controls.canAct}
+                    onClick={() => void controls.pause(thread.id)}
+                  >
+                    <PauseIcon />
+                  </RowButton>
+                ) : null
+              }
+            />
+          </PhoneSection>
+        ) : null}
+
+        {paused.length > 0 ? (
+          <PhoneSection title={gt("Paused")} count={paused.length}>
+            <ThreadList
+              threads={paused}
+              agents={agents}
+              projectByKey={projectByKey}
+              detail={(thread) => {
+                const reason = pausedById.get(thread.id)?.reason;
+                return reason === undefined ? null : m(PAUSE_REASON_TEXT[reason]);
+              }}
+              renderAction={(thread) => (
+                <RowButton
+                  label={gt("Resume {task}", { task: taskTitle(thread) })}
+                  disabled={!controls.canAct}
+                  onClick={() => void controls.resume(thread.id)}
+                >
+                  <PlayIcon />
+                </RowButton>
+              )}
+            />
           </PhoneSection>
         ) : null}
 
@@ -432,27 +492,62 @@ function ThreadAvatar({
   );
 }
 
+function RowButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly onClick: () => void;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <Button
+      variant="outline"
+      size="icon-lg"
+      className="me-2.5"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+}
+
 function ThreadList({
   threads,
   agents,
   projectByKey,
   live = false,
+  detail,
+  renderAction,
 }: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly agents: ReadonlyArray<VznAgent>;
   readonly projectByKey: ProjectLookup;
   readonly live?: boolean;
+  /** Replaces the Space name under a title. */
+  readonly detail?: (thread: EnvironmentThreadShell) => string | null;
+  /** A control beside the row, outside its link. */
+  readonly renderAction?: (thread: EnvironmentThreadShell) => React.ReactNode;
 }) {
   return (
     <ul className="overflow-hidden rounded-2xl border border-border/70 bg-card">
       {threads.map((thread) => {
         const project = projectByKey.get(projectKey(thread.environmentId, thread.projectId));
+        const control = renderAction?.(thread) ?? null;
         return (
-          <li key={thread.id} className="border-border/60 border-b last:border-b-0">
+          <li
+            key={thread.id}
+            className="flex items-center border-border/60 border-b last:border-b-0"
+          >
             <Link
               to="/$environmentId/$threadId"
               params={buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id))}
-              className="flex min-h-15 items-center gap-3 px-3.5 py-2.5 active:bg-accent"
+              className="flex min-h-15 min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 active:bg-accent"
             >
               <ThreadAvatar
                 thread={thread}
@@ -468,11 +563,14 @@ function ThreadList({
                       className="size-1.5 shrink-0 animate-pulse rounded-full bg-info"
                     />
                   ) : null}
-                  <span className="truncate">{project?.title}</span>
+                  <span className="truncate">{detail?.(thread) ?? project?.title}</span>
                 </span>
               </span>
-              <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/60" />
+              {control === null ? (
+                <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/60" />
+              ) : null}
             </Link>
+            {control}
           </li>
         );
       })}

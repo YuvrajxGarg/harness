@@ -76,6 +76,22 @@ describe("RPC authorization scopes", () => {
     );
   });
 
+  it("lets a session that operates threads keep the computer awake or sleep it", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.hostControlSubscribe)).toBe(
+      AuthOrchestrationReadScope,
+    );
+    expect(requiredScopeForRpcMethod(WS_METHODS.hostControlStayAwake)).toBe(
+      AuthOrchestrationOperateScope,
+    );
+    expect(requiredScopeForRpcMethod(WS_METHODS.hostControlSleepNow)).toBe(
+      AuthOrchestrationOperateScope,
+    );
+    // The master switch needs this and, in `ws.ts`, the computer's own app.
+    expect(requiredScopeForRpcMethod(WS_METHODS.hostControlSetKeepAwake)).toBe(
+      AuthSettingsWriteScope,
+    );
+  });
+
   it("lets only a session that operates threads approve sending a feedback report", () => {
     // Guest links have no RPC session, and read-only sessions lack this scope.
     expect(requiredScopeForRpcMethod(WS_METHODS.agentFeedbackAnswerRequest)).toBe(

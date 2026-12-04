@@ -14576,6 +14576,9 @@
     },
     " au travail"
   ],
+  "6d7853395272bdd9": "Tout est calme",
+  "1758317cc91b6ee9": "Non connecté.",
+  "b2bf5ff3d3267bfd": "Fermer le capot met quand même ce Mac en veille.",
   "288b270be03c3721": [
     {
       "i": 1,
@@ -14587,7 +14590,51 @@
   "da9ea5b042584463": "Nouveau chat",
   "03d07a7c27ce6782": "Soyez prévenu quand votre équipe a besoin de vous",
   "1a8b2b78e41045e8": "Activer les notifications du téléphone",
+  "0013661e65ada304": "Minutes d’éveil, 480 au maximum",
+  "3c63a4b6f7deff56": "Minutes, 480 au maximum",
+  "fcc90e5a6bf8cec4": "Non connecté. Votre téléphone ne peut pas réveiller un ordinateur en veille.",
+  "adf94427e5e08725": "Mise en veille. Votre téléphone ne pourra pas le réveiller.",
+  "317b36a1d025d2a0": "Ce téléphone est seulement autorisé à consulter.",
+  "7744b85402b6e633": "Mettre l’ordinateur en veille ?",
+  "1efab139cda8451f": "Les agents se mettent en pause maintenant, l’étape en cours est donc interrompue. Appuyez sur Reprendre à votre retour. Votre téléphone ne peut pas le réveiller.",
+  "ff7254bb68009207": "Garder l’ordinateur éveillé",
+  "5558ac9c2b286f50": "Fermer le capot le met quand même en veille. Les règles de chaleur et de batterie restent prioritaires.",
+  "8ecce321b138f497": "Pendant 1 heure",
+  "49a1d57d4aa52368": "Pendant 2 heures",
+  "95d74cca04c549ed": "Jusqu’à 07:00",
+  "524c64dc8b899cd5": "Seulement pendant que les agents travaillent",
   "b5e1a518babe2868": "A une question pour vous",
+  "52abe98d9ae93152": "Rester éveillé",
+  "9cdb741fc29137a1": "Tout reprendre",
+  "6685da33b1d3bb25": "Tout mettre en pause",
+  "e702d0b1e998d952": "Les agents se mettent en pause maintenant, l’étape en cours est donc interrompue. Appuyez sur Reprendre à votre retour.",
+  "70b3bdf9cd5d16e5": "Mettre en veille",
+  "edc7fde152de3cb4": "Mettre en veille…",
+  "6602ce19f6c965cd": "Garder ce Mac éveillé",
+  "c477c21a9a81c867": "Inconnu",
+  "318d2e40fa7b559f": "Frais",
+  "84ff7ff09352b938": "Tiède",
+  "746f4bde0f805207": "Chaud",
+  "72ce30a05eba8a1e": "Très chaud",
+  "fd6417409f8eb256": "Sur batterie",
+  "7c3a254a09732688": "Sur secteur",
+  "3f2056e0d1e9f79c": "Chaleur",
+  "44d3d2efe4832704": "Fermé",
+  "55162ea8ed2eba70": "Ouvert",
+  "68e60fa0e378aa5d": "Capot",
+  "3bb2cd5cac4a5f37": "En ligne",
+  "9b33a9d03e66b37a": "Mis en pause par vous",
+  "a9b2e6270dae65c8": "En pause, batterie faible",
+  "701998f2d7540aac": "En pause, l’ordinateur chauffe",
+  "7e96ff61eeffe3da": "En pause, pas de réseau",
+  "b73a48d0181a4e6f": "L’ordinateur ne s’est pas mis en veille.",
+  "9774bc881f83e690": "Le maintien en éveil est désactivé sur l’ordinateur.",
+  "14e7c74c35ee6406": "Rester éveillé est désactivé tant que l’ordinateur chauffe.",
+  "6ab9a1489e1d27a0": "Rester éveillé est désactivé tant que la batterie est faible.",
+  "c3d536847ec2dc5c": "Reste éveillé jusqu’à {time}",
+  "cf15607a3236785b": "Reste éveillé pendant que les agents travaillent",
+  "afa5326d8910ec64": "Se met en veille comme d’habitude",
+  "6e21adac2ddc2e4c": "VZN n’a pas pu le confirmer. Vérifiez avant de réessayer.",
   "9c0a8129eb2c5961": "Attend votre approbation",
   "74a70575448e22cd": "Répondre",
   "926c1bc5333519eb": "Cet ordinateur ne peut pas envoyer d'alertes au téléphone pour le moment. Mettez VZN à jour dessus, puis rouvrez cette page.",
@@ -14892,6 +14939,17 @@
   "51429dce9d592717": "Turn them back on",
   "78cb815c7a502fb3": "Show the next request",
   "81743ba323014961": "OK",
+  "13f1d3d9e810748d": "Reprendre {task}",
+  "3336a224b56f2451": "Mettre en pause {task}",
+  "1b65987f45c3b5af": "Ce Mac",
+  "0ffcbda4b6404846": "Pendant que les agents travaillent",
+  "59fbe86f504b441d": "Jusqu’à {time}",
+  "8e7dcafba129763b": "Pendant 1 heure",
+  "155bd86236c3c96b": "Pendant 2 heures",
+  "a3afd9148836965a": "Jusqu’à 07:00",
+  "99fcf82ac67cf5a5": "Mettre en veille",
+  "6c78c7740b8c4148": "Ouvrez VZN pour voir vos agents.",
+  "7c4c8e08f56890a7": "Ouvrir VZN",
   "0bd23e3d2bdb89be": "VZN could not confirm your answer. Check the chat before you answer again.",
   "b11202636a7ccb52": "The agent",
   "e17a5bb8327498ab": "{name} wants to run this",
@@ -14924,28 +14982,52 @@
   "3dbf108dba03e67d": "Relancer tous les jobs ?",
   "cfd3870dab1570a3": [
     "Tous les jobs en cours et en attente de ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " s’arrêtent."
   ],
   "a562773c9657591d": "L’exécution reste Annulée ; ses jobs arrêtés ne comptent pas comme en échec.",
   "c6dbf1b24e5dd4f4": [
     "Les jobs en échec et annulés de ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " sont relancés comme tentative ",
-    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     "."
   ],
   "f2d95ce3660fb958": "GitHub relance aussi les jobs qui en dépendent. Les jobs réussis gardent leurs résultats.",
   "c18e344cd21d1743": [
     "Tous les jobs de ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " sont relancés comme tentative ",
-    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     "."
   ],
   "1dba31dd366fcedd": [
     "Les résultats de la tentative ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " restent sur GitHub."
   ],
   "e8055329991a16c3": "Une version attend cette exécution : elle compile les apps de la version. L’annuler arrête ces compilations, et rien n’est envoyé.",
@@ -15001,7 +15083,14 @@
   "6ef9e24d7e9edaca": "Modifications",
   "d51f493cc796e157": "Exécution 1",
   "ffad9ba59a3b6647": "Exécution 2",
-  "01e76b24b4ba08b7": [{ "i": 1, "k": "_gt_value_1", "v": "v" }, " jusqu'ici"],
+  "01e76b24b4ba08b7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " jusqu'ici"
+  ],
   "f1b76c1945b4dd63": "{count} en échec dans {file}",
   "fda617aa22a547a8": "Réussi à l'exécution après les modifications",
   "ab82bc5ea394d22d": "{count, plural, one {{count} test} other {{count} tests}}",

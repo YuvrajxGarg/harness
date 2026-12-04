@@ -3,6 +3,7 @@ import {
   OrchestrationDispatchCommandError,
   VznClaudeSetupError,
   VznPluginsError,
+  AuthSettingsWriteScope,
 } from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
@@ -142,6 +143,7 @@ import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts"
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as AgentGuards from "./background/AgentGuards.ts";
+import * as HostControl from "./background/HostControl.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -1533,6 +1535,7 @@ export const layerWsRpc = (
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const agentGuards = yield* AgentGuards.AgentGuards;
+      const hostControl = yield* HostControl.HostControl;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -2503,6 +2506,20 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.agentGuardsPause]: (input) => agentGuards.pause(input),
         [WS_METHODS.agentGuardsResume]: (input) => agentGuards.resume(input),
+        [WS_METHODS.hostControlSubscribe]: (_input) => hostControl.changes,
+        [WS_METHODS.hostControlStayAwake]: (input) => hostControl.stayAwake(input),
+        [WS_METHODS.hostControlSetKeepAwake]: (input) =>
+          // A paired phone or browser can hold the same scope; only this computer's own app may
+          // flip the master switch.
+          currentSession.subject === HostControl.THIS_COMPUTER_SUBJECT
+            ? hostControl.setKeepAwake(input)
+            : Effect.fail(
+                new EnvironmentAuthorizationError({
+                  message: "Only the VZN app on this computer can change this.",
+                  requiredScope: AuthSettingsWriteScope,
+                }),
+              ),
+        [WS_METHODS.hostControlSleepNow]: (_input) => hostControl.sleepNow,
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),

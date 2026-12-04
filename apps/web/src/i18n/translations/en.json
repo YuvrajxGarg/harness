@@ -14587,6 +14587,9 @@
     },
     " working"
   ],
+  "6d7853395272bdd9": "All quiet",
+  "1758317cc91b6ee9": "Not connected.",
+  "b2bf5ff3d3267bfd": "Closing the lid still sleeps this Mac.",
   "288b270be03c3721": [
     {
       "i": 1,
@@ -14598,7 +14601,51 @@
   "da9ea5b042584463": "New chat",
   "03d07a7c27ce6782": "Get a buzz when your crew needs you",
   "1a8b2b78e41045e8": "Turn on phone notifications",
+  "0013661e65ada304": "Minutes to stay awake, up to 480",
+  "3c63a4b6f7deff56": "Minutes, up to 480",
+  "fcc90e5a6bf8cec4": "Not connected. Your phone can’t wake a sleeping computer.",
+  "adf94427e5e08725": "Going to sleep. Your phone can’t wake it.",
+  "317b36a1d025d2a0": "This phone is only allowed to look.",
+  "7744b85402b6e633": "Put the computer to sleep?",
+  "1efab139cda8451f": "Agents pause now, so a step in progress is cut short. Press Resume when you are back. Your phone can’t wake it.",
+  "ff7254bb68009207": "Keep the computer awake",
+  "5558ac9c2b286f50": "Closing the lid still sleeps it. Heat and battery rules still win.",
+  "8ecce321b138f497": "For 1 hour",
+  "49a1d57d4aa52368": "For 2 hours",
+  "95d74cca04c549ed": "Until 07:00",
+  "524c64dc8b899cd5": "Only while agents work",
   "b5e1a518babe2868": "Has a question for you",
+  "52abe98d9ae93152": "Stay awake",
+  "9cdb741fc29137a1": "Resume all",
+  "6685da33b1d3bb25": "Pause all",
+  "e702d0b1e998d952": "Agents pause now, so a step in progress is cut short. Press Resume when you are back.",
+  "70b3bdf9cd5d16e5": "Sleep now",
+  "edc7fde152de3cb4": "Sleep now…",
+  "6602ce19f6c965cd": "Keep this Mac awake",
+  "c477c21a9a81c867": "Unknown",
+  "318d2e40fa7b559f": "Cool",
+  "84ff7ff09352b938": "Warm",
+  "746f4bde0f805207": "Hot",
+  "72ce30a05eba8a1e": "Very hot",
+  "fd6417409f8eb256": "On battery",
+  "7c3a254a09732688": "On charger",
+  "3f2056e0d1e9f79c": "Heat",
+  "44d3d2efe4832704": "Closed",
+  "55162ea8ed2eba70": "Open",
+  "68e60fa0e378aa5d": "Lid",
+  "3bb2cd5cac4a5f37": "Online",
+  "9b33a9d03e66b37a": "Paused by you",
+  "a9b2e6270dae65c8": "Paused, low battery",
+  "701998f2d7540aac": "Paused, the computer is hot",
+  "7e96ff61eeffe3da": "Paused, no network",
+  "b73a48d0181a4e6f": "The computer did not go to sleep.",
+  "9774bc881f83e690": "Keeping awake is switched off on the computer.",
+  "14e7c74c35ee6406": "Stay awake is off while the computer is hot.",
+  "6ab9a1489e1d27a0": "Stay awake is off while the battery is low.",
+  "c3d536847ec2dc5c": "Staying awake until {time}",
+  "cf15607a3236785b": "Stays awake while agents work",
+  "afa5326d8910ec64": "Sleeps as usual",
+  "6e21adac2ddc2e4c": "VZN could not confirm that. Check again before you retry.",
   "9c0a8129eb2c5961": "Needs your approval",
   "74a70575448e22cd": "Answer",
   "926c1bc5333519eb": "This computer can't send phone alerts right now. Update VZN on it, then reopen this page.",
@@ -14903,6 +14950,17 @@
   "51429dce9d592717": "Turn them back on",
   "78cb815c7a502fb3": "Show the next request",
   "81743ba323014961": "OK",
+  "13f1d3d9e810748d": "Resume {task}",
+  "3336a224b56f2451": "Pause {task}",
+  "1b65987f45c3b5af": "This Mac",
+  "0ffcbda4b6404846": "While agents work",
+  "59fbe86f504b441d": "Until {time}",
+  "8e7dcafba129763b": "For 1 hour",
+  "155bd86236c3c96b": "For 2 hours",
+  "a3afd9148836965a": "Until 07:00",
+  "99fcf82ac67cf5a5": "Sleep now",
+  "6c78c7740b8c4148": "Open VZN to see your agents.",
+  "7c4c8e08f56890a7": "Open VZN",
   "0bd23e3d2bdb89be": "VZN could not confirm your answer. Check the chat before you answer again.",
   "b11202636a7ccb52": "The agent",
   "e17a5bb8327498ab": "{name} wants to run this",
@@ -14935,29 +14993,53 @@
   "3dbf108dba03e67d": "Rerun every job?",
   "cfd3870dab1570a3": [
     "Every running and waiting job of ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " stops."
   ],
   "a562773c9657591d": "The run stays Cancelled; its stopped jobs are not counted as failed.",
   "c6dbf1b24e5dd4f4": [
     "The failed and cancelled jobs of ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " run again as attempt",
     " ",
-    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     "."
   ],
   "f2d95ce3660fb958": "GitHub also reruns the jobs that need them. Jobs that passed keep their results.",
   "c18e344cd21d1743": [
     "Every job of ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " runs again as attempt ",
-    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     "."
   ],
   "1dba31dd366fcedd": [
     "The results of attempt ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " stay on GitHub."
   ],
   "e8055329991a16c3": "A release waits on this run: it builds the release apps. Cancelling stops those builds, and nothing is uploaded.",
@@ -15013,7 +15095,14 @@
   "6ef9e24d7e9edaca": "Edits",
   "d51f493cc796e157": "Run 1",
   "ffad9ba59a3b6647": "Run 2",
-  "01e76b24b4ba08b7": [{ "i": 1, "k": "_gt_value_1", "v": "v" }, " so far"],
+  "01e76b24b4ba08b7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " so far"
+  ],
   "f1b76c1945b4dd63": "{count} failed in {file}",
   "fda617aa22a547a8": "Passed on the run after the edits",
   "ab82bc5ea394d22d": "{count, plural, one {{count} test} other {{count} tests}}",

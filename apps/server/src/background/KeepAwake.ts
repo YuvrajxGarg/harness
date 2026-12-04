@@ -17,6 +17,7 @@ import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import { forkParked } from "../serverActivation.ts";
 import * as Settings from "../serverSettings.ts";
+import * as HostControl from "./HostControl.ts";
 
 // Bridges gaps between back-to-back runs, so a long-idle machine does not sleep mid-queue.
 const RELEASE_GRACE = Duration.seconds(60);
@@ -127,6 +128,13 @@ const retryWithBackoff =
       Effect.retry(backoff),
     );
 
+/**
+ * The master switch wins over both: a person's "stay awake", and agents at work with the
+ * setting on.
+ */
+export const wantsHold = (host: HostControl.HostHold, whileAgentsWork: boolean) =>
+  host.enabled && (whileAgentsWork || host.manual);
+
 class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExited>()(
   "KeepAwakeInhibitorExited",
   { exitCode: Schema.Number, stderr: Schema.String },
@@ -153,6 +161,7 @@ export const layer = Layer.effectDiscard(
     const events = yield* OrchestrationEventStore.OrchestrationEventStore;
     const sql = yield* SqlClient.SqlClient;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const hostControl = yield* HostControl.HostControl;
 
     const hasActiveRun = sql<{ readonly active: number }>`
       SELECT EXISTS (
@@ -247,7 +256,11 @@ export const layer = Layer.effectDiscard(
 
     yield* forkParked(
       holdWhileWanted(
-        Stream.zipLatestWith(enabled, active, (on, busy) => on && busy),
+        Stream.zipLatestWith(
+          hostControl.holds,
+          Stream.zipLatestWith(enabled, active, (on, busy) => on && busy),
+          wantsHold,
+        ),
         hold,
       ).pipe(Effect.catchCause((cause) => Effect.logWarning("keep-awake stopped", { cause }))),
     );

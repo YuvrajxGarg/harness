@@ -12,6 +12,17 @@ Configure under **Settings → Maintenance** (per environment):
 - **Provider update checks**: Enables checking for newer provider CLIs and updated model catalogs.
 - **Artifacts and logs / Delete now**: Manage disk cleanup ([Storage cleanup](./project-settings.md#storage-cleanup)) and database compaction ([Reclaim database space](./background-service.md#reclaim-database-space)).
 
+## Menu bar and phone controls
+
+On a Mac, click the VZN icon in the menu bar. On a phone, open VZN's home screen. Both show the computer's battery, heat, lid and network, and let you pause or resume agents (one or all), keep the computer awake for a set time (up to 8 hours), and, on a Mac, put it to sleep.
+
+- **Approvals**: The menu bar shows the full request before you can approve it. A request that is too long or incomplete there opens in VZN instead.
+- **Keep this Mac awake**: The switch in the menu bar turns all of VZN's keep-awake off. Only the app on that Mac can change it.
+- **Sleep now**: Agents pause first, which cuts a step in progress short. Press Resume when you are back. A phone cannot wake the computer.
+- Closing the lid still puts the Mac to sleep, and heat and battery rules still win over a set time.
+
+Right-click the menu bar icon for the menu with **Open at login**, **Run in background** and **Quit**.
+
 ## Diagnostics view
 
 Open **Settings → Maintenance → Diagnostics** (select an environment) to inspect:

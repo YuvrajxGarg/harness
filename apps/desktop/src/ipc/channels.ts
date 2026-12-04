@@ -173,4 +173,13 @@ export const SET_OPEN_AT_LOGIN_CHANNEL = "desktop:set-open-at-login";
 export const SET_TRAY_SPRITES_CHANNEL = "desktop:set-tray-sprites";
 export const SET_TRAY_STATUS_CHANNEL = "desktop:set-tray-status";
 /** Main process to main renderer: a thread picked from the tray menu. */
+/** Main renderer to main: what the menu bar popover should draw. */
+export const MENU_BAR_PUBLISH_CHANNEL = "desktop:menu-bar-publish";
+/** Main to main renderer: the popover opened or closed, or one of its buttons was pressed. */
+export const MENU_BAR_EVENT_CHANNEL = "desktop:menu-bar-event";
+/** Main to popover. */
+export const MENU_BAR_STATE_CHANNEL = "desktop:menu-bar-state";
+/** Popover to main. */
+export const MENU_BAR_ACTION_CHANNEL = "desktop:menu-bar-action";
+export const MENU_BAR_RESIZE_CHANNEL = "desktop:menu-bar-resize";
 export const TRAY_OPEN_THREAD_CHANNEL = "desktop:tray-open-thread";
