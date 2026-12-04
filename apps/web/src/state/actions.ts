@@ -5,6 +5,8 @@ import type {
   ActionsRepositoryRef,
   ActionsReleaseInput,
   ActionsRunRef,
+  ActionsTestsInput,
+  ActionsTestsResult,
   EnvironmentId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -107,3 +109,56 @@ export const useActionsAccess = (target: ActionsRepositoryTarget | null) =>
   useEnvironmentQuery(target === null ? null : actionsEnvironment.access(target));
 
 export const actionsControlCommand = actionsEnvironment.control;
+
+export interface ActionsTestsTarget {
+  readonly environmentId: EnvironmentId;
+  readonly input: ActionsTestsInput;
+}
+
+export const useActionsTests = (target: ActionsTestsTarget | null) =>
+  useEnvironmentQuery(target === null ? null : actionsEnvironment.tests(target));
+
+export const refreshActionsTests = (target: ActionsTestsTarget) =>
+  appAtomRegistry.refresh(actionsEnvironment.tests(target));
+
+const testsOfAtom = Atom.family((key: string) =>
+  Atom.make((get) =>
+    (JSON.parse(key) as ReadonlyArray<EnvironmentId>).map((environmentId) => ({
+      environmentId,
+      data: (selectEnvironmentQueryData(
+        get(actionsEnvironment.tests({ environmentId, input: {} })),
+      ) ?? null) as ActionsTestsResult | null,
+    })),
+  ),
+);
+
+/** Every thread with recent tests, of each environment in the order given. */
+export function useActionsTestsOf(environmentIds: ReadonlyArray<EnvironmentId>) {
+  return useAtomValue(testsOfAtom(JSON.stringify(environmentIds)));
+}
+
+export const refreshActionsTestsOf = (environmentIds: ReadonlyArray<EnvironmentId>) => {
+  for (const environmentId of environmentIds) {
+    appAtomRegistry.refresh(actionsEnvironment.tests({ environmentId, input: {} }));
+  }
+};
+
+type ActionsJobLogTarget = ActionsRunTarget & {
+  readonly input: ActionsRunRef & { readonly jobId: number };
+};
+const jobLogsOfAtom = Atom.family((key: string) =>
+  Atom.make((get) =>
+    (JSON.parse(key) as ReadonlyArray<ActionsJobLogTarget>).map((target) => {
+      const result = get(actionsEnvironment.jobLog(target));
+      return {
+        data: selectEnvironmentQueryData(result) ?? null,
+        failed: result._tag === "Failure",
+      };
+    }),
+  ),
+);
+
+/** The logs of several jobs at once, by position. Each is read once and kept. */
+export function useActionsJobLogsOf(targets: ReadonlyArray<ActionsJobLogTarget>) {
+  return useAtomValue(jobLogsOfAtom(JSON.stringify(targets)));
+}

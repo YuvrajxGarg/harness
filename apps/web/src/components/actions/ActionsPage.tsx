@@ -52,6 +52,7 @@ import {
   type ActionsSearch,
 } from "./actions.logic";
 import { ActionsRunDetail } from "./ActionsRunDetail";
+import { ActionsTestsView } from "./ActionsTestsView";
 import { ActionsRunList } from "./ActionsRunList";
 import {
   useActionsClock,
@@ -164,6 +165,12 @@ export function ActionsPage() {
   const capableIds: ReadonlyArray<EnvironmentId> = capable.map(
     (environment) => environment.environmentId,
   );
+  const testsView = search.view === "tests";
+  const testsIds: ReadonlyArray<EnvironmentId> = ready
+    .filter(
+      (environment) => environment.serverConfig?.environment.capabilities.actionsTests === true,
+    )
+    .map((environment) => environment.environmentId);
 
   const answers = useActionsLists(capableIds);
   const runs = mergeRuns(answers);
@@ -194,7 +201,8 @@ export function ActionsPage() {
   const quota = lowestQuota(answers, now);
   const limitedUntil = rateLimitEnd(answers);
   const pace = { visible, now, quota, retryAt: limitedUntil };
-  useActionsPoll(pollDelay("list", { ...pace, live: anyLive }), () =>
+  // The tests view asks only for tests.
+  useActionsPoll(testsView ? null : pollDelay("list", { ...pace, live: anyLive }), () =>
     refreshActionsLists(capableIds, { force: false }),
   );
   // The last read of a finished run's jobs may still show one running.
@@ -202,10 +210,13 @@ export function ActionsPage() {
     selected !== null &&
     !isUnfinished(selected.status) &&
     (jobs.data?.jobs.some((job) => isUnfinished(job.status)) ?? false);
-  useActionsPoll(pollDelay("jobs", { ...pace, live: live.length > 0 || trailing }), () => {
-    for (const run of live) refreshActionsJobs(runTarget(run));
-    if (trailing) refreshActionsJobs(runTarget(selected));
-  });
+  useActionsPoll(
+    testsView ? null : pollDelay("jobs", { ...pace, live: live.length > 0 || trailing }),
+    () => {
+      for (const run of live) refreshActionsJobs(runTarget(run));
+      if (trailing) refreshActionsJobs(runTarget(selected));
+    },
+  );
   const updatedAt = Math.max(
     0,
     ...answers.flatMap(({ data }) =>
@@ -272,7 +283,15 @@ export function ActionsPage() {
   );
 
   const body: ReactNode =
-    ready.length === 0 ? (
+    testsView && ready.length > 0 ? (
+      <ActionsTestsView
+        environmentIds={testsIds}
+        selected={search.tests}
+        grouped={search.group === "folders"}
+        onGroupedChange={(grouped) => void update({ group: grouped ? "folders" : undefined })}
+        onSelect={(tests) => void update({ tests })}
+      />
+    ) : ready.length === 0 ? (
       <ActionsEmpty title={gt("Not connected")}>
         <T>Actions shows here once VZN reaches its server.</T>
       </ActionsEmpty>
@@ -415,13 +434,28 @@ export function ActionsPage() {
             >
               <T>Pull requests</T>
             </Button>
-            <Button size="sm" variant="secondary" aria-current="page">
+            <Button
+              size="sm"
+              variant={testsView ? "ghost-muted" : "secondary"}
+              aria-current={testsView ? undefined : "page"}
+              onClick={
+                testsView ? () => void update({ view: undefined, tests: undefined }) : undefined
+              }
+            >
               <T context="GitHub Actions, the page of workflow runs">Actions</T>
               {runningCount > 0 ? (
                 <span className="hidden text-info-foreground @lg/actions:inline">
                   {gt("{count} running", { count: runningCount })}
                 </span>
               ) : null}
+            </Button>
+            <Button
+              size="sm"
+              variant={testsView ? "secondary" : "ghost-muted"}
+              aria-current={testsView ? "page" : undefined}
+              onClick={() => void update({ view: "tests", run: undefined })}
+            >
+              <T context="agents' test runs, live">Tests</T>
             </Button>
           </nav>
           <h1 className="sr-only">
@@ -450,7 +484,7 @@ export function ActionsPage() {
             </Button>
           </div>
         </WorkspacePageHeader>
-        {runs.length > 0 ? (
+        {runs.length > 0 && !testsView ? (
           <div
             role="group"
             aria-label={gt("Filters")}
@@ -513,51 +547,55 @@ export function ActionsPage() {
             ) : null}
           </div>
         ) : null}
-        {runs.length > 0 && limitedUntil !== null ? (
-          <Notice>
-            {limitedUntil > now ? (
-              <T>
-                GitHub's hourly limit is used up. These runs may be old; VZN reads again after{" "}
-                <Var>{clockTime(limitedUntil)}</Var>.
-              </T>
-            ) : (
-              <T>GitHub's hourly limit is used up. These runs may be old.</T>
-            )}
-          </Notice>
-        ) : isLowQuota(quota, now) && quota !== null ? (
-          <Notice>
-            {gt(
-              "{count} of GitHub's hourly reads are left, so this page updates once a minute until {time}.",
-              { count: quota.remaining, time: clockTime(quota.resetAt) },
-            )}
-          </Notice>
-        ) : null}
-        {capable.length > 0 && outdated.length > 0 ? (
-          <Notice>
-            <T>
-              Not shown, because its VZN server is too old:{" "}
-              <Var>{outdated.map((environment) => environment.label).join(", ")}</Var>
-            </T>
-          </Notice>
-        ) : null}
-        {runs.length > 0 && answerError !== null ? (
-          <Notice>
-            <T>
-              Some runs could not be read. <Var>{answerError}</Var>
-            </T>
-          </Notice>
-        ) : null}
-        {runs.length > 0 && problems.some(({ error }) => error.reason !== "rate-limited") ? (
-          <Notice>
-            {problems
-              .filter(({ error }) => error.reason !== "rate-limited")
-              .map(({ host, repository, error }) => (
-                <span key={`${host}/${repository}`} className="wrap-anywhere">
-                  <strong className="font-medium">{repository}</strong>: {error.detail}
-                </span>
-              ))}
-          </Notice>
-        ) : null}
+        {testsView ? null : (
+          <>
+            {runs.length > 0 && limitedUntil !== null ? (
+              <Notice>
+                {limitedUntil > now ? (
+                  <T>
+                    GitHub's hourly limit is used up. These runs may be old; VZN reads again after{" "}
+                    <Var>{clockTime(limitedUntil)}</Var>.
+                  </T>
+                ) : (
+                  <T>GitHub's hourly limit is used up. These runs may be old.</T>
+                )}
+              </Notice>
+            ) : isLowQuota(quota, now) && quota !== null ? (
+              <Notice>
+                {gt(
+                  "{count} of GitHub's hourly reads are left, so this page updates once a minute until {time}.",
+                  { count: quota.remaining, time: clockTime(quota.resetAt) },
+                )}
+              </Notice>
+            ) : null}
+            {capable.length > 0 && outdated.length > 0 ? (
+              <Notice>
+                <T>
+                  Not shown, because its VZN server is too old:{" "}
+                  <Var>{outdated.map((environment) => environment.label).join(", ")}</Var>
+                </T>
+              </Notice>
+            ) : null}
+            {runs.length > 0 && answerError !== null ? (
+              <Notice>
+                <T>
+                  Some runs could not be read. <Var>{answerError}</Var>
+                </T>
+              </Notice>
+            ) : null}
+            {runs.length > 0 && problems.some(({ error }) => error.reason !== "rate-limited") ? (
+              <Notice>
+                {problems
+                  .filter(({ error }) => error.reason !== "rate-limited")
+                  .map(({ host, repository, error }) => (
+                    <span key={`${host}/${repository}`} className="wrap-anywhere">
+                      <strong className="font-medium">{repository}</strong>: {error.detail}
+                    </span>
+                  ))}
+              </Notice>
+            ) : null}
+          </>
+        )}
         {body}
       </div>
     </SidebarInset>

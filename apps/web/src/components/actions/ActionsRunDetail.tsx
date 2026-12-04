@@ -25,6 +25,7 @@ import { ActionsStatusIcon, statusLabel } from "./actionsPresentation";
 import { ActionsRunControls } from "./ActionsRunControls";
 import { ActionsRunThreads } from "./ActionsThreadLink";
 import { BuildColumns, type BuildColumn } from "./BuildColumns";
+import { CiTestCounts } from "./CiTestCounts";
 import { buildJobs, buildStateOf, buildTime, isReleaseRun } from "./builds.logic";
 import { jobsAsShown } from "./runControl.logic";
 
@@ -286,6 +287,8 @@ export function ActionsRunDetail({
           <BuildColumns builds={builds} now={now} />
         </section>
       )}
+
+      {jobs === null ? null : <CiTestCounts key={run.attempt} run={run} jobs={jobs} />}
 
       <section aria-labelledby={jobsId} className="flex flex-col gap-2">
         <h3 id={jobsId} className="text-base font-semibold">
