@@ -37,6 +37,9 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "./background/HostPowerMonitor.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
+import * as AgentControl from "./background/AgentControl.ts";
+import * as AgentGuardInputs from "./background/AgentGuardInputs.ts";
+import * as AgentGuards from "./background/AgentGuards.ts";
 import * as ServerConfig from "./config.ts";
 import { withRootRequestSpans, withUntracedRequests } from "./http.ts";
 import * as ServerHttp from "./http.ts";
@@ -758,6 +761,15 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ),
   layerThreadPullRequestWorker,
   KeepAwake.layer,
+  AgentGuards.layer.pipe(
+    Layer.provide(AgentControl.layer),
+    Layer.provide(
+      AgentGuardInputs.layer.pipe(
+        Layer.provide(layerHostPowerMonitor),
+        Layer.provide(ProcessRunner.layer),
+      ),
+    ),
+  ),
   DelegatedTaskAnalytics.layer,
   Layer.effectDiscard(
     Effect.gen(function* () {
