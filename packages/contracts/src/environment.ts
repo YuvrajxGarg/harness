@@ -98,6 +98,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
     }),
   ),
   pullRequests: Schema.optionalKey(Schema.Boolean),
+  /** The unfinished lid-closed controls are switched on; show them only where this is true. */
+  lidClosedPreview: Schema.optionalKey(Schema.Boolean),
   /** Serves `actions.list`, `actions.jobs` and `actions.jobLog`. */
   actions: Schema.optionalKey(Schema.Boolean),
   /** Serves `actions.release`. */

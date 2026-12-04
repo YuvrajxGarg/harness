@@ -67,6 +67,8 @@ vi.mock("../../../state/entities", () => ({
   useProjects: () => [
     { environmentId: "env", id: "shop", title: "Shop app", workspaceRoot: "/Users/me/Code/shop" },
   ],
+  useServerConfigs: () =>
+    new Map([["env", { environment: { capabilities: { lidClosedPreview: true } } }]]),
   useVisibleThreadShells: () => state.threads,
 }));
 vi.mock("../useAgentWorkspace", () => ({ useVznAgents: () => ({ agents: [] }) }));
