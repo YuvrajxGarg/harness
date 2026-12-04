@@ -104,6 +104,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   actionsRelease: Schema.optionalKey(Schema.Boolean),
   /** Serves `actions.access` and `actions.control`. */
   actionsControl: Schema.optionalKey(Schema.Boolean),
+  /** Serves `actions.tests`, and test counts on `actions.jobLog`. */
+  actionsTests: Schema.optionalKey(Schema.Boolean),
   pullRequestChecks: Schema.optionalKey(Schema.Boolean),
   issues: Schema.optionalKey(Schema.Boolean),
   /** Side chats: hidden `lineage.sideChat` forks. Older servers ignore the fork flag. */

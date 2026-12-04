@@ -82,3 +82,23 @@ export const readActionsThreadRows = Effect.fn("readActionsThreadRows")(function
   `;
   return yield* links.pipe(NodeSqliteClient.readOnly);
 });
+
+export interface TestThreadRow {
+  readonly id: string;
+  readonly projectId: string;
+  readonly title: string;
+}
+
+/** The named threads that still exist; a file may outlive its thread or belong to another install. */
+export const readTestThreadRows = Effect.fn("readTestThreadRows")(function* (
+  ids: ReadonlyArray<string>,
+): Effect.fn.Return<ReadonlyArray<TestThreadRow>, SqlError.SqlError, SqlClient.SqlClient> {
+  if (ids.length === 0) return [];
+  const sql = yield* SqlClient.SqlClient;
+  const rows = sql<TestThreadRow>`
+    SELECT thread_id AS id, project_id AS "projectId", title
+    FROM orchestration_v2_projection_threads
+    WHERE thread_id IN ${sql.in(ids)} AND deleted_at IS NULL
+  `;
+  return yield* rows.pipe(NodeSqliteClient.readOnly);
+});

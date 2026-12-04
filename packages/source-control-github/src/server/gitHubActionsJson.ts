@@ -1,4 +1,9 @@
-import type { ActionsJob, ActionsRelease, ActionsStatus } from "@t3tools/contracts";
+import type {
+  ActionsJob,
+  ActionsJobTests,
+  ActionsRelease,
+  ActionsStatus,
+} from "@t3tools/contracts";
 import type { ProviderWorkflowRun } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -87,6 +92,79 @@ export function failureLines(log: string): {
     end = start - 1;
   }
   return { lines: lines.toReversed(), truncated: end >= 0 };
+}
+
+const MAX_TEST_FILES = 3_000;
+const MAX_COUNT = 10_000_000;
+/** `✓ [project] path/to/file.test.ts (12 tests | 2 failed) 34ms`, as Vitest prints each file. */
+const TEST_FILE_LINE =
+  /^\s{0,8}(?:✓|❯|×|↓)\s+(?:[\w@./-]{1,40}\s+)?([^\s()]{1,300}\.(?:test|spec)\.[cm]?[jt]sx?)\s+\(([^()]{1,120})\)/u;
+/** `Tests  1179 passed | 1 skipped (1180)`, Vitest's summary. */
+// Each part matches characters the next cannot, so a line that fails, fails at once.
+const TEST_SUMMARY_LINE = /^\s{0,12}Tests\s{1,12}(\d[^()]{0,200})\(\d{1,9}\)\s{0,4}$/;
+const COUNT_PART = /^(\d{1,9}) (tests?|passed|failed|skipped|todo)$/;
+
+function countParts(text: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const part of text.split("|")) {
+    const match = COUNT_PART.exec(part.trim());
+    if (match === null) continue;
+    const kind = match[2]!.startsWith("test") ? "tests" : match[2]!;
+    counts.set(kind, Math.min(MAX_COUNT, (counts.get(kind) ?? 0) + Number(match[1])));
+  }
+  return counts;
+}
+
+/**
+ * The test counts a job's log printed: one line per test file, then the summary. Only Vitest's
+ * format is read; a log in any other format has none, and the job shows without counts.
+ */
+export function testCounts(log: string): ActionsJobTests | null {
+  const files: Array<ActionsJobTests["files"][number]> = [];
+  let truncated = false;
+  let summary: { passed: number; failed: number; skipped: number } | null = null;
+  for (let start = 0; start < log.length;) {
+    const newline = log.indexOf("\n", start);
+    const end = newline === -1 ? log.length : newline;
+    const raw = log.slice(start, Math.min(end, start + LOG_LINE_INPUT_LENGTH));
+    start = end + 1;
+    // Cheap test first: most lines name no tests.
+    if (!raw.includes("test") && !raw.includes("Tests")) continue;
+    const line = clean(raw.replace(/\r$/, "").replace(LOG_TIMESTAMP, ""));
+    const file = TEST_FILE_LINE.exec(line);
+    if (file !== null) {
+      const counts = countParts(file[2]!);
+      if (!counts.has("tests")) continue;
+      if (files.length >= MAX_TEST_FILES) {
+        truncated = true;
+        continue;
+      }
+      files.push({
+        name: cleanName(file[1], "unnamed").slice(-MAX_NAME_LENGTH),
+        tests: counts.get("tests") ?? 0,
+        failed: counts.get("failed") ?? 0,
+        skipped: (counts.get("skipped") ?? 0) + (counts.get("todo") ?? 0),
+      });
+      continue;
+    }
+    const total = TEST_SUMMARY_LINE.exec(line);
+    if (total !== null) {
+      const counts = countParts(total[1]!);
+      // A log may hold several runs; their summaries add up.
+      const before: { passed: number; failed: number; skipped: number } = summary ?? {
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+      };
+      summary = {
+        passed: before.passed + (counts.get("passed") ?? 0),
+        failed: before.failed + (counts.get("failed") ?? 0),
+        skipped: before.skipped + (counts.get("skipped") ?? 0) + (counts.get("todo") ?? 0),
+      };
+    }
+  }
+  if (files.length === 0 && summary === null) return null;
+  return { files, summary, truncated };
 }
 
 export function toActionsStatus(

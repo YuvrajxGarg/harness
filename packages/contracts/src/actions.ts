@@ -182,11 +182,32 @@ export type ActionsJobsResult = typeof ActionsJobsResult.Type;
 export const ActionsJobLogInput = Schema.Struct({ ...ActionsRunRef.fields, jobId: PositiveInt });
 export type ActionsJobLogInput = typeof ActionsJobLogInput.Type;
 
+/** Test counts one CI job's log printed, per file. */
+export const ActionsJobTests = Schema.Struct({
+  files: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      tests: NonNegativeInt,
+      failed: NonNegativeInt,
+      skipped: NonNegativeInt,
+    }),
+  ),
+  /** From the summary line; null when the log has none, e.g. the job was cut short. */
+  summary: Schema.NullOr(
+    Schema.Struct({ passed: NonNegativeInt, failed: NonNegativeInt, skipped: NonNegativeInt }),
+  ),
+  /** More files were printed than are listed. */
+  truncated: Schema.Boolean,
+});
+export type ActionsJobTests = typeof ActionsJobTests.Type;
+
 export const ActionsJobLogResult = Schema.Struct({
   /** The last lines up to the failure; null when GitHub keeps no log for the job. */
   lines: Schema.NullOr(Schema.Array(Schema.String)),
   /** Earlier lines were left out. */
   truncated: Schema.Boolean,
+  /** Test counts the log printed; null when it printed none. Older servers leave it out. */
+  tests: Schema.optionalKey(Schema.NullOr(ActionsJobTests)),
 });
 export type ActionsJobLogResult = typeof ActionsJobLogResult.Type;
 
@@ -213,6 +234,65 @@ export const ActionsControlInput = Schema.Struct({
   control: ActionsRunControl,
 });
 export type ActionsControlInput = typeof ActionsControlInput.Type;
+
+/** `results` holds one mark per finished test: `p` passed, `f` failed, `s` skipped, `r` passed after failing in the run before. */
+export const ActionsTestFile = Schema.Struct({
+  name: Schema.String,
+  /** Tests the file holds; null until it is counted. */
+  total: Schema.NullOr(NonNegativeInt),
+  results: Schema.String,
+  durationMs: NonNegativeInt,
+});
+export type ActionsTestFile = typeof ActionsTestFile.Type;
+
+export const ActionsTestRunStatus = Schema.Literals(["running", "passed", "failed", "interrupted"]);
+export type ActionsTestRunStatus = typeof ActionsTestRunStatus.Type;
+
+/** One local test run an agent started, as its reporter wrote it. */
+export const ActionsTestRun = Schema.Struct({
+  id: Schema.String,
+  status: ActionsTestRunStatus,
+  startedAt: Schema.Number,
+  endedAt: Schema.NullOr(Schema.Number),
+  passed: NonNegativeInt,
+  failed: NonNegativeInt,
+  skipped: NonNegativeInt,
+  /** Tests counted so far; null until any file is counted. */
+  total: Schema.NullOr(NonNegativeInt),
+  /** The reporter stopped writing: the file reached its size limit. */
+  capped: Schema.Boolean,
+  files: Schema.Array(ActionsTestFile),
+  failures: Schema.Array(Schema.Struct({ file: Schema.String, name: Schema.String })),
+  /** Tests finished in each second since the start. */
+  perSecond: Schema.Array(NonNegativeInt),
+});
+export type ActionsTestRun = typeof ActionsTestRun.Type;
+
+export const ActionsTestThread = Schema.Struct({
+  threadId: ThreadId,
+  projectId: ProjectId,
+  title: Schema.String,
+  /** Grows with every event read; ask with it to skip an unchanged answer. */
+  version: NonNegativeInt,
+  /** Oldest first, at most two. Null when unchanged since the version asked with. */
+  runs: Schema.NullOr(Schema.Array(ActionsTestRun)),
+});
+export type ActionsTestThread = typeof ActionsTestThread.Type;
+
+export const ActionsTestsInput = Schema.Struct({
+  /** Only these threads; every thread with recent tests when left out. */
+  threadIds: Schema.optionalKey(Schema.Array(ThreadId).check(Schema.isMaxLength(20))),
+  /** Versions the client already holds, by thread id. */
+  known: Schema.optionalKey(Schema.Record(Schema.String, NonNegativeInt)),
+});
+export type ActionsTestsInput = typeof ActionsTestsInput.Type;
+
+export const ActionsTestsResult = Schema.Struct({
+  threads: Schema.Array(ActionsTestThread),
+  /** The server's clock, for elapsed times. */
+  at: Schema.Number,
+});
+export type ActionsTestsResult = typeof ActionsTestsResult.Type;
 
 export class ActionsReadError extends Schema.TaggedError<ActionsReadError>()("ActionsReadError", {
   operation: Schema.String,
