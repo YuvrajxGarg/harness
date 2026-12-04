@@ -40,6 +40,7 @@ import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../..
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { CrewMotifsSetting } from "./CrewMotifsSetting";
+import { OrchestratorModeSettings } from "./OrchestratorModeSettings";
 import { RunInBackgroundSettings } from "./RunInBackgroundSettings";
 import {
   canCheckForUpdate,
@@ -2244,6 +2245,8 @@ export function ThreadsSettingsPanel() {
           ) : null}
         </SettingsSection>
       ) : null}
+
+      <OrchestratorModeSettings />
 
       <SettingsSection id="text-generation" title={gt("Text generation")}>
         <SettingsRow

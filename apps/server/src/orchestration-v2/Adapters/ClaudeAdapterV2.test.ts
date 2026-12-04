@@ -403,6 +403,31 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     assert.equal(options.extraArgs?.["thinking-display"], "summarized");
   });
 
+  it("runs Claude's Explore agent on the orchestrator search model, read-only", () => {
+    const bare = ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "search-thread",
+      resume: false,
+      cwd: "/workspace",
+    });
+    assert.isUndefined(bare.agents);
+    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "search-thread",
+      resume: false,
+      cwd: "/workspace",
+      searchModel: {
+        instanceId: CLAUDE_TEST_MODEL_SELECTION.instanceId,
+        model: "claude-haiku-5-5",
+        options: [{ id: "effort", value: "low" }],
+      },
+    });
+    const explore = options.agents?.["Explore"];
+    assert.equal(explore?.model, "claude-haiku-5-5");
+    assert.equal(explore?.effort, "low");
+    assert.includeMembers([...(explore?.disallowedTools ?? [])], ["Edit", "Write"]);
+  });
+
   it.each([
     ["--permission-mode acceptEdits", "acceptEdits"],
     ["--dangerously-skip-permissions", "bypassPermissions"],
