@@ -52,6 +52,12 @@ const textOf = (value: unknown, max: number) =>
 
 export interface ActionsSearch extends ActionsFilters {
   readonly run?: string | undefined;
+  /** The agents' local tests instead of GitHub's runs. */
+  readonly view?: "tests" | undefined;
+  /** The one thread whose tests show, by environment and thread id. */
+  readonly tests?: string | undefined;
+  /** Tests grouped by folder instead of one row per file. */
+  readonly group?: "folders" | undefined;
 }
 
 export function validateActionsSearch(raw: Record<string, unknown>): ActionsSearch {
@@ -61,6 +67,10 @@ export function validateActionsSearch(raw: Record<string, unknown>): ActionsSear
     status: ACTIONS_STATUS_FILTERS.find((status) => status === raw.status),
     thread: textOf(raw.thread, 300),
     run: textOf(raw.run, 500),
+    view: raw.view === "tests" ? "tests" : undefined,
+    // A crew thread's id runs up to 512 characters, after its environment's.
+    tests: textOf(raw.tests, 640),
+    group: raw.group === "folders" ? "folders" : undefined,
   };
 }
 

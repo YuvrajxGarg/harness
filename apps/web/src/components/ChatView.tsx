@@ -389,6 +389,7 @@ import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/Compos
 import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { VznLiveActivityCard } from "./vzn/VznTestRuns";
+import { VznLiveTestsCard } from "./vzn/VznLiveTestsCard";
 import { githubChecksUrl, pullRequestUrlHost } from "./vzn/checksLink";
 import { deriveRunChecklist } from "./vzn/progressChecklist";
 import { resolveThreadSyncPhase } from "../threadSync";
@@ -3960,6 +3961,14 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {isServerThread && activeThreadRef !== null ? (
+                      <VznLiveTestsCard
+                        key={activeThreadKey}
+                        environmentId={activeThreadRef.environmentId}
+                        threadId={activeThreadRef.threadId}
+                        title={activeThread.title}
+                      />
+                    ) : null}
                     {liveActivity.items.length > 0 || liveActivity.fallbackSteps.length > 0 ? (
                       <VznLiveActivityCard
                         key={liveActivityRunId}
