@@ -4,6 +4,7 @@ import type * as Stream from "effect/Stream";
 import type {
   ActionsJob,
   ActionsJobLogResult,
+  ActionsRelease,
   ActionsRun,
   PullRequestStackMembership,
   PullRequestAction,
@@ -381,7 +382,7 @@ export interface ProviderWorkflowRun extends Pick<
   readonly pullRequests: ReadonlyArray<number>;
 }
 
-/** CI runs of a repository. Reads only: none of these change anything on the host. */
+/** CI runs and releases of a repository. Reads only: none of these change anything on the host. */
 export interface ProviderWorkflowRuns {
   /** Names every account reads may be made as, without calling the host. */
   readonly identity: (
@@ -391,6 +392,22 @@ export interface ProviderWorkflowRuns {
   readonly list: (input: ProviderRepositoryRef) => Effect.Effect<
     {
       readonly runs: ReadonlyArray<ProviderWorkflowRun>;
+      readonly quota: ProviderQuota | null;
+    },
+    PullRequestProviderError
+  >;
+  /** Every workflow's runs of one commit, newest first. */
+  readonly listOfCommit: (input: ProviderRepositoryRef & { readonly sha: string }) => Effect.Effect<
+    {
+      readonly runs: ReadonlyArray<ProviderWorkflowRun>;
+      readonly quota: ProviderQuota | null;
+    },
+    PullRequestProviderError
+  >;
+  /** The newest releases, with the drafts the account may see. */
+  readonly releases: (input: ProviderRepositoryRef) => Effect.Effect<
+    {
+      readonly releases: ReadonlyArray<ActionsRelease>;
       readonly quota: ProviderQuota | null;
     },
     PullRequestProviderError

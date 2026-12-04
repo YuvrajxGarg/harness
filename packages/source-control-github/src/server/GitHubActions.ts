@@ -15,9 +15,11 @@ import { GitHubPullRequestReadError } from "./GitHubPullRequestApi.ts";
 import { gitHubProviderFailure } from "./GitHubPullRequestProvider.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubRest from "./GitHubRest.ts";
-import { decodeJobs, decodeRuns, failureLines } from "./gitHubActionsJson.ts";
+import { decodeJobs, decodeReleases, decodeRuns, failureLines } from "./gitHubActionsJson.ts";
 
 const RUNS_PER_REPOSITORY = 30;
+const RUNS_PER_COMMIT = 50;
+const RELEASES_PER_REPOSITORY = 20;
 const JOBS_PER_PAGE = 100;
 const MAX_JOB_PAGES = 3;
 const MAX_HELD_LOGS = 50;
@@ -181,6 +183,46 @@ export const make = Effect.gen(function* () {
         ),
       ).pipe(Effect.mapError(fail(operation)));
       return { runs: value, quota };
+    }),
+    listOfCommit: Effect.fn("GitHubActions.listOfCommit")(function* (input) {
+      const operation = "listCommitWorkflowRuns";
+      const path = yield* addressed(operation, input.repository);
+      if (!/^[0-9a-f]{40}$/.test(input.sha)) {
+        return yield* new PullRequestProviderError({
+          provider: definition.kind,
+          operation,
+          reason: "failed",
+          detail: "This is not a full commit.",
+        });
+      }
+      const { value, quota } = yield* withCredential(normalizeHost(input.host), (held) =>
+        readAs(
+          {
+            ...input,
+            operation,
+            path: `repos/${path}/actions/runs?head_sha=${input.sha}&per_page=${RUNS_PER_COMMIT}`,
+            decode: (raw) => decodeRuns(raw, `https://${normalizeHost(input.host)}/${path}`),
+          },
+          held,
+        ),
+      ).pipe(Effect.mapError(fail(operation)));
+      return { runs: value, quota };
+    }),
+    releases: Effect.fn("GitHubActions.releases")(function* (input) {
+      const operation = "listReleases";
+      const path = yield* addressed(operation, input.repository);
+      const { value, quota } = yield* withCredential(normalizeHost(input.host), (held) =>
+        readAs(
+          {
+            ...input,
+            operation,
+            path: `repos/${path}/releases?per_page=${RELEASES_PER_REPOSITORY}`,
+            decode: (raw) => decodeReleases(raw, `https://${normalizeHost(input.host)}/${path}`),
+          },
+          held,
+        ),
+      ).pipe(Effect.mapError(fail(operation)));
+      return { releases: value, quota };
     }),
     jobs: Effect.fn("GitHubActions.jobs")(function* (input) {
       const operation = "listWorkflowJobs";

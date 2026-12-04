@@ -1,4 +1,9 @@
-import { ProjectId, SourceControlProviderKind, type ActionsRunRef } from "@t3tools/contracts";
+import {
+  ProjectId,
+  SourceControlProviderKind,
+  type ActionsRelease,
+  type ActionsRunRef,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import {
   PullRequestProviderError,
@@ -76,6 +81,8 @@ function makeRuns(over: Partial<ProviderWorkflowRuns> = {}) {
   const api: ProviderWorkflowRuns = {
     identity: () => Effect.sync(() => account),
     list: () => Effect.succeed({ runs: [run()], quota: null }),
+    listOfCommit: () => Effect.succeed({ runs: [run()], quota: null }),
+    releases: () => Effect.succeed({ releases: [], quota: null }),
     jobs: () => Effect.succeed({ jobs: [], truncated: false, quota: null }),
     jobLog: () => Effect.succeed({ lines: ["boom"], truncated: false }),
     ...over,
@@ -83,6 +90,9 @@ function makeRuns(over: Partial<ProviderWorkflowRuns> = {}) {
   const counted: ProviderWorkflowRuns = {
     identity: api.identity,
     list: (input) => Effect.suspend(() => (calls.push("list"), api.list(input))),
+    listOfCommit: (input) =>
+      Effect.suspend(() => (calls.push(`commit ${input.sha}`), api.listOfCommit(input))),
+    releases: (input) => Effect.suspend(() => (calls.push("releases"), api.releases(input))),
     jobs: (input) => Effect.suspend(() => (calls.push("jobs"), api.jobs(input))),
     jobLog: (input) => Effect.suspend(() => (calls.push("log"), api.jobLog(input))),
   };
@@ -245,6 +255,94 @@ describe("ActionsService", () => {
         expect(yield* Effect.flip(actions.jobLog({ ...ref, jobId: 5 }))).toMatchObject({
           reason: "no-access",
         });
+      }),
+    );
+  });
+
+  const released = (over: Partial<ActionsRelease> = {}): ActionsRelease => ({
+    tag: "v1.2.0",
+    state: "published",
+    url: "https://github.com/acme/web/releases/tag/v1.2.0",
+    publishedAt: CREATED_AT,
+    files: [],
+    ...over,
+  });
+  const asked = {
+    host: "github.com",
+    commit: { repository: "acme/web", sha: SHA },
+    release: { repository: "acme/site", version: "v1.2.0" },
+  };
+
+  it.effect("shares one read of a release between cards, and sees it published", () => {
+    let state: ActionsRelease["state"] = "draft";
+    const web = makeRuns();
+    const site = makeRuns({
+      releases: () =>
+        Effect.succeed({
+          releases: [released({ tag: "v1.2.00" }), released({ state })],
+          quota: null,
+        }),
+    });
+    return withService(
+      [repository("web", web.api), repository("site", site.api)],
+      Effect.gen(function* () {
+        const actions = yield* ActionsService.ActionsService;
+        const [first] = yield* Effect.all([actions.release(asked), actions.release(asked)], {
+          concurrency: "unbounded",
+        });
+        expect(first).toMatchObject({
+          commit: { runs: [{ id: 10, repository: "acme/web", threads: [] }], error: null },
+          release: { found: { state: "draft" }, error: null },
+        });
+        expect([web.calls, site.calls]).toEqual([[`commit ${SHA}`], ["releases"]]);
+        state = "published";
+        yield* TestClock.adjust("15 seconds");
+        expect((yield* actions.release(asked)).release?.found?.state).toBe("published");
+      }),
+    );
+  });
+
+  it.effect("reads no release or commit of a repository outside the workspace", () => {
+    const runs = makeRuns();
+    return withService(
+      [repository("web", runs.api)],
+      Effect.gen(function* () {
+        const actions = yield* ActionsService.ActionsService;
+        const read = yield* actions.release({
+          ...asked,
+          commit: { repository: "someone/private", sha: SHA },
+        });
+        expect(read.commit).toMatchObject({ runs: [], error: { reason: "no-access" } });
+        expect(read.release).toMatchObject({ found: null, error: { reason: "no-access" } });
+        expect(runs.calls).toEqual([]);
+      }),
+    );
+  });
+
+  it.effect("forgets a release and its runs with the account, and when access is lost", () => {
+    let allowed = true;
+    const answer = <A>(value: A) =>
+      Effect.suspend(() => (allowed ? Effect.succeed(value) : Effect.fail(failure("not-found"))));
+    const runs = makeRuns({
+      listOfCommit: () => answer({ runs: [run()], quota: null }),
+      releases: () => answer({ releases: [released()], quota: null }),
+    });
+    return withService(
+      [repository("web", runs.api)],
+      Effect.gen(function* () {
+        const actions = yield* ActionsService.ActionsService;
+        const own = { ...asked, release: { repository: "acme/web", version: "1.2.0" } };
+        expect((yield* actions.release(own)).release?.found).not.toBeNull();
+        allowed = false;
+        runs.switchAccount("two");
+        for (const account of ["two", "one"]) {
+          runs.switchAccount(account);
+          yield* TestClock.adjust("15 seconds");
+          expect(yield* actions.release(own)).toMatchObject({
+            commit: { runs: [], error: { reason: "no-access" } },
+            release: { found: null, error: { reason: "no-access" } },
+          });
+        }
       }),
     );
   });

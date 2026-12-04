@@ -5,7 +5,13 @@ import * as Result from "effect/Result";
 import * as NodeWorkerThreads from "node:worker_threads";
 
 import * as GitHubActions from "./GitHubActions.ts";
-import { decodeJobs, decodeRuns, failureLines, toActionsStatus } from "./gitHubActionsJson.ts";
+import {
+  decodeJobs,
+  decodeReleases,
+  decodeRuns,
+  failureLines,
+  toActionsStatus,
+} from "./gitHubActionsJson.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 
@@ -97,6 +103,40 @@ describe("reading runs", () => {
   it("fails on an answer that is not a run list", () => {
     expect(Result.isFailure(decodeRuns("<html>", WEB))).toBe(true);
     expect(Result.isFailure(decodeRuns("{}", WEB))).toBe(true);
+  });
+});
+
+describe("reading releases", () => {
+  const row = (over: Readonly<Record<string, unknown>> = {}) => ({
+    tag_name: "v1.2.0",
+    draft: false,
+    published_at: "2026-12-01T00:00:00Z",
+    html_url: "javascript:alert(1)",
+    assets: [
+      { name: "App-arm64.dmg", state: "uploaded" },
+      { name: "App\u202e.exe", state: "uploaded" },
+      { name: "half.zip", state: "starter" },
+    ],
+    ...over,
+  });
+  const read = (...rows: ReadonlyArray<unknown>) =>
+    Result.getOrThrow(decodeReleases(JSON.stringify(rows), WEB));
+
+  it("keeps good rows, whole files only, and links of its own", () => {
+    expect(read(row(), { tag_name: 4 }, row({ tag_name: "v1 <b>" }))).toEqual([
+      {
+        tag: "v1.2.0",
+        state: "published",
+        url: `${WEB}/releases/tag/v1.2.0`,
+        publishedAt: "2026-12-01T00:00:00Z",
+        files: ["App-arm64.dmg", "App.exe"],
+      },
+    ]);
+  });
+
+  it("never calls a draft, or one without a time, published", () => {
+    expect(read(row({ draft: true }))[0]).toMatchObject({ state: "draft", publishedAt: null });
+    expect(read(row({ published_at: null }))).toEqual([]);
   });
 });
 
@@ -393,6 +433,31 @@ describe("asking GitHub", () => {
       );
       expect((yield* api.list(repository)).runs).toHaveLength(1);
       expect(requests).toHaveLength(2);
+    }),
+  );
+
+  it.effect("reads one commit's runs and the releases, unchanged ones free", () =>
+    Effect.gen(function* () {
+      const { api, requests } = yield* harness((input) => ({
+        status: input.ifNoneMatch === undefined ? 200 : 304,
+        body: input.path.includes("/releases") ? "[]" : runsBody,
+        headers: { etag: '"one"' },
+      }));
+      const commit = { ...repository, sha: SHA };
+      const first = yield* api.listOfCommit(commit);
+      expect(yield* api.listOfCommit(commit)).toMatchObject({ runs: first.runs });
+      expect((yield* api.releases(repository)).releases).toEqual([]);
+      expect(requests.map(({ path }) => path)).toEqual([
+        `repos/acme/web/actions/runs?head_sha=${SHA}&per_page=50`,
+        `repos/acme/web/actions/runs?head_sha=${SHA}&per_page=50`,
+        "repos/acme/web/releases?per_page=20",
+      ]);
+      expect(requests[1]!.ifNoneMatch).toBe('"one"');
+      for (const sha of ["abc", `${SHA}&per_page=1`, ""]) {
+        const error = yield* Effect.flip(api.listOfCommit({ ...repository, sha }));
+        assert.equal(error.reason, "failed");
+      }
+      expect(requests).toHaveLength(3);
     }),
   );
 

@@ -101,6 +101,46 @@ export const ActionsListResult = Schema.Struct({
 });
 export type ActionsListResult = typeof ActionsListResult.Type;
 
+export const ActionsRelease = Schema.Struct({
+  tag: Schema.String,
+  /** Only an account that may write to the repository sees a draft. */
+  state: Schema.Literals(["draft", "published"]),
+  url: Schema.String,
+  publishedAt: Schema.NullOr(IsoDateTime),
+  /** Names of its uploaded files. */
+  files: Schema.Array(Schema.String),
+});
+export type ActionsRelease = typeof ActionsRelease.Type;
+
+/** One release card's facts: the runs of the commit it is built from, and the release itself. */
+export const ActionsReleaseInput = Schema.Struct({
+  host: TrimmedNonEmptyString,
+  commit: Schema.optionalKey(
+    Schema.Struct({
+      repository: TrimmedNonEmptyString,
+      sha: Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/)),
+    }),
+  ),
+  release: Schema.optionalKey(
+    Schema.Struct({ repository: TrimmedNonEmptyString, version: TrimmedNonEmptyString }),
+  ),
+});
+export type ActionsReleaseInput = typeof ActionsReleaseInput.Type;
+
+const ReadState = {
+  /** When GitHub last answered; null when it never has. */
+  readAt: Schema.NullOr(Schema.Number),
+  error: Schema.NullOr(ActionsRunError),
+};
+export const ActionsReleaseResult = Schema.Struct({
+  /** Null when no commit was asked for. Newest run first. */
+  commit: Schema.NullOr(Schema.Struct({ runs: Schema.Array(ActionsRun), ...ReadState })),
+  /** `found` is null when the newest releases the account can see have no such version. */
+  release: Schema.NullOr(Schema.Struct({ found: Schema.NullOr(ActionsRelease), ...ReadState })),
+  quota: Schema.NullOr(ActionsQuota),
+});
+export type ActionsReleaseResult = typeof ActionsReleaseResult.Type;
+
 export const ActionsRunRef = Schema.Struct({
   projectId: ProjectId,
   host: TrimmedNonEmptyString,

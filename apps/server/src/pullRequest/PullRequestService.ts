@@ -687,6 +687,8 @@ function withRateLimitBackoff(
           workflowRuns: {
             identity: api.workflowRuns.identity,
             list: wrap("listWorkflowRuns", api.workflowRuns.list),
+            listOfCommit: wrap("listCommitWorkflowRuns", api.workflowRuns.listOfCommit),
+            releases: wrap("listReleases", api.workflowRuns.releases),
             jobs: wrap("listWorkflowJobs", api.workflowRuns.jobs),
             jobLog: wrap("readWorkflowJobLog", api.workflowRuns.jobLog),
           },
