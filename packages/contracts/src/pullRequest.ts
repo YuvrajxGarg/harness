@@ -551,6 +551,34 @@ export const PullRequestSummary = Schema.Struct({
 });
 export type PullRequestSummary = typeof PullRequestSummary.Type;
 
+export const PULL_REQUEST_THREAD_LIST_PAGE = 25;
+
+/** Pull requests any thread made or linked, in the environment's own records. */
+export const PullRequestThreadListInput = Schema.Struct({
+  state: PullRequestListState,
+  query: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
+  cursor: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(1024))),
+});
+export type PullRequestThreadListInput = typeof PullRequestThreadListInput.Type;
+
+export const PullRequestThreadListResult = Schema.Struct({
+  entries: Schema.Array(
+    Schema.Struct({
+      host: TrimmedNonEmptyString,
+      summary: PullRequestSummary,
+      threads: PullRequestLinkedThreadsResult.fields.threads,
+    }),
+  ),
+  /** Pull requests on this page the host would not show to the account in use. */
+  unreadable: NonNegativeInt,
+  /** Pull requests on this page whose read failed for another reason, such as a rate limit. */
+  failed: NonNegativeInt,
+  /** The first such failure, in the host's words. */
+  failedDetail: Schema.NullOr(TrimmedNonEmptyString),
+  nextCursor: Schema.NullOr(TrimmedNonEmptyString),
+});
+export type PullRequestThreadListResult = typeof PullRequestThreadListResult.Type;
+
 export const PullRequestStack = Schema.Struct({
   id: TrimmedNonEmptyString,
   number: PositiveInt,

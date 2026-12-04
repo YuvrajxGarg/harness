@@ -59,5 +59,6 @@ export function pullRequestSavedViewPatch(
     author: preferences.author,
     labels: preferences.labels,
     sort: preferences.sort,
+    made: preferences.made,
   };
 }
