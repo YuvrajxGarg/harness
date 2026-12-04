@@ -3362,7 +3362,7 @@ export const layerWsRpc = (
             Effect.flatMap((cli) => ClaudeSetup.runClaudeSetup(cli, input.action)),
           ),
         [WS_METHODS.vznPushStatus]: () => vznPush.status,
-        [WS_METHODS.vznPushSubscribe]: (input) => vznPush.subscribe(input),
+        [WS_METHODS.vznPushSubscribe]: (input) => vznPush.subscribe(input, currentSessionId),
         [WS_METHODS.vznPushUnsubscribe]: (input) => vznPush.unsubscribe(input.endpoint),
         [WS_METHODS.vznPushTest]: (input) => vznPush.test(input.endpoint).pipe(Effect.as({})),
         [WS_METHODS.agentSessionsImport]: (input) =>

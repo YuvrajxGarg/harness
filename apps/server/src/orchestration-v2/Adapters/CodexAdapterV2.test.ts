@@ -13878,6 +13878,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         for (const item of items) {
           assert.equal(item.requestKind, "file-change");
           assert.isUndefined(item.prompt);
+          assert.notProperty(item, "promptIsComplete");
         }
         assert.deepEqual(
           harness.terminalEvents().map((event) => event.status),
@@ -14083,16 +14084,21 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         assert.deepEqual(
           requests.map((pending) => {
             const item = approvalItem(harness.events, pending);
-            return [item?.prompt, item?.reason];
+            return [item?.prompt, item?.reason, item?.promptIsComplete];
           }),
           [
             [
               "write /w/out\nwrite / (entire filesystem)\nread /w/docs/**/*.md\nwrite unknown path\nnetwork",
               reason,
+              undefined,
             ],
-            ["pnpm install\ncwd /w/app\nnetwork https example.com", reason],
-            [[...manyFiles.map((file) => `add ${file.path}`), "write /w"].join("\n"), reason],
-            ["pnpm run build\ncwd /w/app", reason],
+            ["pnpm install\ncwd /w/app\nnetwork https example.com", reason, true],
+            [
+              [...manyFiles.map((file) => `add ${file.path}`), "write /w"].join("\n"),
+              reason,
+              undefined,
+            ],
+            ["pnpm run build\ncwd /w/app", reason, undefined],
           ],
         );
       }).pipe(

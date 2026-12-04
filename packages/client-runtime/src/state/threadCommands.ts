@@ -134,6 +134,18 @@ export function createThreadEnvironmentAtoms<R, E>(
     key: ({ environmentId, input }: { environmentId: string; input: { threadId: string } }) =>
       JSON.stringify([environmentId, input.threadId]),
   };
+  // Not in the thread's queue: a message there can wait out a reconnect, and an answer queued
+  // behind it would go out later.
+  const answerConcurrency = {
+    mode: "serial" as const,
+    key: ({
+      environmentId,
+      input,
+    }: {
+      environmentId: string;
+      input: { threadId: string; requestId: string };
+    }) => JSON.stringify([environmentId, input.threadId, input.requestId]),
+  };
   const loadEarlierHistory = Effect.fn("ThreadCommands.loadEarlierHistory")(function* (
     input: LoadEarlierThreadHistoryInput,
   ) {
@@ -427,13 +439,13 @@ export function createThreadEnvironmentAtoms<R, E>(
       label: "environment-data:commands:thread:respond-to-approval",
       execute: respondToThreadApproval,
       scheduler,
-      concurrency,
+      concurrency: answerConcurrency,
     }),
     respondToUserInput: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:respond-to-user-input",
       execute: respondToThreadUserInput,
       scheduler,
-      concurrency,
+      concurrency: answerConcurrency,
     }),
     dismissUserInput: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:dismiss-user-input",

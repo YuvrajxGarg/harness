@@ -4896,6 +4896,26 @@ function withoutTrailingHighSurrogate(text: string): string {
   return last >= 0xd800 && last <= 0xdbff ? text.slice(0, -1) : text;
 }
 
+// Inputs that change how a shell command is reported or waited for, not what it does.
+const CLAUDE_BASH_HARMLESS_INPUTS = new Set([
+  "command",
+  "description",
+  "timeout",
+  "run_in_background",
+]);
+
+/** Whether the command alone says everything the request will do. */
+function claudePromptIsComplete(toolName: string, input: ClaudeNativeToolInput): boolean {
+  const command = inputRecordValue(input, "command");
+  return (
+    toolName === "Bash" &&
+    typeof command === "string" &&
+    command.trim() !== "" &&
+    input.type === "record" &&
+    Object.keys(input.value).every((key) => CLAUDE_BASH_HARMLESS_INPUTS.has(key))
+  );
+}
+
 function summarizeClaudeToolRequest(toolName: string, input: ClaudeNativeToolInput): string {
   const command = firstStringInputField(input, ["command", "cmd", "script"]);
   if (command !== undefined) {
@@ -10227,6 +10247,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           readonly parentNodeId?: OrchestrationV2ExecutionNode["id"];
           readonly requestKind: OrchestrationV2RuntimeRequest["kind"];
           readonly prompt?: string;
+          readonly promptIsComplete?: boolean;
           readonly appName?: string;
           readonly pushHooks?: ProviderApprovalPushHooks | undefined;
           readonly options?: ReadonlyArray<ProviderApprovalOption>;
@@ -10321,6 +10342,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   requestId,
                   requestKind: input.requestKind as ProviderRequestKind,
                   ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+                  ...(input.promptIsComplete ? { promptIsComplete: true as const } : {}),
                   ...(input.appName === undefined ? {} : { appName: input.appName }),
                   ...(input.pushHooks === undefined ? {} : { pushHooks: input.pushHooks }),
                   ...(input.options === undefined ? {} : { options: input.options }),
@@ -14086,6 +14108,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             nativeRequestId,
             requestKind,
             prompt,
+            promptIsComplete: claudePromptIsComplete(toolName, nativeToolInput),
             presentation: claudeApprovalPresentation({
               permissionMode: context.queryPolicy.permissionMode,
               prompt,

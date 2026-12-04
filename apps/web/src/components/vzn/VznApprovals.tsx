@@ -1,56 +1,28 @@
-import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
-import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
-import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import type { ToastVisualKind } from "../ui/toastVisual";
 import { agentForThread, taskState, taskTitle, type VznAgent } from "./agents";
 
-/**
- * Approves the task's waiting request in one click. A question or anything the button cannot
- * answer opens the chat instead, where the full request is shown.
- */
-export function ApproveButton({ thread }: { readonly thread: EnvironmentThreadShell }) {
+/** Opens the chat of a task that waits on the user. Only there is the full request shown to answer. */
+export function ReviewButton({ thread }: { readonly thread: EnvironmentThreadShell }) {
   const navigate = useNavigate();
   const ref = scopeThreadRef(thread.environmentId, thread.id);
-  const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(ref));
-  const respond = useAtomCommand(threadEnvironment.respondToApproval);
-  const [busy, setBusy] = useState(false);
-  const approval = pending?.approvals.find((request) => request.responseCapability === "live");
-  if (!approval) {
-    return (
-      <Button
-        size="xs"
-        variant="outline"
-        onClick={() =>
-          void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) })
-        }
-      >
-        <T>Review</T>
-      </Button>
-    );
-  }
   return (
     <Button
       size="xs"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        await respond({
-          environmentId: thread.environmentId,
-          input: { threadId: thread.id, requestId: approval.requestId, decision: "accept" },
-        });
-        setBusy(false);
-      }}
+      variant="outline"
+      onClick={() =>
+        void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) })
+      }
     >
-      <T>Approve</T>
+      <T>Review</T>
     </Button>
   );
 }

@@ -102,6 +102,20 @@ export const RevokeAuthSessionsByProofKeyInput = Schema.Struct({
 });
 export type RevokeAuthSessionsByProofKeyInput = typeof RevokeAuthSessionsByProofKeyInput.Type;
 
+export const ListAuthSessionsByProofKeyInput = Schema.Struct({
+  proofKeyThumbprint: Schema.String,
+  since: Schema.DateTimeUtcFromString,
+});
+export type ListAuthSessionsByProofKeyInput = typeof ListAuthSessionsByProofKeyInput.Type;
+
+export const AuthSessionOfProofKey = Schema.Struct({
+  sessionId: AuthSessionId,
+  subject: Schema.String,
+  expiresAt: Schema.DateTimeUtcFromString,
+  revokedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
+});
+export type AuthSessionOfProofKey = typeof AuthSessionOfProofKey.Type;
+
 export const SetAuthSessionLastConnectedAtInput = Schema.Struct({
   sessionId: AuthSessionId,
   lastConnectedAt: Schema.DateTimeUtcFromString,
@@ -142,6 +156,10 @@ export class AuthSessionRepository extends Context.Service<
     readonly getProofKeyThumbprint: (
       input: GetAuthSessionByIdInput,
     ) => Effect.Effect<Option.Option<string>, AuthSessionRepositoryError>;
+    /** A device key's sessions issued at or after `since`, oldest first, revoked ones included. */
+    readonly listByProofKeySince: (
+      input: ListAuthSessionsByProofKeyInput,
+    ) => Effect.Effect<ReadonlyArray<AuthSessionOfProofKey>, AuthSessionRepositoryError>;
     readonly revokeByProofKey: (
       input: RevokeAuthSessionsByProofKeyInput,
     ) => Effect.Effect<ReadonlyArray<AuthSessionId>, AuthSessionRepositoryError>;
@@ -389,6 +407,23 @@ export const make = Effect.gen(function* () {
       `,
   });
 
+  const listByProofKeySinceRows = SqlSchema.findAll({
+    Request: ListAuthSessionsByProofKeyInput,
+    Result: AuthSessionOfProofKey,
+    execute: ({ proofKeyThumbprint, since }) =>
+      sql`
+        SELECT
+          session_id AS "sessionId",
+          subject AS "subject",
+          expires_at AS "expiresAt",
+          revoked_at AS "revokedAt"
+        FROM auth_sessions
+        WHERE proof_key_thumbprint = ${proofKeyThumbprint}
+          AND issued_at >= ${since}
+        ORDER BY issued_at ASC, rowid ASC
+      `,
+  });
+
   const revokeByProofKeyRows = SqlSchema.findAll({
     Request: RevokeAuthSessionsByProofKeyInput,
     Result: Schema.Struct({ sessionId: AuthSessionId }),
@@ -575,6 +610,17 @@ export const make = Effect.gen(function* () {
       Effect.map((rows) => Option.fromNullishOr(rows[0]?.proofKeyThumbprint)),
     );
 
+  const listByProofKeySince: AuthSessionRepository["Service"]["listByProofKeySince"] = (input) =>
+    listByProofKeySinceRows(input).pipe(
+      NodeSqliteClient.readOnly,
+      Effect.mapError(
+        toPersistenceSqlOrDecodeError(
+          "AuthSessionRepository.listByProofKeySince:query",
+          "AuthSessionRepository.listByProofKeySince:decodeRows",
+        ),
+      ),
+    );
+
   const revokeByProofKey: AuthSessionRepository["Service"]["revokeByProofKey"] = (input) =>
     revokeByProofKeyRows(input).pipe(
       Effect.mapError(
@@ -597,6 +643,7 @@ export const make = Effect.gen(function* () {
     revokeAllExcept,
     setLastConnectedAt,
     getProofKeyThumbprint,
+    listByProofKeySince,
     revokeByProofKey,
   } satisfies AuthSessionRepository["Service"];
 });
