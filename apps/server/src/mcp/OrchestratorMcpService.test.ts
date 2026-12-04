@@ -5982,15 +5982,17 @@ describe("OrchestratorMcpService provider resolution", () => {
         );
         yield* Effect.gen(function* () {
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-          for (const [index, [title, role, target]] of [
-            ["Review it", "review", undefined],
-            ["Review it", "review", { model: "gpt-5.4" }],
-            ["Build it", "implementation", undefined],
-            ["Test it", "test", undefined],
-            ["[Scout] Review it", "review", undefined],
-            ["Review it", "review", { options: { effort: "low" } }],
-            ["[Planner] Review it", "review", undefined],
-          ].entries()) {
+          for (const [index, [title, role, target]] of (
+            [
+              ["Review it", "review", undefined],
+              ["Review it", "review", { model: "gpt-5.4" }],
+              ["Build it", "implementation", undefined],
+              ["Test it", "test", undefined],
+              ["[Scout] Review it", "review", undefined],
+              ["Review it", "review", { options: { effort: "low" } }],
+              ["[Planner] Review it", "review", undefined],
+            ] as const
+          ).entries()) {
             yield* service
               .delegateTask(scope, {
                 task: "Do it.",

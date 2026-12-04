@@ -3328,10 +3328,7 @@ const make = Effect.gen(function* () {
       // The agent file's effort beats the setting's options, as the caller's options do below.
       const defaultTarget =
         configuredDefault !== undefined && crewAgent.effort !== undefined
-          ? {
-              providerInstanceId: configuredDefault.providerInstanceId,
-              model: configuredDefault.model,
-            }
+          ? { ...configuredDefault, options: undefined }
           : configuredDefault;
       const target =
         defaultTarget === undefined
