@@ -9,6 +9,7 @@ import {
   type ReleaseStepId,
 } from "@t3tools/shared/leadCards";
 
+import { isUnfinished } from "../actions/actions.logic";
 import {
   buildJobs,
   buildStateOf,
@@ -29,44 +30,107 @@ const MAIN_BRANCHES = new Set(["main", "master"]);
 
 const plainVersion = (version: string) => version.replace(/^v/, "");
 
-/** The repository whose releases page the card's newest such link names. */
-const releasesRepository = (cards: ReadonlyArray<ReleaseCard>) =>
-  cards
-    .flatMap((card) => {
-      const link = card.link === undefined ? null : gitHubLinkTarget(card.link);
-      return link?.kind === "release" || link?.kind === "releases" ? [link.repo] : [];
-    })
-    .at(-1);
+const linkTarget = (url: string | undefined) => (url === undefined ? null : gitHubLinkTarget(url));
+const isReleasesLink = (kind: string | undefined) => kind === "release" || kind === "releases";
+
+/** The repository whose releases page a card names. */
+const releasesRepositoryOf = (card: ReleaseCard) => {
+  const link = linkTarget(card.link);
+  return link !== null && isReleasesLink(link.kind) ? link.repo : null;
+};
+
+/** The repository a card's code is in: its commit's, its pull request's, or its link's. */
+const codeRepositoryOf = (card: ReleaseCard) => {
+  const link = linkTarget(card.link);
+  const repository =
+    releaseCommit(card)?.repository ??
+    linkTarget(card.pr)?.repo ??
+    (link !== null && !isReleasesLink(link.kind) ? link.repo : undefined);
+  return repository?.toLowerCase() ?? null;
+};
+
+/**
+ * Which project each card of one version is about, so two projects that release the same version
+ * in one chat never share a card. A card is joined to another only when they name the same
+ * repository; a card that could be about more than one project stays on its own.
+ */
+export function releaseProjects(cards: ReadonlyArray<ReleaseCard>): ReadonlyArray<string> {
+  const code = cards.map(codeRepositoryOf);
+  const releases = cards.map((card) => releasesRepositoryOf(card)?.toLowerCase() ?? null);
+  const projects = [...new Set(code.filter((repository) => repository !== null))];
+  const releasedFrom = (repository: string) =>
+    projects.filter(
+      (project) =>
+        project === repository ||
+        code.some((each, index) => each === project && releases[index] === repository),
+    );
+  const keys = cards.map((_card, index) => {
+    const own = code[index];
+    if (own != null) return own;
+    const named = releases[index];
+    if (named == null) return null;
+    const from = releasedFrom(named);
+    if (from.length === 1) return from[0]!;
+    return projects.length === 0 ? `releases ${named}` : `alone ${index}`;
+  });
+  const known = new Set(keys.filter((key) => key !== null));
+  const [only] = known;
+  // A card that names no repository belongs to the one project, or to none when there are more.
+  return keys.map((key, index) => key ?? (known.size <= 1 ? (only ?? "") : `alone ${index}`));
+}
+
+/** The repository whose releases page the cards name, or null when they name none or several. */
+const releasesRepository = (cards: ReadonlyArray<ReleaseCard>) => {
+  const named = new Map(
+    cards.flatMap((card) => {
+      const repository = releasesRepositoryOf(card);
+      return repository === null ? [] : [[repository.toLowerCase(), repository] as const];
+    }),
+  );
+  const newest = cards.at(-1);
+  const own = newest === undefined ? null : releasesRepositoryOf(newest);
+  if (own !== null || named.size > 1) return own;
+  return [...named.values()][0];
+};
+
+/** The cards about the same project as the newest one. */
+const ownProject = (cards: ReadonlyArray<ReleaseCard>) => {
+  const keys = releaseProjects(cards);
+  const newest = keys.at(-1);
+  return cards.filter((_card, index) => keys[index] === newest);
+};
 
 /** What to ask GitHub for a release, from its cards, oldest first; null when none names it. */
 export function releaseQuestion(cards: ReadonlyArray<ReleaseCard>) {
   const card = carriedRelease(cards);
   if (card === null) return null;
   const commit = releaseCommit(card);
+  const named = releasesRepository(ownProject(cards));
+  // Releases are in the code's own repository, unless the cards name another one, or several.
   const repository =
-    releasesRepository(cards) ??
-    commit?.repository ??
-    (card.pr === undefined ? undefined : gitHubLinkTarget(card.pr)?.repo);
-  if (repository === undefined) return null;
+    named === undefined ? (commit?.repository ?? linkTarget(card.pr)?.repo) : named;
+  if (commit === null && repository == null) return null;
   return {
     host: "github.com",
     ...(commit === null ? {} : { commit }),
-    release: { repository, version: plainVersion(card.version) },
+    ...(repository == null ? {} : { release: { repository, version: plainVersion(card.version) } }),
   };
 }
 
-/** The newest run of each workflow that main's push started on the commit. */
+/** The newest run of each workflow that main's push started on the commit. Every one counts. */
 export function mainCheckRuns<Run extends ActionsRun>(runs: ReadonlyArray<Run>) {
   const seen = new Set<number>();
-  return runs
-    .filter((run) => {
-      const own = run.event === "push" && run.branch !== null && MAIN_BRANCHES.has(run.branch);
-      if (!own || seen.has(run.workflowId)) return false;
-      seen.add(run.workflowId);
-      return true;
-    })
-    .slice(0, MAX_CHECK_RUNS);
+  return runs.filter((run) => {
+    const own = run.event === "push" && run.branch !== null && MAIN_BRANCHES.has(run.branch);
+    if (!own || seen.has(run.workflowId)) return false;
+    seen.add(run.workflowId);
+    return true;
+  });
 }
+
+/** The check runs whose jobs are read: only a few, to keep GitHub's budget. */
+export const checkRunsToRead = <Run extends ActionsRun>(runs: ReadonlyArray<Run>) =>
+  runs.slice(0, MAX_CHECK_RUNS);
 
 export const releaseBuildRuns = <Run extends ActionsRun>(runs: ReadonlyArray<Run>) =>
   runs.filter(isReleaseRun).slice(0, MAX_BUILD_RUNS);
@@ -128,6 +192,7 @@ export interface ReleaseBuildView {
 }
 
 const RELEASE_WORKFLOW = /release|build|package|desktop/i;
+const otherOs = (os: ReleaseBuildOs) => RELEASE_BUILD_OS.filter((other) => other !== os);
 
 function releaseBuild(
   card: ReleaseCard,
@@ -143,25 +208,30 @@ function releaseBuild(
     run: ActionsRun | null = null,
     jobs: ReadonlyArray<ActionsJob> = [],
   ): ReleaseBuildView => ({ os, state, source, run, jobs, reported });
+  const onRelease = found?.files.some((file) => FILE_NAME[os].test(file)) ?? false;
   // A build made on a computer has no run: a run that also has such a job is another build.
   if (reported?.on !== "local") {
-    for (const run of runs) {
-      const jobs = buildJobs(jobsOf(run) ?? [], os);
+    for (const [index, run] of runs.entries()) {
+      const read = jobsOf(run);
+      const jobs = buildJobs(read ?? [], os);
       if (jobs.length > 0) return view(buildStateOf(jobs), "run", run, jobs);
-    }
-    const [newest] = runs;
-    // It ended before it got to the build the agent said it would make.
-    if (
-      newest !== undefined &&
-      reported !== null &&
-      jobsOf(newest) !== null &&
-      RELEASE_WORKFLOW.test(newest.workflow) &&
-      (newest.status === "failed" || newest.status === "cancelled")
-    ) {
-      return view(newest.status, "run", newest);
+      // A run that builds only the other app says nothing of this one.
+      if (read !== null && otherOs(os).some((other) => buildJobs(read, other).length > 0)) continue;
+      const older = runs.slice(index + 1).some((each) => buildJobs(jobsOf(each) ?? [], os).length);
+      const buildsApps = RELEASE_WORKFLOW.test(run.workflow);
+      const ended = run.status === "failed" || run.status === "cancelled";
+      // It ended before it got to the build.
+      if (read !== null && ended && buildsApps && (reported !== null || older || onRelease)) {
+        return view(run.status as BuildState, "run", run);
+      }
+      // A newer run may still make it, so an older build or file is not this release's yet.
+      const pending =
+        (read === null && run.status !== "passed") ||
+        (isUnfinished(run.status) && (read === null || read.length === 0 || buildsApps));
+      if (pending && (older || onRelease)) return { ...view("waiting", "none"), reported: null };
+      if (pending) break;
     }
   }
-  const onRelease = found?.files.some((file) => FILE_NAME[os].test(file)) ?? false;
   if (onRelease && reported?.state !== "failed") return view("built", "file");
   if (reported !== null) return view(reported.state, "reported");
   return card.builds === undefined ? null : view("waiting", "none");
@@ -313,7 +383,8 @@ export function releaseSteps(
 }
 
 /** The newest card of a release, with the commit and builds an earlier one gave. */
-export function carriedRelease(cards: ReadonlyArray<ReleaseCard>): ReleaseCard | null {
+export function carriedRelease(all: ReadonlyArray<ReleaseCard>): ReleaseCard | null {
+  const cards = ownProject(all);
   const newest = cards.at(-1);
   if (newest === undefined) return null;
   const commit = cards.findLast((card) => card.commit !== undefined)?.commit;

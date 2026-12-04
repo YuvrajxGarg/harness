@@ -22,6 +22,7 @@ import {
 } from "../actions/useActionsClock";
 import { TimelineRowCtx } from "../chat/timelineRowContext";
 import {
+  checkRunsToRead,
   mainCheckRuns,
   releaseBuildRuns,
   releaseBuilds,
@@ -92,7 +93,8 @@ export function useReleaseFacts(input: {
   const checkRuns = mainCheckRuns(runs);
   const buildRuns = releaseBuildRuns(runs);
   const shown = [...checkRuns, ...buildRuns];
-  const targets = shown.flatMap((run): ReadonlyArray<ActionsRunTarget> =>
+  const toRead = [...checkRunsToRead(checkRuns), ...buildRuns];
+  const targets = toRead.flatMap((run): ReadonlyArray<ActionsRunTarget> =>
     environmentId === null
       ? []
       : [
@@ -110,7 +112,7 @@ export function useReleaseFacts(input: {
   );
   const read = useActionsJobsOf(targets);
   const jobsByRun = new Map<number, ReadonlyArray<ActionsJob> | null>(
-    shown.map((run, index) => [run.id, read[index]?.jobs ?? null]),
+    toRead.map((run, index) => [run.id, read[index]?.jobs ?? null]),
   );
   const jobsOf = (run: ActionsRun) => jobsByRun.get(run.id) ?? null;
 
@@ -118,7 +120,7 @@ export function useReleaseFacts(input: {
   const now = useActionsClock(!visible ? null : anyUnfinished ? 1_000 : 30_000);
   const live = shown.filter((run) => isLive(run, now));
   // The last read of a finished run's jobs may still show one running.
-  const moving = shown.flatMap((run, index) =>
+  const moving = toRead.flatMap((run, index) =>
     targets[index] !== undefined &&
     (live.includes(run) || (!isUnfinished(run.status) && anyUnfinishedJob(jobsOf(run))))
       ? [targets[index]]
@@ -135,10 +137,10 @@ export function useReleaseFacts(input: {
   const refused = problems.some(
     (error) => error?.reason === "no-access" || error?.reason === "signed-out",
   );
+  // Only GitHub's own word ends the wait: the agent's "published" may come before it shows.
   const waitedFor =
     found?.state !== "published" &&
     card.state !== "failed" &&
-    card.state !== "published" &&
     !refused &&
     input.at !== null &&
     now - Date.parse(input.at) < WAITED_FOR_MS;

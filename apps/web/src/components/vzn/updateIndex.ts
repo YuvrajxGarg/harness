@@ -6,6 +6,7 @@ import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import type { ThreadPullRequestLink } from "@t3tools/contracts";
 
 import type { TimelineEntry } from "../../session-logic";
+import { releaseProjects } from "./releaseFacts";
 
 /**
  * Which messages mention the same pull request, task or release, so a chat draws one live card for
@@ -266,15 +267,42 @@ export function resolveUpdateLinks(input: {
   };
 }
 
+const releaseVersion = (card: ReleaseCard) => card.version.replace(/^v/, "").toLowerCase();
+
+/**
+ * Each release card's group: its version, and its project when two projects in the chat release
+ * the same version.
+ */
+function releaseKeys(mentions: ReadonlyArray<Mention>): ReadonlyMap<Mention, string> {
+  const byVersion = new Map<string, Array<readonly [Mention, ReleaseCard]>>();
+  for (const mention of mentions) {
+    const { card } = mention;
+    if (card.type !== "release") continue;
+    const list = byVersion.get(releaseVersion(card)) ?? [];
+    list.push([mention, card]);
+    byVersion.set(releaseVersion(card), list);
+  }
+  const keys = new Map<Mention, string>();
+  for (const [version, list] of byVersion) {
+    const projects = releaseProjects(list.map(([, card]) => card));
+    const several = new Set(projects).size > 1;
+    for (const [index, [mention]] of list.entries()) {
+      keys.set(mention, `release:${version}${several ? ` ${projects[index]}` : ""}`);
+    }
+  }
+  return keys;
+}
+
 function groupOf(
   card: MentionCard,
   currentThreadId: string | null,
   anchors: ReadonlyMap<string, string>,
   tasks: ReadonlyMap<string, readonly [key: string, url: string]>,
+  releaseKey: string | undefined,
 ): Pick<UpdateGroup, "key" | "kind" | "url" | "threadId"> | null {
   if (card.type === "release") {
-    const version = card.version.replace(/^v/, "").toLowerCase();
-    return { key: `release:${version}`, kind: "release", url: null, threadId: null };
+    const key = releaseKey ?? `release:${releaseVersion(card)}`;
+    return { key, kind: "release", url: null, threadId: null };
   }
   const prKey = card.pr === undefined ? null : pullRequestKey(card.pr);
   if (card.pr !== undefined && prKey !== null) {
@@ -305,8 +333,9 @@ export function buildUpdateIndex(
     string,
     Pick<UpdateGroup, "key" | "kind" | "url" | "threadId"> & { readonly mentions: Mention[] }
   >();
+  const releases = releaseKeys(mentions);
   for (const mention of mentions) {
-    const target = groupOf(mention.card, currentThreadId, anchors, tasks);
+    const target = groupOf(mention.card, currentThreadId, anchors, tasks, releases.get(mention));
     if (target === null) continue;
     const known = building.get(target.key);
     if (known === undefined) building.set(target.key, { ...target, mentions: [mention] });

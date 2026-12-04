@@ -193,7 +193,9 @@ it("shows main's checks and both builds, and says whose word each is", async () 
   // The agent gave only a start, so no time runs for it.
   expect(tile("mac")?.textContent).not.toMatch(/\d+[ms]/);
   const sources = document.querySelector("[data-release-sources]")?.textContent;
-  expect(sources).toContain("Live from GitHub: checks of main at 0917a170, Windows build.");
+  expect(sources).toContain(
+    "Live from GitHub: checks of main at 0917a170 in o/app, Windows build.",
+  );
   expect(sources).toContain("Mac build are reported by the agent");
   expect(world.asked.at(-1)).toEqual({
     environmentId: ENV,
@@ -215,6 +217,9 @@ it("turns to Published when GitHub says so, while the agent is still at work", a
   await push(answer({ release: release("published") }));
   expect(article()?.dataset.releasePhase).toBe("published");
   expect(step("publish")?.dataset.stepStatus).toBe("done");
+  expect(document.querySelector("[data-release-sources]")?.textContent).toContain(
+    "release v0.5.17 in o/site",
+  );
   expect(article()?.textContent).toContain('Agent said: "Merged into main.');
 });
 
@@ -310,6 +315,30 @@ it("asks every 15 s while something runs, once a minute while it waits, and not 
   await act(() => vi.advanceTimersByTimeAsync(120_000));
   expect(world.reads).toBe(2);
   expect(world.jobReads).toEqual([]);
+  await push(
+    answer({
+      commit: { runs: [ciRun("passed")], readAt: NOW, error: null },
+      release: release("published"),
+    }),
+  );
+  world.reads = 0;
+  await act(() => vi.advanceTimersByTimeAsync(600_000));
+  expect(world.reads).toBe(0);
+});
+
+it("keeps reading GitHub until GitHub itself says published, not the agent", async () => {
+  setup({
+    answer: answer({
+      commit: { runs: [ciRun("passed")], readAt: NOW, error: null },
+      release: release("draft"),
+    }),
+  });
+  using _timers = fakeTimers({ now: NOW });
+  await using _screen = await show({ ...CARD, state: "published", builds: undefined });
+  await seenOnScreen();
+  world.reads = 0;
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(world.reads).toBe(4);
   await push(
     answer({
       commit: { runs: [ciRun("passed")], readAt: NOW, error: null },

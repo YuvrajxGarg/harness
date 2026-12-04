@@ -284,23 +284,28 @@ function ReleaseSteps({ facts }: { readonly facts: ReleaseFacts }) {
 function ReleaseSources({ facts }: { readonly facts: ReleaseFacts }) {
   const gt = useGT();
   const osName = useOsName();
-  const { steps, builds, question, stale } = facts;
-  if (steps.length === 0 && builds.length === 0) return null;
+  const { steps, builds, question, stale, found } = facts;
+  if (steps.length === 0 && builds.length === 0 && found === null) return null;
   const checks = steps.some((step) => step.live?.kind === "checks");
   const sha = question?.commit?.sha.slice(0, 8);
   const fromGitHub = builds.filter(isLiveBuild);
   const reportedSteps = steps.some((step) => step.live === null && !step.notReported);
   const reportedBuilds = builds.filter((build) => build.source === "reported");
-  const release = steps.some(
-    (step) => step.live?.kind === "draft" || step.live?.kind === "published",
-  );
+  const releases = question?.release?.repository;
   const runs = fromGitHub.flatMap((build) => (build.run === null ? [] : [build.run.id]));
   const parts = [
-    checks && sha !== undefined ? gt("checks of main at {commit}", { commit: sha }) : null,
+    checks && sha !== undefined
+      ? gt("checks of main at {commit} in {repository}", {
+          commit: sha,
+          repository: question?.commit?.repository ?? "",
+        })
+      : null,
     ...fromGitHub.map((build) =>
       gt("{os} build", { os: osName(build.os), $context: "an app build, Mac or Windows" }),
     ),
-    release ? gt("the release itself") : null,
+    found !== null && releases !== undefined
+      ? gt("release {tag} in {repository}", { tag: found.tag, repository: releases })
+      : null,
   ].filter((part) => part !== null);
   return (
     <p className="mt-2 text-muted-foreground text-xs" data-release-sources="">

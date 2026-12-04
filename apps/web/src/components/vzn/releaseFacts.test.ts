@@ -7,6 +7,7 @@ import {
   buildDuration,
   buildsStatus,
   carriedRelease,
+  checkRunsToRead,
   mainCheckRuns,
   releaseBuilds,
   releaseChecks,
@@ -58,6 +59,30 @@ describe("what a release card asks GitHub", () => {
     });
   });
 
+  it("never mixes two projects that release the same version", () => {
+    const other = `https://github.com/o/other/commit/${"b".repeat(40)}`;
+    const theirs = card({ commit: other, link: "https://github.com/o/other/releases" });
+    expect(releaseQuestion([theirs, card({ builds: [build()] })])).toEqual({
+      host: "github.com",
+      commit: { repository: "o/app", sha: SHA },
+      release: { repository: "o/app", version: "0.5.17" },
+    });
+    // A card that names only a releases page can't take another project's commit.
+    const releasesOnly = card({ commit: undefined, link: "https://github.com/o/site/releases" });
+    expect(carriedRelease([card(), releasesOnly])?.commit).toBeUndefined();
+    // Nor can one that names nothing, once two projects are in the chat.
+    const nothing = card({ commit: undefined, state: "published" });
+    expect(releaseQuestion([theirs, card(), nothing])).toBeNull();
+    // With one project, the cards that follow it still carry its commit.
+    expect(releaseQuestion([card(), nothing])?.commit?.repository).toBe("o/app");
+  });
+
+  it("asks for no release when the cards name two releases pages", () => {
+    const at = (repository: string) => card({ link: `https://github.com/${repository}/releases` });
+    const question = releaseQuestion([at("o/one"), at("o/two"), card({ link: undefined })]);
+    expect(question).toEqual({ host: "github.com", commit: { repository: "o/app", sha: SHA } });
+  });
+
   it("asks nothing for a card that names no repository", () => {
     expect(releaseQuestion([card({ commit: undefined })])).toBeNull();
   });
@@ -96,6 +121,14 @@ describe("checks of a release", () => {
     ["running", [run(), run({ id: 2, status: "waiting" })], {}],
   ] as const)("read as %s", (kind, runs, jobs) => {
     expect(releaseChecks(runs, jobsIn(jobs)).kind).toBe(kind);
+  });
+
+  it("count every workflow's result, not only the ones whose jobs are read", () => {
+    const runs = [1, 2, 3, 4].map((id) => run({ id, workflowId: id }));
+    const failed = run({ id: 5, workflowId: 5, status: "failed" });
+    const all = mainCheckRuns([...runs, failed]);
+    expect(releaseChecks(all, jobsIn({})).kind).toBe("failing");
+    expect(checkRunsToRead(all)).toHaveLength(4);
   });
 
   it("count only once every run's jobs are known", () => {
@@ -151,6 +184,36 @@ describe("builds of a release", () => {
     const found = releaseBuilds(card(), runs, jobs, null);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ os: "windows", state: "built", run: { id: 3 } });
+  });
+
+  it("never call an older build built while a newer run waits, runs or failed", () => {
+    const older = releaseRun({ id: 2 });
+    const jobs = { 2: [windows()] };
+    const newer = (over: Partial<ActionsRun>, read: Record<number, ReadonlyArray<ActionsJob>>) =>
+      releaseBuilds(
+        card(),
+        [releaseRun({ id: 3, ...over }), older],
+        jobsIn({ ...jobs, ...read }),
+        null,
+      ).find(({ os }) => os === "windows");
+    const done = { status: "passed" as const };
+    // Jobs not read yet, or not listed yet.
+    expect(newer({ status: "running" }, {})).toMatchObject({ state: "waiting", source: "none" });
+    expect(newer({ status: "waiting" }, { 3: [] })).toMatchObject({ state: "waiting" });
+    expect(newer({ status: "running" }, { 3: [job({ name: "Prepare" })] })).toMatchObject({
+      state: "waiting",
+    });
+    expect(
+      newer({ status: "failed" }, { 3: [job({ name: "Prepare", status: "failed" })] }),
+    ).toMatchObject({ state: "failed", source: "run", run: { id: 3 } });
+    // A newer run that builds only the Mac app says nothing of the Windows one.
+    const mac = { 3: [job({ name: "Build mac-arm64", status: "running" })] };
+    expect(newer({ status: "running" }, mac)).toMatchObject({ state: "built", run: { id: 2 } });
+    expect(newer(done, { 3: [job({ name: "Build win-x64" })] })).toMatchObject({ run: { id: 3 } });
+    // Nor a file on the release, while a newer run is under way.
+    const file = release({ state: "draft", publishedAt: null });
+    const [view] = releaseBuilds(card(), [releaseRun({ status: "running" })], jobsIn({}), file);
+    expect(view).toMatchObject({ state: "waiting", source: "none" });
   });
 
   it("never give a build made on a computer a run's steps or a running time", () => {
