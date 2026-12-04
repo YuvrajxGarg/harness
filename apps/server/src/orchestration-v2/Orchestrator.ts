@@ -268,6 +268,7 @@ function runtimeRequestRevision(
     requestKind: request.kind,
     createdAt: DateTime.formatIso(request.createdAt),
     detail: approval?.prompt,
+    detailIsComplete: approval?.prompt ? approval.promptIsComplete : undefined,
     reason: approval?.reason,
     appName: approval?.appName,
     pushHooks: approval?.pushHooks,

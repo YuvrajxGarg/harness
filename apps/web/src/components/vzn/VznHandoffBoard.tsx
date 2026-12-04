@@ -35,7 +35,7 @@ import { taskState } from "./agents";
 import { ActivityPixel } from "./pixel/PixelIcon";
 import { VERB_ACTIVITY } from "./pixel/pixelToolActivity";
 import { useLiveVerbLabel, useTaskLive } from "./useTaskLive";
-import { ApproveButton } from "./VznApprovals";
+import { ReviewButton } from "./VznApprovals";
 
 const SHIPPED_SHOWN = 8;
 
@@ -356,7 +356,7 @@ function HandoffActions({
           <T>Review</T>
         </Button>
       ) : null}
-      {action === "approve" ? <ApproveButton thread={thread} /> : null}
+      {action === "approve" ? <ReviewButton thread={thread} /> : null}
       {action === "retry" ? (
         <Button
           size="xs"

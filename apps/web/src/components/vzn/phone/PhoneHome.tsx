@@ -22,6 +22,7 @@ import { AgentFace } from "../AgentFace";
 import { agentForThread, agentState, taskTitle, threadsByAgent, type VznAgent } from "../agents";
 import { useSpaceActions, useSpaceEntries } from "../SpaceParts";
 import { useVznAgents } from "../useAgentWorkspace";
+import { type CardSlot, nextCardOrder } from "./cardOrder";
 import { PhoneRequestCard } from "./PhoneRequestCard";
 import { currentPushSubscription, webPushSupport } from "./phonePush";
 
@@ -30,6 +31,8 @@ const RECENT_COUNT = 8;
 type ProjectLookup = ReadonlyMap<string, ReturnType<typeof useProjects>[number]>;
 
 const projectKey = (environmentId: string, projectId: string) => `${environmentId}:${projectId}`;
+
+const cardKey = (thread: EnvironmentThreadShell) => `${thread.environmentId}:${thread.id}`;
 
 function greeting(gt: ReturnType<typeof useGT>) {
   const hour = new Date().getHours();
@@ -64,17 +67,15 @@ export function PhoneHome({ onNewChat }: { readonly onNewChat: () => void }) {
   const needsYou = threads
     .filter((thread) => thread.hasPendingApprovals || thread.hasPendingUserInput)
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const approvalIds = needsYou.flatMap((thread) => (thread.hasPendingApprovals ? [thread.id] : []));
-  // A card stays after its request closes elsewhere, so it can say so under the person's thumb.
-  const [heldIds, setHeldIds] = useState<ReadonlySet<string>>(new Set());
-  if (approvalIds.some((id) => !heldIds.has(id))) {
-    setHeldIds(new Set([...heldIds, ...approvalIds]));
-  }
-  const release = (threadId: string) =>
-    setHeldIds((held) => new Set([...held].filter((id) => id !== threadId)));
-  const cards = threads
-    .filter((thread) => heldIds.has(thread.id) || needsYou.includes(thread))
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const [order, setOrder] = useState<ReadonlyArray<CardSlot>>([]);
+  const nextOrder = nextCardOrder(
+    order,
+    needsYou.map((thread) => ({ key: cardKey(thread), approval: thread.hasPendingApprovals })),
+  );
+  if (nextOrder !== order) setOrder(nextOrder);
+  const release = (key: string) => setOrder((slots) => slots.filter((slot) => slot.key !== key));
+  const threadByKey = new Map(threads.map((thread) => [cardKey(thread), thread]));
+  const cards = nextOrder.flatMap((slot) => threadByKey.get(slot.key) ?? []);
   const working = threads
     .filter(
       (thread) =>
@@ -145,7 +146,7 @@ export function PhoneHome({ onNewChat }: { readonly onNewChat: () => void }) {
             <div className="grid grid-cols-1 gap-2.5">
               {cards.map((thread) => (
                 <PhoneRequestCard
-                  key={thread.id}
+                  key={cardKey(thread)}
                   thread={thread}
                   agent={agentForThread(thread, agents)}
                   project={projectByKey.get(projectKey(thread.environmentId, thread.projectId))}
@@ -156,7 +157,7 @@ export function PhoneHome({ onNewChat }: { readonly onNewChat: () => void }) {
                       project={projectByKey.get(projectKey(thread.environmentId, thread.projectId))}
                     />
                   }
-                  onDone={() => release(thread.id)}
+                  onDone={() => release(cardKey(thread))}
                 />
               ))}
             </div>

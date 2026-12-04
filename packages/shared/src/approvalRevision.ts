@@ -13,6 +13,7 @@ export function approvalRevision(request: {
   readonly requestKind: ProviderRequestKind;
   readonly createdAt: string;
   readonly detail?: string | undefined;
+  readonly detailIsComplete?: true | undefined;
   readonly reason?: string | undefined;
   readonly appName?: string | undefined;
   readonly pushHooks?: ProviderApprovalPushHooks | undefined;
@@ -24,6 +25,7 @@ export function approvalRevision(request: {
     request.requestKind,
     request.createdAt,
     request.detail ?? "",
+    request.detailIsComplete ?? false,
     request.reason ?? "",
     request.appName ?? "",
     pushHooks === undefined

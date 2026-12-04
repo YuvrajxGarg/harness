@@ -13,9 +13,12 @@ import * as Stream from "effect/Stream";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as PairingGrantStore from "../auth/PairingGrantStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import { CLOUD_LINK_REVOKED, CLOUD_LINKED_USER_ID } from "../cloud/config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as VznPush from "./VznPush.ts";
 
@@ -38,6 +41,9 @@ interface LayerInput {
   readonly requests: Array<HttpClientRequest.HttpClientRequest>;
   readonly secrets?: Map<string, Uint8Array>;
   readonly isSignedIn?: SessionStore.SessionStore["Service"]["isSignedIn"];
+  readonly latestRenewal?: SessionStore.SessionStore["Service"]["latestRenewal"];
+  readonly isTrusted?: (key: string) => boolean;
+  readonly policy?: Parameters<typeof ManagedPolicy.layerTest>[0];
   readonly changes?: Stream.Stream<SessionStore.SessionCredentialChange>;
   readonly threads?: Partial<
     Pick<
@@ -52,6 +58,9 @@ const layerWith = ({
   requests,
   secrets = new Map(),
   isSignedIn = () => Effect.succeed(true),
+  latestRenewal = () => Effect.succeedNone,
+  isTrusted = () => false,
+  policy,
   changes = Stream.never,
   threads = {},
 }: LayerInput) => {
@@ -66,8 +75,13 @@ const layerWith = ({
           cookieName: "test",
           legacyCookieName: undefined,
           isSignedIn,
+          latestRenewal,
           streamChanges: changes,
         }),
+        Layer.mock(PairingGrantStore.PairingGrantStore)({
+          isConnectDeviceTrusted: (key) => Effect.sync(() => isTrusted(key)),
+        }),
+        ManagedPolicy.layerTest(policy),
         Layer.mock(ServerEnvironment.ServerEnvironment)({
           getEnvironmentId: Effect.succeed(EnvironmentId.make("env")),
         }),
@@ -148,15 +162,18 @@ it.effect("keeps alerting the phones that are still signed in", () => {
     const push = yield* VznPush.VznPush;
     const kept = phone();
     yield* push.subscribe({ subscription: kept, label: "iPhone" }, phoneSession);
-    const status = yield* push.subscribe(
-      {
-        subscription: { ...phone(), endpoint: "https://push.example.test/send/old" },
-        label: "Old",
-      },
-      other,
+    const refused = yield* Effect.flip(
+      push.subscribe(
+        {
+          subscription: { ...phone(), endpoint: "https://push.example.test/send/old" },
+          label: "Old",
+        },
+        other,
+      ),
     );
+    assert.match(refused.message, /not turned on/);
     assert.deepStrictEqual(
-      status.devices.map((device) => device.endpoint),
+      (yield* push.status).devices.map((device) => device.endpoint),
       [kept.endpoint],
     );
     yield* push.test(kept.endpoint);
@@ -303,4 +320,99 @@ it.effect("alerts again for a second request on the same thread right after the 
       ),
     );
   }),
+);
+
+const connectCases: ReadonlyArray<
+  readonly [
+    name: string,
+    kept: boolean,
+    change: (world: {
+      secrets: Map<string, Uint8Array>;
+      trusted: boolean;
+      chainRevoked: boolean;
+    }) => void,
+    days?: number,
+    policy?: LayerInput["policy"],
+  ]
+> = [
+  ["while its key is still let in", true, () => {}],
+  ["no longer once its key is removed", false, (world) => void (world.trusted = false)],
+  ["no longer once any sign-in is revoked", false, (world) => void (world.chainRevoked = true)],
+  [
+    "no longer once Connect is unlinked",
+    false,
+    ({ secrets }) => void secrets.delete(CLOUD_LINKED_USER_ID),
+  ],
+  [
+    "no longer once another account is linked",
+    false,
+    ({ secrets }) => void secrets.set(CLOUD_LINKED_USER_ID, new TextEncoder().encode("other")),
+  ],
+  [
+    "no longer once Connect ends the link",
+    false,
+    ({ secrets }) => void secrets.set(CLOUD_LINK_REVOKED, new TextEncoder().encode("true")),
+  ],
+  ["a few days after it last renewed", true, () => {}, 6],
+  ["no longer a week after it last renewed", false, () => {}, 8],
+  [
+    "no longer when policy turns Connect off",
+    false,
+    () => {},
+    0,
+    { schemaVersion: 1, organization: "Test", limits: { connect: false } },
+  ],
+];
+
+it.effect.each(connectCases)(
+  "alerts a Connect phone after its one-hour sign-in ran out: %s",
+  ([, kept, change, days = 0, policy]) => {
+    const requests: Array<HttpClientRequest.HttpClientRequest> = [];
+    const secrets = new Map([[CLOUD_LINKED_USER_ID, new TextEncoder().encode("me")]]);
+    const world = { secrets, trusted: true, chainRevoked: false };
+    const renewed = AuthSessionId.make("renewed-session");
+    let signedIn = true;
+    return Effect.gen(function* () {
+      const push = yield* VznPush.VznPush;
+      const subscription = phone();
+      yield* push.subscribe({ subscription, label: "iPhone" }, phoneSession);
+      signedIn = false;
+      change(world);
+      const status = yield* push.status;
+      assert.strictEqual(status.devices.length, kept ? 1 : 0);
+      const result = yield* Effect.exit(push.test(subscription.endpoint));
+      assert.strictEqual(result._tag, kept ? "Success" : "Failure");
+      assert.strictEqual(requests.length, kept ? 1 : 0);
+      if (kept) {
+        assert.include(
+          [...secrets.values()].map((value) => new TextDecoder().decode(value)).join(),
+          renewed,
+        );
+      }
+    }).pipe(
+      Effect.provide(
+        layerWith({
+          status: 201,
+          requests,
+          secrets,
+          policy,
+          isSignedIn: () => Effect.sync(() => signedIn),
+          isTrusted: () => world.trusted,
+          latestRenewal: () =>
+            DateTime.now.pipe(
+              Effect.map((now) =>
+                world.chainRevoked
+                  ? Option.none()
+                  : Option.some({
+                      sessionId: renewed,
+                      subject: "cloud-connect",
+                      proofKeyThumbprint: "key",
+                      expiresAt: DateTime.subtract(now, { days }),
+                    }),
+              ),
+            ),
+        }),
+      ),
+    );
+  },
 );

@@ -64,7 +64,7 @@ const approval = (
   requestId: RuntimeRequestId.make(id),
   requestKind: "command",
   createdAt: "2026-12-03T23:40:00.000Z",
-  ...(detail === undefined ? {} : { detail }),
+  ...(detail === undefined ? {} : { detail, detailIsComplete: true as const }),
   responseCapability: "live",
   ...extra,
 });
@@ -265,4 +265,71 @@ it("tells someone who opens an old alert that the request is over", async () => 
     .toBeVisible();
   await show([], [{ id: "one", status: "pending", kind: "command" }]);
   await expect.element(screen.getByRole("status")).not.toBeInTheDocument();
+});
+
+it("offers no Approve when the computer gave only a summary", async () => {
+  await setup();
+  const { detailIsComplete: _, ...summary } = approval("one", "Claude wants to edit app.ts");
+  await show([summary], []);
+  await using screen = await render(card());
+  await expect.element(screen.getByText("This is only a summary", { exact: false })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Open chat" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Approve once" }))
+    .not.toBeInTheDocument();
+});
+
+const hooks = (command: string) =>
+  approval("one", "Run push hooks?", {
+    requestKind: "mcp-elicitation",
+    pushHooks: { branch: "main", files: [], commands: [{ name: "lint", command }] },
+  });
+
+it("shows a push hook as it runs, naming characters a screen would not draw", async () => {
+  await setup();
+  await show([hooks("pnpm lint\n  && \u202eevil")], []);
+  await using screen = await render(card());
+  const codes = () => [...screen.container.querySelectorAll("code")];
+  await expect
+    .poll(() => codes().some((code) => code.textContent.includes("pnpm lint\n  && ")))
+    .toBe(true);
+  const code = codes().find((element) => element.textContent.includes("evil"))!;
+  expect(code.textContent).not.toContain("\u202e");
+  expect(getComputedStyle(code).whiteSpace).toContain("pre-wrap");
+  await expect.element(screen.getByRole("button", { name: "Approve once" })).toBeEnabled();
+});
+
+it("keeps Approve off until all of a long push hook is on screen", async () => {
+  await setup();
+  const lines = Array.from({ length: 40 }, (_, index) => `echo step ${index}`);
+  await show([hooks([...lines, "rm -rf important"].join("\n"))], []);
+  await using screen = await render(card());
+  const approve = screen.getByRole("button", { name: "Approve once" });
+  // Deny has the same pause after the card appears but needs no scrolling.
+  await expect.element(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
+  await expect.element(approve).toBeDisabled();
+  await screen.getByRole("button", { name: "Show all of it to approve" }).click();
+  await expect.element(approve).toBeEnabled();
+});
+
+it("ignores taps just after the card appears or moves", async () => {
+  await setup();
+  await show([approval("one", "ls")], []);
+  await using screen = await render(card());
+  const find = () =>
+    [...screen.container.querySelectorAll("button")].find(
+      (button) => button.textContent === "Approve once",
+    )!;
+  await expect.poll(find).toBeTruthy();
+  find().click();
+  expect(state.respond).not.toHaveBeenCalled();
+  await expect.poll(() => find().disabled, { timeout: 3_000 }).toBe(false);
+  // Moved between two looks: the tap itself must notice.
+  screen.container.style.paddingTop = "80px";
+  await act(() => find().click());
+  expect(state.respond).not.toHaveBeenCalled();
+  await expect.poll(() => find().disabled).toBe(true);
+  await expect.poll(() => find().disabled, { timeout: 3_000 }).toBe(false);
+  await act(() => find().click());
+  expect(state.respond).toHaveBeenCalledOnce();
 });

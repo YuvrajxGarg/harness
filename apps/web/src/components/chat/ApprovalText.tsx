@@ -99,6 +99,15 @@ function ApprovalTextBox({
       data-approval-detail={detail}
       tabIndex={0}
     >
+      <ApprovalTextParts parts={parts} />
+    </code>
+  );
+}
+
+/** Approval text with each character a screen would not draw shown by name. */
+export function ApprovalTextParts({ parts }: { parts: ReadonlyArray<ApprovalTextPart> }) {
+  return (
+    <>
       {parts.map((part, index) =>
         part.named ? (
           // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
@@ -109,6 +118,6 @@ function ApprovalTextBox({
           part.text
         ),
       )}
-    </code>
+    </>
   );
 }

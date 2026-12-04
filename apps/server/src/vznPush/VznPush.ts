@@ -14,6 +14,7 @@ import {
 import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -23,11 +24,16 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { CLOUD_CONNECT_SUBJECT } from "../auth/EnvironmentAuth.ts";
+import * as PairingGrantStore from "../auth/PairingGrantStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { CLOUD_LINK_REVOKED, CLOUD_LINKED_USER_ID } from "../cloud/config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
+import * as ManagedLimits from "../policy/managedLimits.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { shouldPublishAgentAwarenessEvent } from "../relay/AgentAwarenessRelay.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -50,9 +56,17 @@ const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 interface StoredDevice extends VznPushSubscription {
   /** The sign-in that turned alerts on. Absent on devices saved before alerts were tied to one. */
   readonly sessionId?: AuthSessionId;
+  /** The VZN Connect account the computer was linked to then. Another account's phones get nothing. */
+  readonly connectUser?: string;
   readonly label: string;
   readonly createdAt: string;
 }
+
+/**
+ * How long a VZN Connect phone keeps alerts after its last one-hour sign-in ran out. A phone that
+ * loses its VZN account stops renewing, and this computer is not told.
+ */
+const CONNECT_ALERTS_WITHOUT_RENEWAL = Duration.days(7);
 
 type AlertPhase = "waiting_for_approval" | "waiting_for_input" | "completed" | "failed";
 
@@ -142,6 +156,8 @@ export class VznPush extends Context.Service<
 const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const sessions = yield* SessionStore.SessionStore;
+  const pairing = yield* PairingGrantStore.PairingGrantStore;
+  const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projects = yield* ProjectService.ProjectService;
@@ -200,18 +216,54 @@ const make = Effect.gen(function* () {
         Effect.tap((devices) => writeJson(SUBSCRIPTIONS_SECRET, devices)),
       ),
     );
+  const linkedConnectUser = secrets
+    .get(CLOUD_LINKED_USER_ID)
+    .pipe(Effect.map(Option.map((bytes) => new TextDecoder().decode(bytes))));
+
+  /**
+   * The sign-in that lets the device get alerts now, or none. A VZN Connect sign-in lasts an hour
+   * and is renewed by a new one, so the phone follows its renewals while this computer would still
+   * let its key in: trusted, nothing revoked, allowed by policy, linked to the same account.
+   */
+  const currentSession = Effect.fnUntraced(function* (device: StoredDevice) {
+    if (device.sessionId === undefined) return Option.none<AuthSessionId>();
+    const bound = (yield* sessions.isSignedIn(device.sessionId))
+      ? Option.some(device.sessionId)
+      : Option.none<AuthSessionId>();
+    const renewal = yield* sessions.latestRenewal(device.sessionId);
+    if (Option.isNone(renewal) || renewal.value.subject !== CLOUD_CONNECT_SUBJECT) return bound;
+    const user = yield* linkedConnectUser;
+    const now = yield* DateTime.now;
+    const stillLetIn =
+      ManagedLimits.allowsConnect(managedPolicy) &&
+      Option.isSome(user) &&
+      user.value === device.connectUser &&
+      Option.isNone(yield* secrets.get(CLOUD_LINK_REVOKED)) &&
+      DateTime.isLessThan(
+        now,
+        DateTime.addDuration(renewal.value.expiresAt, CONNECT_ALERTS_WITHOUT_RENEWAL),
+      ) &&
+      (yield* pairing.isConnectDeviceTrusted(renewal.value.proofKeyThumbprint));
+    return stillLetIn ? Option.some(renewal.value.sessionId) : bound;
+  });
+
   // The sign-in is read each time, not only on a revocation event: the CLI can revoke from another
   // process. A device with no sign-in cannot be shown to be allowed, so it goes too.
   const signedInDevices = lock
     .withPermits(1)(
       Effect.gen(function* () {
         const devices = yield* readDevices;
-        const kept = yield* Effect.filter(devices, (device) =>
-          device.sessionId === undefined
-            ? Effect.succeed(false)
-            : sessions.isSignedIn(device.sessionId),
-        );
-        if (kept.length < devices.length) yield* writeJson(SUBSCRIPTIONS_SECRET, kept);
+        const kept = (yield* Effect.forEach(devices, (device) =>
+          currentSession(device).pipe(
+            Effect.map(
+              Option.map((sessionId) =>
+                sessionId === device.sessionId ? device : { ...device, sessionId },
+              ),
+            ),
+          ),
+        )).flatMap(Option.toArray);
+        if (kept.length < devices.length || kept.some((device, index) => device !== devices[index]))
+          yield* writeJson(SUBSCRIPTIONS_SECRET, kept);
         return kept;
       }),
     )
@@ -277,7 +329,11 @@ const make = Effect.gen(function* () {
     yield* Effect.forEach(
       devices,
       (device) =>
-        deliver(device, message).pipe(
+        // Asked again here: earlier phones may have been slow, and this one signed out meanwhile.
+        currentSession(device).pipe(
+          Effect.flatMap((session) =>
+            Option.isSome(session) ? deliver(device, message) : Effect.void,
+          ),
           Effect.catch((error) =>
             Effect.logWarning("phone notification not delivered", { reason: error.message }),
           ),
@@ -392,13 +448,31 @@ const make = Effect.gen(function* () {
       sessionId: AuthSessionId,
     ) {
       const createdAt = DateTime.formatIso(yield* DateTime.now);
+      const connectUser = Option.getOrUndefined(
+        yield* linkedConnectUser.pipe(
+          Effect.mapError(fail("Could not check which phones are signed in")),
+        ),
+      );
+      const device: StoredDevice = {
+        ...input.subscription,
+        label: input.label.trim() || "Phone",
+        createdAt,
+        sessionId,
+        ...(connectUser === undefined ? {} : { connectUser }),
+      };
       yield* updateDevices((devices) =>
         [
-          { ...input.subscription, label: input.label.trim() || "Phone", createdAt, sessionId },
-          ...devices.filter((device) => device.endpoint !== input.subscription.endpoint),
+          device,
+          ...devices.filter(({ endpoint }) => endpoint !== input.subscription.endpoint),
         ].slice(0, MAX_DEVICES),
       );
-      return yield* status;
+      const saved = yield* status;
+      if (!saved.devices.some(({ endpoint }) => endpoint === device.endpoint)) {
+        return yield* new VznPushError({
+          message: "Alerts were not turned on: this sign-in has ended. Reload VZN and try again.",
+        });
+      }
+      return saved;
     }),
     unsubscribe: Effect.fn("VznPush.unsubscribe")(function* (endpoint: string) {
       yield* updateDevices((devices) => devices.filter((device) => device.endpoint !== endpoint));
@@ -417,17 +491,14 @@ const make = Effect.gen(function* () {
       });
     }),
     start: Effect.fn("VznPush.start")(function* () {
+      // A sign-in going away forgets its phone; a renewal moves the phone to the new sign-in, so
+      // signing out every other session does not take the phone's own alerts with it.
       const forgetSignedOut = signedInDevices.pipe(
         Effect.catch((error) =>
           Effect.logWarning("signed-out phones not cleared", { reason: error.message }),
         ),
       );
-      yield* forkParked(
-        Stream.runForEach(
-          sessions.streamChanges.pipe(Stream.filter((change) => change.type === "clientRemoved")),
-          () => forgetSignedOut,
-        ),
-      );
+      yield* forkParked(Stream.runForEach(sessions.streamChanges, () => forgetSignedOut));
       yield* Effect.forkScoped(forgetSignedOut);
       yield* forkParked(
         Stream.runForEach(threads.streamDomainEvents, (event) =>

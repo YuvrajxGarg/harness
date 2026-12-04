@@ -135,6 +135,39 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
     }).pipe(Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );
 
+  it.effect("follows a device key to its newest session until one of them is revoked", () =>
+    Effect.gen(function* () {
+      const sessions = yield* SessionStore.SessionStore;
+      const issue = (proofKeyThumbprint: string, subject = "cloud-connect") =>
+        sessions.issue({
+          subject,
+          method: "dpop-access-token",
+          proofKeyThumbprint,
+          ttl: Duration.hours(1),
+        });
+      const latestOf = (id: Parameters<SessionStore.SessionStore["Service"]["latestRenewal"]>[0]) =>
+        sessions.latestRenewal(id).pipe(Effect.map(Option.map((latest) => latest.sessionId)));
+      const first = yield* issue("phone");
+      yield* TestClock.adjust("61 minutes");
+      const second = yield* issue("phone");
+      yield* issue("another-phone");
+      yield* TestClock.adjust("1 minute");
+      yield* issue("phone", "one-time-token");
+      expect(yield* latestOf(first.sessionId)).toEqual(Option.some(second.sessionId));
+      const plain = yield* sessions.issue({ subject: "browser" });
+      expect(yield* latestOf(plain.sessionId)).toEqual(Option.none());
+      yield* sessions.revoke(second.sessionId);
+      expect(yield* latestOf(first.sessionId)).toEqual(Option.none());
+      // A phone let in again after that starts a chain of its own.
+      yield* TestClock.adjust("1 minute");
+      const third = yield* issue("phone");
+      expect(yield* latestOf(third.sessionId)).toEqual(Option.some(third.sessionId));
+      expect(yield* latestOf(first.sessionId)).toEqual(Option.none());
+      yield* sessions.revokeByProofKey("phone");
+      expect(yield* latestOf(third.sessionId)).toEqual(Option.none());
+    }).pipe(Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
+  );
+
   it.effect("expires a connected session at its credential deadline", () =>
     Effect.gen(function* () {
       const sessions = yield* SessionStore.SessionStore;

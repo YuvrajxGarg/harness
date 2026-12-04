@@ -1537,6 +1537,7 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
         approval?.turnItem.type === "approval_request" ? approval.turnItem.prompt : undefined,
         command.command,
       );
+      assert.deepInclude(approval?.turnItem, { promptIsComplete: true });
 
       yield* runtime.respondToRuntimeRequest({
         requestId: event!.runtimeRequest.id,
@@ -1666,6 +1667,10 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
           ? approval.turnItem.prompt
           : undefined,
         `mcp__acme__query: {"query":"${"x".repeat(386)}...`,
+      );
+      assert.notProperty(
+        approval?.type === "turn_item.updated" ? approval.turnItem : undefined,
+        "promptIsComplete",
       );
 
       const request = events.find((event) => event.type === "runtime_request.updated");

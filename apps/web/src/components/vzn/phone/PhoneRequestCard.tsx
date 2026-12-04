@@ -8,6 +8,7 @@ import {
   type ClosedRequestOutcome,
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
+  pushHooksApprovalRows,
   type ThreadPendingApproval,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
@@ -16,7 +17,7 @@ import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, MessageCircleQuestionIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
@@ -29,10 +30,12 @@ import {
 } from "../../../state/threads";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../../threadRoutes";
+import { ApprovalTextParts } from "../../chat/ApprovalText";
 import { PushHooksApprovalDetails } from "../../chat/PushHooksApprovalDetails";
 import { Button } from "../../ui/button";
 import { taskTitle, type VznAgent } from "../agents";
 import { ClosedRequestText } from "./ClosedRequestText";
+import { useSettled } from "./useSettled";
 
 interface CardProject {
   readonly title: string;
@@ -196,12 +199,21 @@ function ApprovalRequest({
     approval.options === undefined ||
     approval.options.some((option) => option.decision === decision);
   const warning = approval.options?.find((option) => option.decision === "accept")?.warning;
-  const text = approval.pushHooks ? null : (approval.detail ?? "");
-  const tooLong = text !== null && approvalTextParts(text).hiddenLength > 0;
-  const readable = text === null || (text.trim() !== "" && !tooLong);
-  const canAnswer = mayAnswer && connected && !sending;
+  const { pushHooks } = approval;
+  const text = approval.detail ?? "";
+  const isCut = (value: string) => approvalTextParts(value).hiddenLength > 0;
+  const tooLong = pushHooks
+    ? pushHooksApprovalRows(pushHooks, m).some((row) => isCut(row.code) || isCut(row.name ?? ""))
+    : isCut(text);
+  const missing = !pushHooks && text.trim() === "";
+  const summaryOnly = !pushHooks && approval.detailIsComplete !== true;
+  const readable = !missing && !tooLong && !summaryOnly;
+  const buttons = useRef<HTMLDivElement>(null);
+  const { settled, checkStill } = useSettled(buttons);
+  const canAnswer = mayAnswer && connected && !sending && settled;
 
   const decide = async (decision: "accept" | "decline") => {
+    if (!checkStill()) return;
     setSending(true);
     setError(null);
     const result = await respond({
@@ -233,9 +245,7 @@ function ApprovalRequest({
           ? m(PUSH_HOOKS_APPROVAL_QUESTION)
           : requestQuestion(gt, approval.requestKind, agent?.label)}
       </p>
-      {approval.pushHooks ? (
-        <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
-      ) : text === null || text.trim() === "" ? (
+      {missing ? (
         <p className="text-sm text-warning-foreground">
           <T>VZN was not told the details. Open the chat to review it.</T>
         </p>
@@ -244,8 +254,19 @@ function ApprovalRequest({
           <T>This is too long to show here in full. Open the chat to review it.</T>
         </p>
       ) : (
-        <FullText text={text} onVisible={setVisible} />
+        <FullText onVisible={setVisible}>
+          {pushHooks ? (
+            <PushHooksApprovalDetails pushHooks={pushHooks} />
+          ) : (
+            <ApprovalTextParts parts={approvalTextParts(text).parts} />
+          )}
+        </FullText>
       )}
+      {summaryOnly && !missing ? (
+        <p className="text-sm text-warning-foreground">
+          <T>This is only a summary. Open the chat to review all of it.</T>
+        </p>
+      ) : null}
       <dl className="grid min-w-0 grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
         {approval.appName ? <Row label={gt("App")}>{approval.appName}</Row> : null}
         {approval.reason ? <Row label={gt("Why")}>{approval.reason}</Row> : null}
@@ -277,7 +298,7 @@ function ApprovalRequest({
           {error}
         </p>
       ) : null}
-      <div className="flex gap-2">
+      <div ref={buttons} className="flex gap-2">
         {offers("decline") ? (
           <Button
             size="lg"
@@ -293,7 +314,7 @@ function ApprovalRequest({
           <Button
             size="lg"
             className="flex-1"
-            disabled={!canAnswer || (text !== null && !visible)}
+            disabled={!canAnswer || !visible}
             onClick={() => void decide("accept")}
           >
             <T>Approve once</T>
@@ -343,10 +364,10 @@ function Row({ label, children }: { readonly label: string; readonly children: R
 
 /** The whole text. A long one starts short and says so; `onVisible` is true once none is hidden. */
 function FullText({
-  text,
+  children,
   onVisible,
 }: {
-  readonly text: string;
+  readonly children: React.ReactNode;
   readonly onVisible: (visible: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -364,7 +385,7 @@ function FullText({
   };
   return (
     <div className="grid min-w-0 grid-cols-1 gap-2">
-      <code
+      <div
         ref={watch}
         data-phone-request-text
         className={cn(
@@ -372,17 +393,8 @@ function FullText({
           expanded ? "overflow-visible" : "max-h-32 overflow-hidden",
         )}
       >
-        {approvalTextParts(text).parts.map((part, index) =>
-          part.named ? (
-            // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
-            <span key={index} className="rounded-xs bg-warning-surface text-warning-foreground">
-              {part.text}
-            </span>
-          ) : (
-            part.text
-          ),
-        )}
-      </code>
+        {children}
+      </div>
       {clipped && !expanded ? (
         <Button size="sm" variant="outline" onClick={() => setExpanded(true)}>
           <T>Show all of it to approve</T>
