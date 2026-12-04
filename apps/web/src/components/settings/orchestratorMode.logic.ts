@@ -65,3 +65,18 @@ export function recommendedOrchestratorMode(
   }
   return patch;
 }
+
+/** A saved pick still runs only while its agent is on and available here and lists the model. */
+export function availableModelSelection(
+  selection: ModelSelection | null,
+  entries: ReadonlyArray<ProviderInstanceEntry>,
+): ModelSelection | null {
+  if (selection === null) return null;
+  const entry = entries.find((candidate) => candidate.instanceId === selection.instanceId);
+  return entry !== undefined &&
+    entry.enabled &&
+    entry.isAvailable &&
+    entry.models.some((model) => model.slug === selection.model)
+    ? selection
+    : null;
+}

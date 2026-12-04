@@ -1477,7 +1477,14 @@ const make = Effect.gen(function* () {
             ORCHESTRATOR_ROLE_MODEL_SETTINGS[role ?? "general"]
           ]
         : null;
-      if (selection !== null) {
+      // A provider turned off for this project would fail at dispatch, past the fallback.
+      if (
+        selection !== null &&
+        (yield* threadManagement.isProviderInstanceEnabledForProject({
+          projectId,
+          instanceId: selection.instanceId,
+        }))
+      ) {
         return {
           providerInstanceId: selection.instanceId,
           model: selection.model,
@@ -3311,18 +3318,23 @@ const make = Effect.gen(function* () {
           skipAgentModeRefusal: isRetryOfAcceptedDelegation,
         });
       // The caller's own pick and the crew agent's file come first; the configured default fills in.
-      const defaultTarget =
+      const configuredDefault =
         input.target?.providerInstanceId === undefined &&
         input.target?.driverKind === undefined &&
         input.target?.model === undefined &&
         crewAgent.model === undefined
           ? yield* delegatedDefaultTarget(parent.thread.projectId, input.role)
           : undefined;
+      // The agent file's effort beats the setting's options, as the caller's options do below.
+      const defaultTarget =
+        configuredDefault !== undefined && crewAgent.effort !== undefined
+          ? { ...configuredDefault, options: undefined }
+          : configuredDefault;
       const target =
         defaultTarget === undefined
           ? yield* resolveWith(input.target)
           : // A default whose agent or model is gone must not fail the task: it inherits instead.
-            yield* resolveWith({ ...input.target, ...defaultTarget }).pipe(
+            yield* resolveWith({ ...defaultTarget, ...input.target }).pipe(
               Effect.catch(() => resolveWith(input.target)),
             );
       const runtimeMode = yield* resolveRuntimeMode(
