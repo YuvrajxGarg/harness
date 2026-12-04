@@ -32,6 +32,8 @@ export interface PullRequestListPreferences {
   readonly author?: string | undefined;
   readonly labels?: ReadonlyArray<string> | undefined;
   readonly sort?: PullRequestListSort;
+  /** Lists the pull requests threads made instead, in this state. */
+  readonly made?: PullRequestListState;
 }
 
 export type PullRequestListPreferencePatch = {
@@ -57,6 +59,7 @@ export const PullRequestListPreferencesSchema = Schema.Struct({
   author: Schema.optional(BoundedPreference),
   labels: Schema.optional(Schema.Array(BoundedPreference).check(Schema.isMaxLength(10))),
   sort: Schema.optional(PullRequestListSort),
+  made: Schema.optional(PullRequestListState),
 });
 
 const decodePullRequestListPreferences = Schema.decodeUnknownOption(
@@ -87,6 +90,7 @@ export function pullRequestListPreferences(
     ...(search.author ? { author: search.author } : {}),
     ...(search.labels && search.labels.length > 0 ? { labels: search.labels } : {}),
     ...(search.sort && search.sort !== "ready" ? { sort: search.sort } : {}),
+    ...(search.made ? { made: search.made } : {}),
   };
 }
 

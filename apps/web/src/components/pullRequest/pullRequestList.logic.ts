@@ -380,6 +380,8 @@ export interface PullRequestStatsTarget {
   readonly input: {
     readonly refs: ReadonlyArray<{
       readonly projectId: ProjectId;
+      /** Names the repository where a Space's folders share its project. */
+      readonly host: string;
       readonly repository: string;
       readonly number: number;
     }>;
@@ -439,6 +441,7 @@ export function pullRequestStatsBatches(
       key,
       ref: {
         projectId: entry.projectId,
+        host: entry.host,
         repository: entry.repository,
         number: entry.number,
       },
