@@ -7,6 +7,7 @@ import {
   ProviderInstanceId,
   type ClaudeAgentDefinition,
   type EnvironmentId,
+  type ModelSelection,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
@@ -193,15 +194,17 @@ export function useAgentWorkspace() {
       readonly worktree?: boolean;
       /** Overrides the agent's own model, as a project's coordinator model does. */
       readonly model?: string;
+      /** Used when `model` is empty, as Settings > Orchestrator mode's coordinator model is. */
+      readonly modelSelection?: ModelSelection | null;
     },
   ) => {
     const threadId = newThreadId();
     const createdAt = new Date().toISOString();
     const title = `[${agent.label}] ${options?.title ?? task.split("\n")[0]!.slice(0, 80)}`;
-    const modelSelection = {
-      instanceId: CLAUDE_INSTANCE,
-      model: options?.model || agentModel(agent),
-    };
+    const modelSelection: ModelSelection =
+      !options?.model && options?.modelSelection
+        ? options.modelSelection
+        : { instanceId: CLAUDE_INSTANCE, model: options?.model || agentModel(agent) };
     const runtimeMode = agentRuntimeMode(agent);
     // Two agents editing one checkout overwrite each other, so a task that starts while another
     // runs in the same project gets its own worktree. A repository with a remote always does, so

@@ -20,7 +20,17 @@ Name the agent and say "hand to": **"Hand the security audit to Thanos"** works 
 
 ## Model and tools
 
-A handed-off thread runs on the model in the agent's file (`model: sonnet`, for example) when the provider offers it, unless the handoff names another model. Otherwise it uses the model of the chat that handed it off. If the agent's file lists `tools`, the thread can use only those built-in tools, plus the ones VZN needs to show progress and load its own tools.
+A handed-off thread picks its model in this order:
+
+1. The model the handoff names.
+2. The agent's file: `model: sonnet` and `effort: high`, for example, when the provider offers them.
+3. **Settings > Threads > Orchestrator mode**, by the kind of work: planning and design, research, implementation, testing, review, or other. **Use recommended** plans on Opus, builds on Sonnet, and searches code on Haiku. Like other settings, you can set it for every environment, one environment, or one project.
+4. The Space's **Thread model**.
+5. The model of the chat that handed it off.
+
+Orchestrator mode also sets the model for a new Space main chat (unless the Space picks its own coordinator model) and for Claude's built-in code search helper, which otherwise runs on Opus with a Claude subscription.
+
+If the agent's file lists `tools`, the thread can use only those built-in tools, plus the ones VZN needs to show progress and load its own tools.
 
 ## One agent per checkout
 

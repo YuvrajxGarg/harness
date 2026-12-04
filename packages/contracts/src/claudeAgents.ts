@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 /**
  * A Claude Code subagent: one Markdown file in `~/.claude/agents/<name>.md`. Claude Code
- * reads `name`, `description`, `model`, `color`, `tools` and `permissionMode`; it ignores
+ * reads `name`, `description`, `model`, `effort`, `color`, `tools` and `permissionMode`; it ignores
  * the keys VZN adds (`role`, `face`, `faceStyle`, `shape`, `accessory`, `portrait`, `lead`,
  * `sidekicks`).
  */
@@ -19,6 +19,8 @@ export const ClaudeAgentDefinition = Schema.Struct({
   /** The agent's system prompt: the file's body. */
   prompt: Schema.String.check(Schema.isMaxLength(100_000)),
   model: Schema.optional(Schema.String.check(Schema.isMaxLength(120))),
+  /** Reasoning effort, such as `high`; a delegated thread runs at it when its model offers it. */
+  effort: Schema.optional(Schema.String.check(Schema.isMaxLength(20))),
   color: Schema.optional(Schema.String.check(Schema.isMaxLength(40))),
   tools: Schema.optional(Schema.String.check(Schema.isMaxLength(2_000))),
   permissionMode: Schema.optional(Schema.String.check(Schema.isMaxLength(40))),
