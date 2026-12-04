@@ -269,6 +269,8 @@ import {
   PullRequestRoutingIdentityResult,
   PullRequestStack,
   PullRequestLinkedThreadsResult,
+  PullRequestThreadListInput,
+  PullRequestThreadListResult,
   PullRequestSummary,
   PullRequestReviewerCandidateList,
   PullRequestReviewerCandidatesInput,
@@ -783,6 +785,7 @@ export const WS_METHODS = {
   pullRequestsRoutingIdentity: "pullRequests.routingIdentity",
   pullRequestsStack: "pullRequests.stack",
   pullRequestsLinkedThreads: "pullRequests.linkedThreads",
+  pullRequestsThreadList: "pullRequests.threadList",
   pullRequestsDetail: "pullRequests.detail",
   pullRequestsPreview: "pullRequests.preview",
   pullRequestsChecks: "pullRequests.checks",
@@ -1384,6 +1387,12 @@ const WsPullRequestsSummaryRpc = Rpc.make(WS_METHODS.pullRequestsSummary, {
 const WsPullRequestsStackRpc = Rpc.make(WS_METHODS.pullRequestsStack, {
   payload: PullRequestRef,
   success: Schema.NullOr(PullRequestStack),
+  error: PullRequestRpcError,
+});
+
+const WsPullRequestsThreadListRpc = Rpc.make(WS_METHODS.pullRequestsThreadList, {
+  payload: PullRequestThreadListInput,
+  success: PullRequestThreadListResult,
   error: PullRequestRpcError,
 });
 
@@ -2924,6 +2933,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsRoutingIdentityRpc,
   WsPullRequestsStackRpc,
   WsPullRequestsLinkedThreadsRpc,
+  WsPullRequestsThreadListRpc,
   WsPullRequestsDetailRpc,
   WsPullRequestsPreviewRpc,
   WsPullRequestsChecksRpc,

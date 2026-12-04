@@ -81,6 +81,8 @@ import {
   STATE_TABS,
 } from "./pullRequestListOptions";
 import { PullRequestsColumn } from "./PullRequestsColumn";
+import { PullRequestsMadeInVzn } from "./PullRequestsMadeInVzn";
+import { usePullRequestsMadeInVzn } from "./usePullRequestsMadeInVzn";
 import { PullRequestListGroups } from "./PullRequestListGroups";
 import { pullRequestPanelReference } from "./usePullRequestDetail";
 import { usePullRequestIntentPrefetch } from "./usePullRequestIntentPrefetch";
@@ -103,6 +105,7 @@ import { registerCommands } from "~/shortcuts/dispatcher";
 import { isTerminalFocused } from "~/lib/terminalFocus";
 import { PanelLayoutControls, RightPanelMaximizeControl } from "../chat/PanelLayoutControls";
 import { Button } from "../ui/button";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { SidebarInset, useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -162,6 +165,7 @@ const PAGE_SIZE = 99;
 const MAX_PAGE_SIZE = 500;
 const EMPTY_VIEWERS: PullRequestListResult["viewers"] = {};
 const EMPTY_PARTITIONS: PullRequestPartitionsSnapshot = { authored: [], reviewing: [] };
+const NO_ENVIRONMENT_QUERIES: ReturnType<typeof usePullRequestScope>["environmentQueries"] = [];
 const NO_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> = [];
 const EMPTY_PREVIEW_SESSIONS = {};
 const EMPTY_PREVIEW_DESKTOP_STATE = {};
@@ -221,13 +225,16 @@ export function PullRequestsPage() {
     scopedProjects,
     selectedProject,
     queryEnvironmentIds,
-    environmentQueries,
-    preferredEnvironmentQueries,
+    environmentQueries: scopedQueries,
+    preferredEnvironmentQueries: scopedPreferredQueries,
     assignmentKey,
     linkedSelection,
     expectedHosts,
     projectsKnown,
   } = usePullRequestScope(search, hostReads);
+  const madeInVzn = search.made !== undefined;
+  const environmentQueries = madeInVzn ? NO_ENVIRONMENT_QUERIES : scopedQueries;
+  const preferredEnvironmentQueries = madeInVzn ? NO_ENVIRONMENT_QUERIES : scopedPreferredQueries;
   const rightPanelRef = capableEnvironments.length === 0 ? null : PULL_REQUESTS_PANEL_REF;
   const openPanelPullRequestUrl = useOpenPanelPullRequestUrl(rightPanelRef);
   const rightPanelState = useRightPanelStore((state) =>
@@ -278,6 +285,7 @@ export function PullRequestsPage() {
           involvement: next.involvement ?? previous.involvement,
           state: next.state ?? previous.state,
           ...(next.sort && next.sort !== "ready" ? { sort: next.sort } : {}),
+          ...(next.made ? { made: next.made } : {}),
           ...(next.repository ? { repository: next.repository } : {}),
           ...(next.number ? { number: next.number } : {}),
           ...(next.projectId ? { projectId: next.projectId } : {}),
@@ -332,6 +340,16 @@ export function PullRequestsPage() {
     localFilters,
     hasLocalFilters,
   } = usePullRequestQueryFilters(search, typedQuery);
+  const scopedEnvironments = capableEnvironments.filter(
+    ({ environmentId }) => scopedEnvironmentId === null || environmentId === scopedEnvironmentId,
+  );
+  const answersMade = (environment: (typeof scopedEnvironments)[number]) =>
+    environment.serverConfig?.environment.capabilities.pullRequestThreadList === true;
+  const madeList = usePullRequestsMadeInVzn(
+    scopedEnvironments.filter(answersMade).map(({ environmentId }) => environmentId),
+    search.made,
+    sentQuery,
+  );
   const turnRefreshes = usePullRequestTurnRefreshes([
     ...new Set(environmentQueries.map(({ environmentId }) => environmentId)),
   ]);
@@ -737,7 +755,7 @@ export function PullRequestsPage() {
     () => {
       refreshList(true);
     },
-    { enabled: pullRequestsSupported },
+    { enabled: pullRequestsSupported && !madeInVzn },
   );
 
   const viewers = baselineQuery.data?.viewers ?? listData?.viewers ?? EMPTY_VIEWERS;
@@ -1206,8 +1224,10 @@ export function PullRequestsPage() {
     <PullRequestSearchInput
       value={search.q ?? ""}
       label={gt("Search pull requests")}
-      placeholder={gt("Search pull requests, or label:bug")}
-      busy={typedQuery.length > 0 && (!querySettled || showingCarried)}
+      placeholder={
+        madeInVzn ? gt("Search pull requests") : gt("Search pull requests, or label:bug")
+      }
+      busy={typedQuery.length > 0 && (!querySettled || (showingCarried && !madeInVzn))}
       onChange={(query) => updateListScope({ q: query || undefined })}
       onSubmit={submitQuery}
     />
@@ -1264,6 +1284,17 @@ export function PullRequestsPage() {
           title={gt("Pull requests unavailable")}
           error={gt("Update your VZN servers to browse pull requests.")}
         />
+      ) : madeInVzn ? (
+        <PullRequestsMadeInVzn
+          list={madeList}
+          environmentLabels={scopedEnvironments.length > 1 ? environmentLabels : null}
+          outdatedServers={scopedEnvironments
+            .filter((environment) => !answersMade(environment))
+            .map(({ label }) => label)}
+          filtered={sentQuery.length > 0 || search.made !== "all"}
+          selected={selected}
+          onSelect={selectEntry}
+        />
       ) : firstLoad ? (
         <PullRequestListGhost rows={7} caption={gt("Loading pull requests…")} />
       ) : listError && shownCount === 0 ? (
@@ -1311,7 +1342,7 @@ export function PullRequestsPage() {
         />
       )}
 
-      {listError && shownCount > 0 ? (
+      {!madeInVzn && listError && shownCount > 0 ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
           <span>{gt("{error} Showing the last pull requests loaded.", { error: listError })}</span>
           <Button size="xs" variant="outline" onClick={listQuery.retry}>
@@ -1319,7 +1350,7 @@ export function PullRequestsPage() {
           </Button>
         </div>
       ) : null}
-      {listData?.truncated && entries.length > 0 ? (
+      {!madeInVzn && listData?.truncated && entries.length > 0 ? (
         <div className="flex justify-center py-3 text-xs text-muted-foreground">
           {loadingMore ? (
             <span className="flex items-center gap-2">
@@ -1421,16 +1452,50 @@ export function PullRequestsPage() {
       }
     />
   );
+  const serverMenu =
+    capableEnvironments.length > 1 ? (
+      <PullRequestCompactFilterMenu
+        label={gt("Filter by server")}
+        outlined
+        value={scopedEnvironmentId ?? ""}
+        options={serverMenuOptions}
+        onChange={(server) =>
+          updateListScope({
+            environmentId: server === "" ? undefined : (server as EnvironmentId),
+            projectId: undefined,
+          })
+        }
+      />
+    ) : null;
   const columnProps = {
-    refreshing,
-    onRefresh: () => void refreshFromHost(),
+    refreshing: madeInVzn ? madeList.pending : refreshing,
+    onRefresh: () => (madeInVzn ? madeList.refresh() : void refreshFromHost()),
     searchValue: search.q ?? "",
     involvement: search.involvement,
-    state: search.state,
+    state: search.made ?? search.state,
+    madeInVzn,
+    serverMenu,
+    scopeSwitch: (
+      <ToggleGroup
+        aria-label={gt("Which pull requests to list")}
+        value={[madeInVzn ? "made" : "projects"]}
+        onValueChange={([next]) => {
+          if (next !== undefined) updateListScope({ made: next === "made" ? "all" : undefined });
+        }}
+      >
+        <Toggle value="projects">
+          <T>From projects</T>
+        </Toggle>
+        <Toggle value="made">
+          <T>Made in VZN</T>
+        </Toggle>
+      </ToggleGroup>
+    ),
     host: search.host,
     hostMenuOptions,
     onInvolvement: (involvement: PullRequestInvolvement) => updateListScope({ involvement }),
-    onState: (state: PullRequestListState) => updateListScope({ state }),
+    onState: (state: PullRequestListState) =>
+      updateListScope(madeInVzn ? { made: state } : { state }),
     onHost: (host: string | undefined) => updateListScope({ host }),
     searchInput,
     sortMenu,

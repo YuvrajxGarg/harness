@@ -183,9 +183,15 @@ type CredentialRef = PullRequestRef & { readonly [credentialNamespace]?: string 
 export class PullRequestService extends Context.Service<
   PullRequestService,
   {
-    /** `withFolders` also lists the named project's folder repositories. */
+    /**
+     * `withFolders` also lists the named project's folder repositories; `withSpaceFolders` lists
+     * those the user added to a Space.
+     */
     readonly list: (
-      input: PullRequestListInput & { readonly withFolders?: boolean },
+      input: PullRequestListInput & {
+        readonly withFolders?: boolean;
+        readonly withSpaceFolders?: boolean;
+      },
     ) => Effect.Effect<PullRequestListResult, PullRequestError>;
     readonly listStats: (
       input: PullRequestListStatsInput,
@@ -390,6 +396,8 @@ export interface SupportedProject {
 type WorkspaceProjectsFilter = Pick<PullRequestListInput, "projectId" | "projectIds" | "host"> & {
   /** Also the repositories in each project's folders. */
   readonly withFolders?: boolean;
+  /** Also the repositories in the folders the user added to a Space. */
+  readonly withSpaceFolders?: boolean;
 };
 
 interface WorkspaceProjects {
@@ -960,6 +968,7 @@ export const make = Effect.gen(function* () {
         filter.projectIds,
         filter.host,
         filter.withFolders ?? false,
+        filter.withSpaceFolders ?? false,
       ]);
       const existing = shared.reads.get(key);
       if (existing !== undefined) return existing;
@@ -1008,6 +1017,15 @@ export const make = Effect.gen(function* () {
       }),
     );
 
+  const addedSpaceCheckouts = (
+    project: OrchestrationProjectShell,
+  ): ReadonlyArray<OrchestrationProjectShell> =>
+    addedFolders.isSpace(project.workspaceRoot)
+      ? (project.trackedFolders ?? [])
+          .filter(({ discovered }) => discovered !== true)
+          .map(({ path }) => ({ ...project, workspaceRoot: path, repositoryIdentity: null }))
+      : [];
+
   const readWorkspaceProjects = (
     filter: WorkspaceProjectsFilter,
   ): Effect.Effect<WorkspaceProjects, PullRequestError> =>
@@ -1029,6 +1047,12 @@ export const make = Effect.gen(function* () {
         () => filter.withFolders !== true,
         (projects) =>
           Effect.forEach(projects, withFolderCheckouts).pipe(Effect.map((all) => all.flat())),
+      ),
+      // After every project, so a repository that is its own project keeps that project's checkout.
+      Effect.map((projects) =>
+        filter.withSpaceFolders === true
+          ? [...projects, ...projects.flatMap(addedSpaceCheckouts)]
+          : projects,
       ),
       Effect.flatMap((projects) =>
         Effect.forEach(
@@ -2927,7 +2951,7 @@ export const make = Effect.gen(function* () {
   const filterOptions: PullRequestService["Service"]["filterOptions"] = Effect.fn(
     "PullRequestService.filterOptions",
   )(function* (input) {
-    const { supported } = yield* listWorkspaceProjects(input);
+    const { supported } = yield* listWorkspaceProjects({ ...input, withSpaceFolders: true });
     // Worktrees of one checkout are separate projects over the same repository.
     const repositories = [
       ...new Map(supported.map((project) => [project.cursorKey, project])).values(),
@@ -3065,22 +3089,27 @@ export const make = Effect.gen(function* () {
     "PullRequestService.listStatsUncached",
   )(function* (input) {
     if (input.refs.length === 0) return { stats: [] };
-    const { supported } = yield* listWorkspaceProjects({});
-    const byProject = new Map(supported.map((project) => [project.project.id, project]));
+    // One project at a time: a workspace read gives a shared repository to only one of its projects.
+    const supported = (yield* Effect.forEach(
+      new Set(input.refs.map(({ projectId }) => projectId)),
+      (projectId) => listWorkspaceProjects({ projectId, withSpaceFolders: true }),
+      { concurrency: REPOSITORY_CONCURRENCY },
+    )).flatMap((workspace) => workspace.supported);
+    // A Space's repositories share its project id.
+    const repositoryKey = (projectId: ProjectId, repository: string) =>
+      `${projectId} ${repository.trim().toLowerCase()}`;
+    const byRepository = new Map(
+      supported.map((project) => [repositoryKey(project.project.id, project.repository), project]),
+    );
     const wanted = new Map<
       string,
       { readonly project: SupportedProject; readonly number: number }
     >();
     for (const ref of input.refs) {
-      const project = byProject.get(ref.projectId);
-      if (
-        project === undefined ||
-        project.api.listChangeRequestStats === undefined ||
-        project.repository.toLowerCase() !== ref.repository.trim().toLowerCase()
-      ) {
-        continue;
-      }
-      wanted.set(`${project.project.id} ${ref.number}`, { project, number: ref.number });
+      const key = repositoryKey(ref.projectId, ref.repository);
+      const project = byRepository.get(key);
+      if (project?.api.listChangeRequestStats === undefined) continue;
+      wanted.set(`${key} ${ref.number}`, { project, number: ref.number });
     }
     const byHost = new Map<string, Array<{ project: SupportedProject; number: number }>>();
     for (const entry of wanted.values()) {
@@ -3434,6 +3463,7 @@ export const make = Effect.gen(function* () {
         query,
         cursorEntries,
         withFolders,
+        withSpaceFolders,
       ] = JSON.parse(key) as [
         number,
         string,
@@ -3445,6 +3475,7 @@ export const make = Effect.gen(function* () {
         number | null,
         string | null,
         ReadonlyArray<[string, string]> | null,
+        boolean,
         boolean,
       ];
       return listUncached({
@@ -3458,6 +3489,7 @@ export const make = Effect.gen(function* () {
         ...(query === null ? {} : { query }),
         ...(cursorEntries === null ? {} : { cursors: Object.fromEntries(cursorEntries) }),
         ...(withFolders ? { withFolders } : {}),
+        ...(withSpaceFolders ? { withSpaceFolders } : {}),
       } as Parameters<PullRequestService["Service"]["list"]>[0]);
     },
     {
@@ -3489,6 +3521,7 @@ export const make = Effect.gen(function* () {
         ? null
         : Object.entries(input.cursors).toSorted(([left], [right]) => left.localeCompare(right)),
       input.withFolders ?? false,
+      input.withSpaceFolders ?? false,
     ]);
     // A replacement reader can join a lookup still finishing its previous reader's cancellation.
     return Cache.get(listCache, key).pipe(

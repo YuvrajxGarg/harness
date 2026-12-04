@@ -231,6 +231,7 @@ export const make = Effect.gen(function* () {
       pullRequestChecks: true,
       issues: true,
       linkedThreadRefreshes: true,
+      pullRequestThreadList: true,
       issueLinkedThreads: true,
       issueTrackerAccounts: true,
       sideChats: true,
