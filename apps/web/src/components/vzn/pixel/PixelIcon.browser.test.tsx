@@ -137,19 +137,29 @@ it("draws the kind of work beside a live tool's real label", async () => {
   expect(container.querySelector("[data-pixel-word]")).toBeNull();
 });
 
-it("brings back the plain icon and word when the setting is off, with the row the same height", async () => {
-  const container = box();
-  const row = () => container.querySelector(".live-activity-focus")!.parentElement!;
-  await using _screen = await render(chat([]), { container });
-  await vi.waitFor(() => expect(pixels(container)).toHaveLength(1));
-  const height = row().getBoundingClientRect().height;
-  await setPrefs({ pixelAnimations: false });
-  expect(pixels(container)).toEqual([]);
-  expect(container.querySelector("[data-pixel-word]")).toBeNull();
-  expect(container.querySelector(".lucide-brain")).not.toBeNull();
-  expect(row().firstElementChild!.textContent).toBe("Thinking");
-  expect(row().getBoundingClientRect().height).toBe(height);
-});
+it.each([
+  { name: "the app's mono font", monoFont: null },
+  // Linux CI has no SF Mono or Menlo; a mono font with other line metrics must not grow the row.
+  { name: "a mono font with other line metrics", monoFont: '"Courier New", "PT Mono", monospace' },
+])(
+  "brings back the plain icon and word when the setting is off, with the row the same height ($name)",
+  async ({ monoFont }) => {
+    const root = document.documentElement.style;
+    if (monoFont !== null) root.setProperty("--font-mono", monoFont);
+    using _font = { [Symbol.dispose]: () => root.removeProperty("--font-mono") };
+    const container = box();
+    const row = () => container.querySelector(".live-activity-focus")!.parentElement!;
+    await using _screen = await render(chat([]), { container });
+    await vi.waitFor(() => expect(pixels(container)).toHaveLength(1));
+    const height = row().getBoundingClientRect().height;
+    await setPrefs({ pixelAnimations: false });
+    expect(pixels(container)).toEqual([]);
+    expect(container.querySelector("[data-pixel-word]")).toBeNull();
+    expect(container.querySelector(".lucide-brain")).not.toBeNull();
+    expect(row().firstElementChild!.textContent).toBe("Thinking");
+    expect(row().getBoundingClientRect().height).toBe(height);
+  },
+);
 
 it("moves on one clock while visible and stops the clock when nothing runs", async () => {
   await using screen = await render(

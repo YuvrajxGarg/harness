@@ -13,7 +13,8 @@ export function PixelWord({
   return (
     <>
       <span className="sr-only">{plain}</span>
-      <span aria-hidden data-pixel-word className="font-mono">
+      {/* align-top: a mono font with other line metrics (Linux has no SF Mono) must not make the row taller. */}
+      <span aria-hidden data-pixel-word className="font-mono align-top">
         {word}
         <span className="opacity-60">..</span>
       </span>
