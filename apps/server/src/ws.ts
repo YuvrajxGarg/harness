@@ -2992,6 +2992,8 @@ export const layerWsRpc = (
         [WS_METHODS.actionsJobs]: (input) => actions.jobs(input),
         [WS_METHODS.actionsJobLog]: (input) => actions.jobLog(input),
         [WS_METHODS.actionsRelease]: (input) => actions.release(input),
+        [WS_METHODS.actionsAccess]: (input) => actions.access(input),
+        [WS_METHODS.actionsControl]: (input) => actions.control(input),
         [WS_METHODS.pullRequestsList]: (input) =>
           pullRequests.list({ ...input, withSpaceFolders: true }),
         [WS_METHODS.pullRequestsListStats]: (input) => pullRequests.listStats(input),

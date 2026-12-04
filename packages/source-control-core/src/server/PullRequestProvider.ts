@@ -4,6 +4,7 @@ import type * as Stream from "effect/Stream";
 import type {
   ActionsJob,
   ActionsJobLogResult,
+  ActionsRunControl,
   ActionsRelease,
   ActionsRun,
   PullRequestStackMembership,
@@ -382,7 +383,7 @@ export interface ProviderWorkflowRun extends Pick<
   readonly pullRequests: ReadonlyArray<number>;
 }
 
-/** CI runs and releases of a repository. Reads only: none of these change anything on the host. */
+/** CI runs and releases of a repository. Only `control` changes anything on the host. */
 export interface ProviderWorkflowRuns {
   /** Names every account reads may be made as, without calling the host. */
   readonly identity: (
@@ -426,6 +427,25 @@ export interface ProviderWorkflowRuns {
   readonly jobLog: (
     input: ProviderRepositoryRef & { readonly jobId: number },
   ) => Effect.Effect<ActionsJobLogResult, PullRequestProviderError>;
+  /** Whether the account may rerun and cancel runs. Reads only. */
+  readonly access?: (input: ProviderRepositoryRef) => Effect.Effect<
+    {
+      readonly canControlRuns: boolean;
+      readonly quota: ProviderQuota | null;
+    },
+    PullRequestProviderError
+  >;
+  /**
+   * The one write here: reruns or cancels a run, only when it is still the attempt the person saw
+   * and in a state the control fits. Never retried.
+   */
+  readonly control?: (
+    input: ProviderRepositoryRef & {
+      readonly runId: number;
+      readonly attempt: number;
+      readonly control: ActionsRunControl;
+    },
+  ) => Effect.Effect<void, PullRequestProviderError>;
 }
 
 export interface PullRequestProviderApi {

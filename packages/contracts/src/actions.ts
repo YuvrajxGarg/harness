@@ -190,6 +190,30 @@ export const ActionsJobLogResult = Schema.Struct({
 });
 export type ActionsJobLogResult = typeof ActionsJobLogResult.Type;
 
+/** A repository the Actions page shows, to ask what the account may do there. */
+export const ActionsRepositoryRef = Schema.Struct({
+  host: TrimmedNonEmptyString,
+  repository: TrimmedNonEmptyString,
+});
+export type ActionsRepositoryRef = typeof ActionsRepositoryRef.Type;
+
+export const ActionsAccessResult = Schema.Struct({
+  /** The account may rerun and cancel this repository's runs. */
+  canControlRuns: Schema.Boolean,
+});
+export type ActionsAccessResult = typeof ActionsAccessResult.Type;
+
+/** `rerun-failed` runs the failed and cancelled jobs again, with the jobs that need them. */
+export const ActionsRunControl = Schema.Literals(["rerun", "rerun-failed", "cancel"]);
+export type ActionsRunControl = typeof ActionsRunControl.Type;
+
+/** `attempt` is the attempt the person saw; a run that has moved on since is left alone. */
+export const ActionsControlInput = Schema.Struct({
+  ...ActionsRunRef.fields,
+  control: ActionsRunControl,
+});
+export type ActionsControlInput = typeof ActionsControlInput.Type;
+
 export class ActionsReadError extends Schema.TaggedError<ActionsReadError>()("ActionsReadError", {
   operation: Schema.String,
   reason: Schema.Literals(["signed-out", "rate-limited", "no-access", "failed"]),

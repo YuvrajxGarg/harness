@@ -2,6 +2,7 @@ import { createActionsEnvironmentAtoms } from "@t3tools/client-runtime/state/act
 import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
 import type {
   ActionsListResult,
+  ActionsRepositoryRef,
   ActionsReleaseInput,
   ActionsRunRef,
   EnvironmentId,
@@ -95,3 +96,14 @@ export const refreshActionsJobs = (target: ActionsRunTarget) =>
 export const useActionsJobLog = (
   target: (ActionsRunTarget & { readonly input: { readonly jobId: number } }) | null,
 ) => useEnvironmentQuery(target === null ? null : actionsEnvironment.jobLog(target));
+
+export interface ActionsRepositoryTarget {
+  readonly environmentId: EnvironmentId;
+  readonly input: ActionsRepositoryRef;
+}
+
+/** Whether the account may rerun and cancel this repository's runs; null until known. */
+export const useActionsAccess = (target: ActionsRepositoryTarget | null) =>
+  useEnvironmentQuery(target === null ? null : actionsEnvironment.access(target));
+
+export const actionsControlCommand = actionsEnvironment.control;

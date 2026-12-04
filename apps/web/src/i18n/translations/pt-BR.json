@@ -14908,5 +14908,51 @@
   "daad6f624544a7a5": "This phone is not allowed to answer requests.",
   "a854e0aaab0bd53c": "Show all of it to approve",
   "3e0926d00b2d9c2f": "OK",
-  "271e379c50c81d61": "This is only a summary. Open the chat to review all of it."
+  "271e379c50c81d61": "This is only a summary. Open the chat to review all of it.",
+  "f2a0bba047c52936": "Cancelar execução",
+  "9462e0c8d0dfe436": "Executar de novo os jobs com falha",
+  "d626e2f79a64275e": "Executar de novo todos os jobs",
+  "87e549fd1006cb6b": "O GitHub está cancelando a execução. Em alguns segundos ela aparece como Cancelada.",
+  "c7708747a5b39e61": "O GitHub está iniciando de novo os jobs com falha.",
+  "704a5686025c5e0f": "O GitHub está iniciando de novo todos os jobs.",
+  "6449906313013675": "O GitHub recusou. Verifique se você pode escrever nas Actions deste repositório.",
+  "a149a904149ebb71": "{running} jobs em andamento e {waiting} em espera de {where} param. Jobs que terminaram mantêm seus resultados.",
+  "264e6830fff2dfb9": "{count, plural, one {{count} job com falha ou cancelado de {where} roda de novo como tentativa {attempt}: {names}.} other {{count} jobs com falha ou cancelados de {where} rodam de novo como tentativa {attempt}: {names}.}}",
+  "cac5a0a22a477ea3": "{count, plural, one {{count} job de {where} roda de novo como tentativa {attempt}.} other {Todos os {count} jobs de {where} rodam de novo como tentativa {attempt}.}}",
+  "28c9dd162825c117": "Cancelar esta execução?",
+  "77ca74db669193d7": "Executar de novo os jobs com falha?",
+  "3dbf108dba03e67d": "Executar de novo todos os jobs?",
+  "cfd3870dab1570a3": [
+    "Todos os jobs em andamento e em espera de ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " param."
+  ],
+  "a562773c9657591d": "A execução fica como Cancelada; os jobs parados não contam como falha.",
+  "c6dbf1b24e5dd4f4": [
+    "Os jobs com falha e cancelados de ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " rodam de novo como tentativa ",
+    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    "."
+  ],
+  "f2d95ce3660fb958": "O GitHub também roda de novo os jobs que dependem deles. Jobs que passaram mantêm seus resultados.",
+  "c18e344cd21d1743": [
+    "Todos os jobs de ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " rodam de novo como tentativa ",
+    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    "."
+  ],
+  "1dba31dd366fcedd": [
+    "Os resultados da tentativa ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " ficam no GitHub."
+  ],
+  "e8055329991a16c3": "Uma versão espera por esta execução: ela compila os apps da versão. Cancelar para essas compilações, e nada é enviado.",
+  "433a0457eb4fa166": "Uma versão feita a partir deste commit espera as verificações desta execução.",
+  "c192d895160db16c": "Nenhuma versão espera por esta execução.",
+  "424e0f292f70a477": "Esta execução compila uma versão",
+  "04ca4dc19e5ecbea": "Executá-la de novo pode compilar os apps de novo e enviar arquivos novos para a versão, por cima dos que estão lá. Uma versão publicada pode mudar para quem a baixa. Execute de novo só se for isso que você quer.",
+  "c35a0b22c23b7d84": "Entendo que os arquivos da versão podem ser compilados e enviados de novo.",
+  "384ad17e065c87dd": "Deixar como está"
 }

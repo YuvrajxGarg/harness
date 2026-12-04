@@ -1,4 +1,6 @@
 import {
+  ActionsAccessResult,
+  ActionsControlInput,
   ActionsJobLogInput,
   ActionsJobLogResult,
   ActionsJobsResult,
@@ -7,6 +9,7 @@ import {
   ActionsReadError,
   ActionsReleaseInput,
   ActionsReleaseResult,
+  ActionsRepositoryRef,
   ActionsRunRef,
 } from "./actions.ts";
 import {
@@ -821,6 +824,8 @@ export const WS_METHODS = {
   actionsJobs: "actions.jobs",
   actionsJobLog: "actions.jobLog",
   actionsRelease: "actions.release",
+  actionsAccess: "actions.access",
+  actionsControl: "actions.control",
 
   issuesList: "issues.list",
   issuesDetail: "issues.detail",
@@ -1598,6 +1603,18 @@ const WsActionsReleaseRpc = Rpc.make(WS_METHODS.actionsRelease, {
 const WsActionsJobLogRpc = Rpc.make(WS_METHODS.actionsJobLog, {
   payload: ActionsJobLogInput,
   success: ActionsJobLogResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsAccessRpc = Rpc.make(WS_METHODS.actionsAccess, {
+  payload: ActionsRepositoryRef,
+  success: ActionsAccessResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsControlRpc = Rpc.make(WS_METHODS.actionsControl, {
+  payload: ActionsControlInput,
+  success: Schema.Void,
   error: ActionsRpcError,
 });
 
@@ -2830,6 +2847,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsActionsJobsRpc,
   WsActionsJobLogRpc,
   WsActionsReleaseRpc,
+  WsActionsAccessRpc,
+  WsActionsControlRpc,
   WsIssuesListRpc,
   WsIssuesDetailRpc,
   WsIssuesCommentsRpc,

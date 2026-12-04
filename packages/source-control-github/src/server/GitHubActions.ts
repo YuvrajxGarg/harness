@@ -1,4 +1,4 @@
-import type { ActionsJobLogResult } from "@t3tools/contracts";
+import type { ActionsJobLogResult, ActionsRunControl } from "@t3tools/contracts";
 import { normalizeHost } from "@t3tools/source-control-core/server/pullRequestUtils";
 import {
   PullRequestProviderError,
@@ -15,7 +15,14 @@ import { GitHubPullRequestReadError } from "./GitHubPullRequestApi.ts";
 import { gitHubProviderFailure } from "./GitHubPullRequestProvider.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubRest from "./GitHubRest.ts";
-import { decodeJobs, decodeReleases, decodeRuns, failureLines } from "./gitHubActionsJson.ts";
+import {
+  decodeControlAccess,
+  decodeJobs,
+  decodeReleases,
+  decodeRunState,
+  decodeRuns,
+  failureLines,
+} from "./gitHubActionsJson.ts";
 
 const RUNS_PER_REPOSITORY = 30;
 const RUNS_PER_COMMIT = 50;
@@ -139,6 +146,45 @@ export const make = Effect.gen(function* () {
       ...gitHubProviderFailure(error),
       cause: error,
     });
+
+  /**
+   * The credential that may rerun and cancel runs: the host's own, or else the user's when the
+   * app sign-in may not. Each check is a read of the repository, free when unchanged.
+   */
+  const controller = Effect.fnUntraced(function* (input: {
+    readonly cwd: string;
+    readonly host: string;
+    readonly path: string;
+  }) {
+    const host = normalizeHost(input.host);
+    let quota: ProviderQuota | null = null;
+    const may = (held: GitHubRequestPolicy.GitHubHeldCredential) =>
+      readAs(
+        {
+          cwd: input.cwd,
+          host,
+          operation: "readRepositoryAccess",
+          path: `repos/${input.path}`,
+          decode: decodeControlAccess,
+        },
+        held,
+      ).pipe(
+        Effect.map((read) => {
+          quota = read.quota ?? quota;
+          return read.value;
+        }),
+        Effect.catchIf(refusedToApp, () => Effect.succeed(false)),
+      );
+    const held = yield* api.credential(host);
+    if (yield* may(held)) return { held, quota };
+    if (held.source === "app") {
+      const personal = yield* api.credential(host, { personal: true }).pipe(Effect.option);
+      if (Option.isSome(personal) && (yield* may(personal.value))) {
+        return { held: personal.value, quota };
+      }
+    }
+    return { held: null, quota };
+  });
 
   const addressed = (operation: string, repository: string) => {
     const path = repositoryPath(repository);
@@ -297,6 +343,44 @@ export const make = Effect.gen(function* () {
         }),
       ).pipe(Effect.mapError(fail(operation)));
     }),
+    access: Effect.fn("GitHubActions.access")(function* (input) {
+      const operation = "readRepositoryAccess";
+      const path = yield* addressed(operation, input.repository);
+      const { held, quota } = yield* controller({ ...input, path }).pipe(
+        Effect.mapError(fail(operation)),
+      );
+      return { canControlRuns: held !== null, quota };
+    }),
+    control: Effect.fn("GitHubActions.control")(function* (input) {
+      const operation = CONTROL_OPERATION[input.control];
+      const path = yield* addressed(operation, input.repository);
+      const host = normalizeHost(input.host);
+      const refuse = (detail: string, reason: "forbidden" | "failed" = "failed") =>
+        new PullRequestProviderError({ provider: definition.kind, operation, reason, detail });
+      const { held } = yield* controller({ ...input, path }).pipe(Effect.mapError(fail(operation)));
+      if (held === null) {
+        return yield* refuse(
+          "Your GitHub account can't rerun or cancel this repository's runs.",
+          "forbidden",
+        );
+      }
+      const runPath = `repos/${path}/actions/runs/${input.runId}`;
+      // Read again as the credential that acts: the page may be seconds or hours old.
+      const { value: run } = yield* readAs(
+        { cwd: input.cwd, host, operation, path: runPath, decode: decodeRunState },
+        held,
+      ).pipe(Effect.mapError(fail(operation)));
+      const refusal = controlRefusal(input, run);
+      if (refusal !== null) return yield* refuse(refusal);
+      yield* api
+        .rest({
+          host,
+          operation,
+          method: "POST",
+          path: `${runPath}/${CONTROL_PATH[input.control]}`,
+        })
+        .pipe(asCredential(host, held), Effect.mapError(fail(operation)));
+    }),
   } satisfies ProviderWorkflowRuns;
 });
 
@@ -304,4 +388,35 @@ function refusedToApp(error: unknown): boolean {
   if (typeof error !== "object" || error === null || !("_tag" in error)) return false;
   if (error._tag === "GitHubApiNotFoundError") return true;
   return error._tag === "GitHubApiResponseError" && "status" in error && error.status === 403;
+}
+
+const CONTROL_OPERATION: Record<ActionsRunControl, string> = {
+  rerun: "rerunWorkflowRun",
+  "rerun-failed": "rerunFailedWorkflowJobs",
+  cancel: "cancelWorkflowRun",
+};
+
+const CONTROL_PATH: Record<ActionsRunControl, string> = {
+  rerun: "rerun",
+  "rerun-failed": "rerun-failed-jobs",
+  cancel: "cancel",
+};
+
+/** Why a control no longer fits the run as GitHub has it now; null when it does. */
+export function controlRefusal(
+  asked: { readonly attempt: number; readonly control: ActionsRunControl },
+  run: { readonly attempt: number; readonly status: string },
+): string | null {
+  if (run.attempt !== asked.attempt) {
+    return "This run has started again since you looked at it. Nothing was changed.";
+  }
+  const going = run.status === "waiting" || run.status === "running";
+  if (asked.control === "cancel") {
+    return going ? null : "This run has already ended. Nothing was changed.";
+  }
+  if (going) return "This run is still going. Nothing was changed.";
+  if (asked.control === "rerun-failed" && run.status !== "failed" && run.status !== "cancelled") {
+    return "This run has no failed jobs to run again. Nothing was changed.";
+  }
+  return null;
 }

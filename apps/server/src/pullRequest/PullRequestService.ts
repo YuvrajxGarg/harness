@@ -691,6 +691,12 @@ function withRateLimitBackoff(
             releases: wrap("listReleases", api.workflowRuns.releases),
             jobs: wrap("listWorkflowJobs", api.workflowRuns.jobs),
             jobLog: wrap("readWorkflowJobLog", api.workflowRuns.jobLog),
+            ...(api.workflowRuns.access === undefined
+              ? {}
+              : { access: wrap("readRepositoryAccess", api.workflowRuns.access) }),
+            ...(api.workflowRuns.control === undefined
+              ? {}
+              : { control: interactive("controlWorkflowRun", api.workflowRuns.control) }),
           },
         }),
     ...(api.updateChangeRequest === undefined
