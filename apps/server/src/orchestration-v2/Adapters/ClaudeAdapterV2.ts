@@ -1,4 +1,5 @@
 import * as DocumentText from "../../provider/DocumentText.ts";
+import { stripTerminalSequences } from "@t3tools/shared/stripTerminalSequences";
 import {
   compactDynamicToolOutput,
   mcpToolResultOutput,
@@ -79,7 +80,6 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk/sdk-tools";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the SDK takes a Node ChildProcess for the CLI.
 import * as NodeChildProcess from "node:child_process";
-import * as NodeUtil from "node:util";
 import { parseCliArgs } from "@t3tools/shared/cliArgs";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
@@ -5104,6 +5104,9 @@ const CLAUDE_NO_STANDING_GRANT_OPTIONS = [
   { decision: "accept", label: "Approve" },
 ] satisfies ReadonlyArray<ProviderApprovalOption>;
 
+/** Hooks and the command under review can write the reason, at any length. */
+const MAX_APPROVAL_REASON_CHARS = 16_000;
+
 export function claudeApprovalPresentation(input: {
   readonly permissionMode: PermissionMode;
   readonly prompt: string;
@@ -5117,9 +5120,7 @@ export function claudeApprovalPresentation(input: {
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
 } {
   // The reason can carry terminal escapes from the CLI's own prompt renderer.
-  const reason = NodeUtil.stripVTControlCharacters(
-    input.callbackOptions.decisionReason ?? "",
-  ).trim();
+  const reason = stripTerminalSequences(input.callbackOptions.decisionReason ?? "").trim();
   // Bypass auto-allows everything it can, so any ask that still reaches the
   // callback is one bypass refused. The SDK drops the CLI's decision_reason_type,
   // leaving the matched ask rule as the only way to tell the two causes apart.
@@ -5130,7 +5131,9 @@ export function claudeApprovalPresentation(input: {
         ? "provider_check"
         : "ask_rule";
   return {
-    ...(reason === "" || reason === input.prompt ? {} : { reason }),
+    ...(reason === "" || reason === input.prompt
+      ? {}
+      : { reason: reason.slice(0, MAX_APPROVAL_REASON_CHARS) }),
     ...(fullAccessOverride === undefined ? {} : { fullAccessOverride }),
     ...(input.callbackOptions.suppressAlwaysAllowRule === true
       ? { options: CLAUDE_NO_STANDING_GRANT_OPTIONS }
@@ -14023,9 +14026,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
 
           const activePermissionMode =
             (yield* Ref.get(queryContext))?.permissionMode ?? context.queryPolicy.permissionMode;
-          const safetyReason = NodeUtil.stripVTControlCharacters(
-            callbackOptions.decisionReason ?? "",
-          ).trim();
+          // Cleaned whole: a cut could hide the removal warning from the check below.
+          const safetyReason = stripTerminalSequences(callbackOptions.decisionReason ?? "").trim();
           // The SDK omits the CLI's dangerousRemoval discriminator, so match its removal warnings.
           if (
             toolName === "Bash" &&
@@ -14038,7 +14040,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           ) {
             return {
               behavior: "deny",
-              message: `Claude Code's removal safety check denied this command; the user did not reject it. The command did not run. Do not bypass the check by splitting the removal, putting it in a script, or using another tool or shell. If the warning below supplies a safe rewrite, use it and let the same check evaluate it. Otherwise continue the rest of the task without the removal and tell the user what you needed to delete and why. Warning: ${safetyReason}`,
+              message: `Claude Code's removal safety check denied this command; the user did not reject it. The command did not run. Do not bypass the check by splitting the removal, putting it in a script, or using another tool or shell. If the warning below supplies a safe rewrite, use it and let the same check evaluate it. Otherwise continue the rest of the task without the removal and tell the user what you needed to delete and why. Warning: ${safetyReason.slice(0, MAX_APPROVAL_REASON_CHARS)}`,
               toolUseID: callbackOptions.toolUseID,
             } satisfies PermissionResult;
           }

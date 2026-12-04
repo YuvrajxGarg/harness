@@ -1314,6 +1314,33 @@ describe("ClaudeAdapterV2 approval presentation", () => {
   });
 });
 
+describe("ClaudeAdapterV2 long approval reasons", () => {
+  // Processor time, so a busy machine does not matter. Quadratic time is far over the limit.
+  it("cleans and cuts one in time that grows with its length", () => {
+    const start = process.threadCpuUsage();
+    const presentation = ClaudeAdapterV2.claudeApprovalPresentation({
+      permissionMode: "default",
+      prompt: "Run make?",
+      callbackOptions: { decisionReason: `Read this ${"\u001b]".repeat(100_000)}` },
+    });
+    const used = process.threadCpuUsage(start);
+    assert.isBelow(used.user + used.system, 5_000_000);
+    assert.equal(presentation.reason?.length, 16_000);
+  });
+
+  it("leaves one out that repeats the prompt", () => {
+    const prompt = "x".repeat(20_000);
+    assert.deepEqual(
+      ClaudeAdapterV2.claudeApprovalPresentation({
+        permissionMode: "default",
+        prompt,
+        callbackOptions: { decisionReason: prompt },
+      }),
+      {},
+    );
+  });
+});
+
 describe("ClaudeAdapterV2 session permissions", () => {
   // regression: #15892 an explicit user refusal must stay user_reject, not a tool failure
   it("keeps explicit user refusals classified as user_reject", () => {
@@ -2486,12 +2513,15 @@ describe("ClaudeAdapterV2 resume compaction", () => {
           reason:
             "Claude Code can't be sure it read this command the way the shell will, so it can't rule out a dangerous removal. Read the command, and don't go ahead if you can't tell what it does.",
         },
+        // The warning stays found past the length that is shown.
+        { askRule: false, reason: `${"\u001b]".repeat(100_000)} dangerous removal` },
       ].entries()) {
         const safetyRequest = yield* runtime.events.pipe(
           Stream.filter((event) => event.type === "runtime_request.updated"),
           Stream.runHead,
           Effect.forkScoped,
         );
+        const cpuStart = process.threadCpuUsage();
         const safetySignal = yield* Effect.abortSignal;
         const safetyDecision = yield* Effect.promise(() =>
           canUseTool!(
@@ -2523,11 +2553,15 @@ describe("ClaudeAdapterV2 resume compaction", () => {
             Effect.map((event) => ({ type: "approval", event }) as const),
           ),
         );
+        // Processor time, so a busy machine does not matter. Quadratic time is far over the limit.
+        const cpuUsed = process.threadCpuUsage(cpuStart);
+        assert.isBelow(cpuUsed.user + cpuUsed.system, 5_000_000);
         assert.equal(safety.type, askRule ? "approval" : "decision");
         if (safety.type === "decision") {
           assert.equal(safety.result?.behavior, "deny");
           if (safety.result?.behavior === "deny") {
-            assert.include(safety.result.message, reason);
+            assert.include(safety.result.message, reason.slice(0, 16_000));
+            assert.isBelow(safety.result.message.length, 17_000);
             assert.notInclude(safety.result.message, "\u001b[");
           }
         } else if (
