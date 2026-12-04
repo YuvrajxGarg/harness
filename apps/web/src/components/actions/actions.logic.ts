@@ -68,7 +68,8 @@ export function validateActionsSearch(raw: Record<string, unknown>): ActionsSear
     thread: textOf(raw.thread, 300),
     run: textOf(raw.run, 500),
     view: raw.view === "tests" ? "tests" : undefined,
-    tests: textOf(raw.tests, 300),
+    // A crew thread's id runs up to 512 characters, after its environment's.
+    tests: textOf(raw.tests, 640),
     group: raw.group === "folders" ? "folders" : undefined,
   };
 }

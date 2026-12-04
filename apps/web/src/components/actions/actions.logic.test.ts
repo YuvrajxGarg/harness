@@ -37,6 +37,11 @@ describe("validateActionsSearch", () => {
       run: undefined,
     });
   });
+
+  it("keeps a crew thread's long id whole", () => {
+    const tests = `env-1:thread:delegated-task:${"command%3Amcp%3A".repeat(30)}`;
+    expect(validateActionsSearch({ view: "tests", tests })).toMatchObject({ view: "tests", tests });
+  });
 });
 
 describe("mergeRuns", () => {
