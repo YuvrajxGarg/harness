@@ -16,6 +16,7 @@ import {
   seedUserInputDraftAnswers,
   userInputDraftKey,
 } from "@t3tools/client-runtime/state/thread-requests";
+import { approvalRevision } from "@t3tools/shared/approvalRevision";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -358,11 +359,8 @@ export function usePendingThreadRequests(input: {
   ) => {
     if (!activeThreadId || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
       return;
-    if (
-      pendingApprovals.find((approval) => approval.requestId === requestId)?.responseCapability !==
-      "live"
-    )
-      return;
+    const shown = pendingApprovals.find((approval) => approval.requestId === requestId);
+    if (shown?.responseCapability !== "live") return;
 
     setRespondingRequestIds((existing) =>
       existing.includes(requestId) ? existing : [...existing, requestId],
@@ -373,6 +371,7 @@ export function usePendingThreadRequests(input: {
         threadId: activeThreadId,
         requestId,
         decision,
+        shownRevision: approvalRevision(shown),
         ...(feedback === undefined ? {} : { feedback }),
       },
     });

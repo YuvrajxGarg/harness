@@ -465,6 +465,23 @@ export class SessionStore extends Context.Service<
       SessionCredentialInternalError
     >;
     readonly streamChanges: Stream.Stream<SessionCredentialChange>;
+    /** Whether the session exists and is neither revoked nor expired. */
+    readonly isSignedIn: (
+      sessionId: AuthSessionId,
+    ) => Effect.Effect<boolean, SessionCredentialVerificationError>;
+    /**
+     * The newest sign-in of the same device key and subject, for sign-ins renewed by a new session.
+     * None when any of the key's sign-ins since this one was revoked.
+     */
+    readonly latestRenewal: (sessionId: AuthSessionId) => Effect.Effect<
+      Option.Option<{
+        readonly sessionId: AuthSessionId;
+        readonly subject: string;
+        readonly proofKeyThumbprint: string;
+        readonly expiresAt: DateTime.Utc;
+      }>,
+      SessionCredentialVerificationError
+    >;
     /** Completes when a live socket's session is revoked or expires without a renewal for its DPoP key. */
     readonly awaitInvalidation: (
       sessionId: AuthSessionId,
@@ -1155,6 +1172,51 @@ const make = Effect.gen(function* () {
     } satisfies VerifiedWebSocketTicket;
   });
 
+  const isSignedIn: SessionStore["Service"]["isSignedIn"] = Effect.fn("SessionStore.isSignedIn")(
+    function* (sessionId) {
+      const row = yield* authSessions.getById({ sessionId });
+      const now = yield* DateTime.now;
+      return (
+        Option.isSome(row) &&
+        row.value.revokedAt === null &&
+        row.value.expiresAt.epochMilliseconds > now.epochMilliseconds
+      );
+    },
+    (effect, sessionId) =>
+      effect.pipe(
+        Effect.mapError((cause) => new SessionCredentialVerificationError({ sessionId, cause })),
+      ),
+  );
+
+  const latestRenewal: SessionStore["Service"]["latestRenewal"] = Effect.fn(
+    "SessionStore.latestRenewal",
+  )(
+    function* (sessionId) {
+      const row = yield* authSessions.getById({ sessionId });
+      const proofKey = yield* authSessions.getProofKeyThumbprint({ sessionId });
+      if (Option.isNone(row) || Option.isNone(proofKey)) return Option.none();
+      const chain = yield* authSessions.listByProofKeySince({
+        proofKeyThumbprint: proofKey.value,
+        since: row.value.issuedAt,
+      });
+      if (chain.some((session) => session.revokedAt !== null)) return Option.none();
+      return Option.fromNullishOr(
+        chain.findLast((session) => session.subject === row.value.subject),
+      ).pipe(
+        Option.map(({ sessionId: id, subject, expiresAt }) => ({
+          sessionId: id,
+          subject,
+          proofKeyThumbprint: proofKey.value,
+          expiresAt,
+        })),
+      );
+    },
+    (effect, sessionId) =>
+      effect.pipe(
+        Effect.mapError((cause) => new SessionCredentialVerificationError({ sessionId, cause })),
+      ),
+  );
+
   const listActive: SessionStore["Service"]["listActive"] = Effect.fn("SessionStore.listActive")(
     function* () {
       const now = yield* DateTime.now;
@@ -1348,6 +1410,8 @@ const make = Effect.gen(function* () {
     issueWebSocketToken,
     verifyWebSocketToken,
     listActive,
+    isSignedIn,
+    latestRenewal,
     awaitInvalidation,
     get streamChanges() {
       return Stream.fromPubSub(changesPubSub);

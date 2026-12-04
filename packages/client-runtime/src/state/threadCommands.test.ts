@@ -115,6 +115,7 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
   }>();
   const reconciled = yield* Queue.unbounded<ThreadId>();
   const liveSession = Option.some({
+    probe: Effect.void,
     client: {
       [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>
         Effect.gen(function* () {
@@ -275,6 +276,57 @@ describe("history loading", () => {
       expect(first.command).toMatchObject({ type: "message.dispatch", threadId: THREAD_ID });
       expect(second.command).toMatchObject({ type: "run.interrupt", threadId: controlThreadId });
       expect(results.map((value) => value._tag)).toEqual(["Success", "Success", "Success"]);
+    }),
+  );
+});
+
+describe("answering a request", () => {
+  // A message waiting out a reconnect holds its thread's queue for as long as that takes.
+  it.effect("does not wait behind a message on the same thread", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      const send = yield* Effect.forkChild(
+        h.commands.startTurn.run(h.registry, {
+          environmentId: ENVIRONMENT_ID,
+          input: {
+            threadId: THREAD_ID,
+            message: {
+              messageId: MessageId.make("stuck"),
+              role: "user",
+              text: "Stuck",
+              attachments: [],
+            },
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            dispatchMode: "start",
+          },
+        }),
+        { startImmediately: true },
+      );
+      const stuck = yield* Queue.take(h.requests);
+      const input = { threadId: THREAD_ID, requestId: RuntimeRequestId.make("approval") };
+      const answer = yield* Effect.forkChild(
+        h.commands.respondToApproval.run(h.registry, {
+          environmentId: ENVIRONMENT_ID,
+          input: { ...input, decision: "accept" },
+        }),
+        { startImmediately: true },
+      );
+      const question = yield* Effect.forkChild(
+        h.commands.respondToUserInput.run(h.registry, {
+          environmentId: ENVIRONMENT_ID,
+          input: { ...input, requestId: RuntimeRequestId.make("question"), answers: {} },
+        }),
+        { startImmediately: true },
+      );
+      for (const requestId of ["approval", "question"]) {
+        const sent = yield* Queue.take(h.requests);
+        expect(sent.command).toMatchObject({ type: "runtime-request.respond", requestId });
+        yield* Deferred.succeed(sent.reply, { sequence: 1 });
+      }
+      yield* Fiber.joinAll([answer, question]);
+      yield* Deferred.succeed(stuck.reply, { sequence: 2 });
+      yield* Fiber.join(send);
     }),
   );
 });

@@ -1,18 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
-import { isListedThreadLineage } from "@t3tools/contracts";
+import { type EnvironmentId, isListedThreadLineage } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { AsyncResult } from "effect/reactivity";
 import { T, useGT, Var } from "gt-react";
-import { BellIcon, ChevronRightIcon, MessageCircleQuestionIcon, PenSquareIcon } from "lucide-react";
-import { useState } from "react";
+import { BellIcon, ChevronRightIcon, PenSquareIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { cn } from "../../../lib/utils";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { useProjects, useVisibleThreadShells } from "../../../state/entities";
 import { usePrimaryEnvironment } from "../../../state/environments";
-import { environmentThreadDetails, threadEnvironment } from "../../../state/threads";
-import { useAtomCommand } from "../../../state/use-atom-command";
+import { vznPushStatus } from "../../../state/claudeAgents";
+import { useWorkEnvironmentId } from "../../../state/workEnvironment";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { ProjectFavicon } from "../../ProjectFavicon";
 import { Button } from "../../ui/button";
@@ -21,13 +22,17 @@ import { AgentFace } from "../AgentFace";
 import { agentForThread, agentState, taskTitle, threadsByAgent, type VznAgent } from "../agents";
 import { useSpaceActions, useSpaceEntries } from "../SpaceParts";
 import { useVznAgents } from "../useAgentWorkspace";
-import { webPushSupport } from "./phonePush";
+import { type CardSlot, nextCardOrder } from "./cardOrder";
+import { PhoneRequestCard } from "./PhoneRequestCard";
+import { currentPushSubscription, webPushSupport } from "./phonePush";
 
 const RECENT_COUNT = 8;
 
 type ProjectLookup = ReadonlyMap<string, ReturnType<typeof useProjects>[number]>;
 
 const projectKey = (environmentId: string, projectId: string) => `${environmentId}:${projectId}`;
+
+const cardKey = (thread: EnvironmentThreadShell) => `${thread.environmentId}:${thread.id}`;
 
 function greeting(gt: ReturnType<typeof useGT>) {
   const hour = new Date().getHours();
@@ -62,15 +67,25 @@ export function PhoneHome({ onNewChat }: { readonly onNewChat: () => void }) {
   const needsYou = threads
     .filter((thread) => thread.hasPendingApprovals || thread.hasPendingUserInput)
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const [order, setOrder] = useState<ReadonlyArray<CardSlot>>([]);
+  const nextOrder = nextCardOrder(
+    order,
+    needsYou.map((thread) => ({ key: cardKey(thread), approval: thread.hasPendingApprovals })),
+  );
+  if (nextOrder !== order) setOrder(nextOrder);
+  const release = (key: string) => setOrder((slots) => slots.filter((slot) => slot.key !== key));
+  const threadByKey = new Map(threads.map((thread) => [cardKey(thread), thread]));
+  const cards = nextOrder.flatMap((slot) => threadByKey.get(slot.key) ?? []);
   const working = threads
     .filter(
       (thread) =>
         threadRuntimeIsActive(thread.runtime) &&
+        !cards.includes(thread) &&
         !thread.hasPendingApprovals &&
         !thread.hasPendingUserInput,
     )
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const busy = new Set([...needsYou, ...working].map((thread) => thread.id));
+  const busy = new Set([...cards, ...working].map((thread) => thread.id));
   const recent = threads
     .filter((thread) => !busy.has(thread.id))
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -126,15 +141,23 @@ export function PhoneHome({ onNewChat }: { readonly onNewChat: () => void }) {
 
         <PhonePushNudge />
 
-        {needsYou.length > 0 ? (
+        {cards.length > 0 ? (
           <PhoneSection title={gt("Needs you")} count={needsYou.length} tone="warning">
-            <div className="grid gap-2.5">
-              {needsYou.map((thread) => (
-                <NeedsYouCard
-                  key={thread.id}
+            <div className="grid grid-cols-1 gap-2.5">
+              {cards.map((thread) => (
+                <PhoneRequestCard
+                  key={cardKey(thread)}
                   thread={thread}
                   agent={agentForThread(thread, agents)}
                   project={projectByKey.get(projectKey(thread.environmentId, thread.projectId))}
+                  avatar={
+                    <ThreadAvatar
+                      thread={thread}
+                      agent={agentForThread(thread, agents)}
+                      project={projectByKey.get(projectKey(thread.environmentId, thread.projectId))}
+                    />
+                  }
+                  onDone={() => release(cardKey(thread))}
                 />
               ))}
             </div>
@@ -309,8 +332,14 @@ function PhoneCrewStrip({
 }
 
 function PhonePushNudge() {
+  const environmentId = useWorkEnvironmentId();
+  return environmentId === null ? null : <PushNudge environmentId={environmentId} />;
+}
+
+function PushNudge({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const navigate = useNavigate();
-  if (webPushSupport() === "unsupported" || readDismissed()) return null;
+  const lapsed = usePushLapsed(environmentId);
+  if (webPushSupport() === "unsupported" || (readDismissed() && !lapsed)) return null;
   return (
     <div className="px-5 pb-6">
       <button
@@ -323,16 +352,38 @@ function PhonePushNudge() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-medium text-sm">
-            <T>Get a buzz when your crew needs you</T>
+            {lapsed ? (
+              <T>Alerts are off on this phone</T>
+            ) : (
+              <T>Get a buzz when your crew needs you</T>
+            )}
           </span>
           <span className="block text-muted-foreground text-xs">
-            <T>Turn on phone notifications</T>
+            {lapsed ? <T>Turn them back on</T> : <T>Turn on phone notifications</T>}
           </span>
         </span>
         <ChevronRightIcon className="size-4 text-muted-foreground" />
       </button>
     </div>
   );
+}
+
+/** True when this phone once turned alerts on and the computer no longer sends to it. */
+function usePushLapsed(environmentId: EnvironmentId): boolean {
+  const status = useAtomValue(vznPushStatus({ environmentId, input: {} }));
+  const [endpoint, setEndpoint] = useState<string | null | undefined>(undefined);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the browser's push subscription lives in its service worker, outside React
+  useEffect(() => {
+    let mounted = true;
+    void currentPushSubscription()
+      .then((subscription) => mounted && setEndpoint(subscription?.endpoint ?? null))
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  if (!AsyncResult.isSuccess(status) || endpoint === undefined) return false;
+  return readDismissed() && !status.value.devices.some((device) => device.endpoint === endpoint);
 }
 
 const DISMISS_KEY = "vzn:phone-push-enabled";
@@ -426,85 +477,5 @@ function ThreadList({
         );
       })}
     </ul>
-  );
-}
-
-function NeedsYouCard({
-  thread,
-  agent,
-  project,
-}: {
-  readonly thread: EnvironmentThreadShell;
-  readonly agent: VznAgent | undefined;
-  readonly project: ProjectLookup extends ReadonlyMap<string, infer P> ? P | undefined : never;
-}) {
-  const navigate = useNavigate();
-  const ref = scopeThreadRef(thread.environmentId, thread.id);
-  const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(ref));
-  const respond = useAtomCommand(threadEnvironment.respondToApproval);
-  const [busy, setBusy] = useState(false);
-  const approval = pending?.approvals.find((request) => request.responseCapability === "live");
-  const open = () =>
-    void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
-  const decide = async (decision: "accept" | "decline") => {
-    if (!approval) return;
-    setBusy(true);
-    await respond({
-      environmentId: thread.environmentId,
-      input: { threadId: thread.id, requestId: approval.requestId, decision },
-    });
-    setBusy(false);
-  };
-
-  return (
-    <div className="rounded-2xl border border-warning/30 bg-warning/6 p-3.5">
-      <button type="button" onClick={open} className="flex w-full items-center gap-3 text-start">
-        <ThreadAvatar thread={thread} agent={agent} project={project} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-base">{taskTitle(thread)}</span>
-          <span className="flex items-center gap-1 truncate text-warning text-xs">
-            {thread.hasPendingUserInput ? (
-              <>
-                <MessageCircleQuestionIcon className="size-3.5 shrink-0" />
-                <T>Has a question for you</T>
-              </>
-            ) : (
-              <T>Needs your approval</T>
-            )}
-            {project ? (
-              <span className="truncate text-muted-foreground"> · {project.title}</span>
-            ) : null}
-          </span>
-        </span>
-        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/60" />
-      </button>
-      <div className="mt-3 flex gap-2">
-        {approval ? (
-          <>
-            <Button
-              size="lg"
-              variant="outline"
-              className="flex-1"
-              disabled={busy}
-              onClick={() => void decide("decline")}
-            >
-              <T>Deny</T>
-            </Button>
-            <Button
-              size="lg"
-              className="flex-1"
-              disabled={busy}
-              onClick={() => void decide("accept")}
-            >
-              <T>Approve</T>
-            </Button>
-          </>
-        ) : (
-          <Button size="lg" variant="outline" className="flex-1" onClick={open}>
-            {thread.hasPendingUserInput ? <T>Answer</T> : <T>Review</T>}
-          </Button>
-        )}
-      </div>
-    </div>
   );
 }

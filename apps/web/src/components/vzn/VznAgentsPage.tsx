@@ -31,7 +31,7 @@ import {
 } from "./agents";
 import { useAgentWorkspace } from "./useAgentWorkspace";
 import { AgentSettingsDialog } from "./VznAgentSettings";
-import { ApproveButton } from "./VznApprovals";
+import { ReviewButton } from "./VznApprovals";
 import { ActivityList } from "./VznActivityPage";
 import { flattenCrewTree } from "./crewTree";
 import { useCrewTree } from "./useCrewTree";
@@ -493,7 +493,7 @@ function TaskRows({
               <span className="min-w-0 flex-1 truncate">{taskTitle(thread)}</span>
               <TaskStateLabel state={taskState(thread)} />
             </Link>
-            {taskState(thread) === "needs-you" ? <ApproveButton thread={thread} /> : null}
+            {taskState(thread) === "needs-you" ? <ReviewButton thread={thread} /> : null}
           </li>
         );
       })}

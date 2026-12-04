@@ -2,6 +2,8 @@ import { pushHooksApprovalRows } from "@t3tools/client-runtime/state/thread-requ
 import type { ProviderApprovalPushHooks } from "@t3tools/contracts";
 import { useMessages } from "gt-react";
 
+import { ApprovalText } from "./ApprovalText";
+
 /** The branch and hooks a push hooks approval names, under its question. */
 export function PushHooksApprovalDetails({ pushHooks }: { pushHooks: ProviderApprovalPushHooks }) {
   const m = useMessages();
@@ -15,8 +17,8 @@ export function PushHooksApprovalDetails({ pushHooks }: { pushHooks: ProviderApp
         <div key={index} className="contents">
           <dt className="text-foreground/80">{row.label}</dt>
           <dd className="min-w-0 select-text wrap-anywhere">
-            {row.name ? <span className="me-2 text-foreground">{row.name}</span> : null}
-            <code className="font-mono text-foreground">{row.code}</code>
+            {row.name ? <ApprovalText text={row.name} className="max-h-none" /> : null}
+            <ApprovalText text={row.code} className="max-h-none" />
           </dd>
         </div>
       ))}

@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
+import { approvalRevision } from "@t3tools/shared/approvalRevision";
 import {
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
@@ -70,7 +71,12 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
             setError(null);
             const result = await respond({
               environmentId: entry.thread.environmentId,
-              input: { threadId: entry.thread.threadId, requestId, decision },
+              input: {
+                threadId: entry.thread.threadId,
+                requestId,
+                decision,
+                shownRevision: approvalRevision(approval),
+              },
             });
             if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
               const failure = squashAtomCommandFailure(result);

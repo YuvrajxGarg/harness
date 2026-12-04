@@ -23,6 +23,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import { approvalRevision } from "@t3tools/shared/approvalRevision";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -47,6 +48,7 @@ import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
@@ -333,6 +335,62 @@ it.effect(
           },
         });
       }
+      const otherId = RuntimeRequestId.make("other");
+      const shown = {
+        requestId: otherId,
+        requestKind: "command" as const,
+        createdAt: DateTime.formatIso(now),
+        detail: "rm -rf build",
+      };
+      const askToRun = (name: string, prompt: string) =>
+        projections.apply({
+          id: EventId.make(`item:${name}`),
+          type: "turn-item.updated",
+          threadId,
+          occurredAt: now,
+          payload: {
+            id: TurnItemId.make("item:other"),
+            threadId,
+            runId: null,
+            nodeId: NodeId.make("node:other"),
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 1,
+            status: "waiting",
+            title: null,
+            startedAt: now,
+            completedAt: null,
+            updatedAt: now,
+            type: "approval_request",
+            requestId: otherId,
+            requestKind: "command",
+            prompt,
+          },
+        });
+      const answerOther = (id: string, shownRevision: string) =>
+        orchestrator.dispatch({
+          type: "runtime-request.respond",
+          commandId: CommandId.make(id),
+          threadId,
+          requestId: otherId,
+          decision: "accept",
+          shownRevision,
+        });
+      yield* askToRun("changed", "rm -rf /");
+      for (const [index, revision] of [
+        approvalRevision(shown),
+        approvalRevision({ ...shown, detail: "rm -rf /", requestId: "child" }),
+      ].entries()) {
+        const refused = yield* answerOther(`changed:${index}`, revision).pipe(Effect.flip);
+        assert.equal(
+          userFacingDispatchErrorMessage(refused),
+          "This request changed after you saw it, so your answer was not used.",
+        );
+        assert.deepEqual(yield* outbox.listByCommandId(CommandId.make(`changed:${index}`)), []);
+      }
+      assert.equal((yield* projections.getRuntimeRequest(threadId, otherId))?.status, "pending");
       const commandId = CommandId.make("respond:approval-feedback");
       const feedback = "Run it in a safer manner.";
       for (const [index, invalid] of [
@@ -388,6 +446,14 @@ it.effect(
             item.text === feedback,
         ),
       );
+      yield* askToRun("unchanged", "rm -rf build");
+      yield* answerOther("unchanged", approvalRevision(shown));
+      const late = yield* answerOther("late", approvalRevision(shown)).pipe(Effect.flip);
+      assert.equal(
+        userFacingDispatchErrorMessage(late),
+        "This request was already answered, so your answer was not used.",
+      );
+      assert.deepEqual(yield* outbox.listByCommandId(CommandId.make("late")), []);
       assert.equal(projection.runs.length, 0);
       assert.deepEqual(
         (yield* outbox.listByCommandId(commandId)).map((effect) => effect.request),
