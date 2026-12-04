@@ -62,9 +62,11 @@ function formatValue(
             ? resolve(msg("Text generation model"))
             : key === "reviewGuideModelSelection"
               ? resolve(msg("Source control writer model"))
-              : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
-                ? resolve(msg("Inherit"))
-                : resolve(msg("Not set"));
+              : key.startsWith("orchestrator")
+                ? resolve(msg("Off", { $context: "setting value" }))
+                : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
+                  ? resolve(msg("Inherit"))
+                  : resolve(msg("Not set"));
   }
   if (typeof value === "boolean") {
     return value

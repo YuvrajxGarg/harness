@@ -1,5 +1,7 @@
 import {
   CommandId,
+  ORCHESTRATOR_ROLE_MODEL_SETTINGS,
+  type OrchestratorMcpTaskRole,
   type RunId,
   idleCompactionOf,
   isLiveSubagentShell,
@@ -95,7 +97,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { claudeAgentForTitle } from "../claudeAgents/ClaudeAgentFiles.ts";
+import { claudeAgentForTitle, readProjectNotes } from "../claudeAgents/ClaudeAgentFiles.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
@@ -1456,15 +1458,41 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  /** The model the crew agent a "[Name]" title names asks for in its agent file. */
-  const crewAgentModel = (title: string | undefined) =>
+  /** The model and effort the crew agent a "[Name]" title names asks for in its agent file. */
+  const crewAgentPick = (title: string | undefined) =>
     title === undefined
-      ? Effect.undefined
+      ? Effect.succeed({ model: undefined, effort: undefined })
       : claudeAgentForTitle(title).pipe(
-          Effect.map((agent) => agent?.model),
+          Effect.map((agent) => ({ model: agent?.model, effort: agent?.effort })),
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
         );
+
+  /** The model Settings > Orchestrator mode, then the Space's thread model, picks for a task. */
+  const delegatedDefaultTarget = Effect.fn("OrchestratorMcpService.delegatedDefaultTarget")(
+    function* (projectId: ProjectId, role: OrchestratorMcpTaskRole | undefined) {
+      const settings = yield* serverSettings.getSettings.pipe(Effect.option);
+      const selection = Option.isSome(settings)
+        ? resolveProjectSettings(settings.value, projectId).settings[
+            ORCHESTRATOR_ROLE_MODEL_SETTINGS[role ?? "general"]
+          ]
+        : null;
+      if (selection !== null) {
+        return {
+          providerInstanceId: selection.instanceId,
+          model: selection.model,
+          ...(selection.options === undefined ? {} : { options: selection.options }),
+        };
+      }
+      const threadModel = yield* readProjectNotes(projectId).pipe(
+        Effect.map((notes) => notes.threadModel.trim()),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+        Effect.orElseSucceed(() => ""),
+      );
+      return threadModel === "" ? undefined : { model: threadModel };
+    },
+  );
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -1899,6 +1927,8 @@ const make = Effect.gen(function* () {
     readonly skipAgentModeRefusal?: boolean;
     /** The crew agent file's model, used when the caller names none and the provider offers it. */
     readonly agentModel?: string | undefined;
+    /** The crew agent file's effort, used when the caller passes no options and the model offers it. */
+    readonly agentEffort?: string | undefined;
   }): Effect.fn.Return<ResolvedTarget, OrchestratorMcpFailure> {
     const requestedInstanceId = input.target?.providerInstanceId;
     const requestedDriver = input.target?.driverKind;
@@ -1998,7 +2028,20 @@ const make = Effect.gen(function* () {
     if (requestedModel !== undefined) yield* requireAdvertisedModel(provider, model);
     const advertised = advertisedModel(provider, model);
     const descriptors = advertised?.capabilities?.optionDescriptors;
-    const requestedOptions = yield* validateModelOptions(provider, model, input.target?.options);
+    const agentEffort =
+      input.target?.options === undefined && input.agentEffort !== undefined
+        ? [{ id: "effort", value: input.agentEffort }]
+        : undefined;
+    const requestedOptions = yield* validateModelOptions(
+      provider,
+      model,
+      input.target?.options ??
+        (agentEffort !== undefined &&
+        descriptors !== undefined &&
+        invalidOptionSelections(agentEffort, descriptors).length === 0
+          ? agentEffort
+          : undefined),
+    );
     if (input.skipAgentModeRefusal !== true) {
       yield* refuseAgentModePick({
         callerRuntimeMode: input.parent.thread.runtimeMode,
@@ -3254,15 +3297,34 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
-      const target = yield* resolveTargetRechecking({
-        parent,
-        target: input.target,
-        agentModel: yield* crewAgentModel(input.title),
-        providers,
-        cwd: yield* parentWorkspaceCwd(parent),
-        skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
-        skipAgentModeRefusal: isRetryOfAcceptedDelegation,
-      });
+      const crewAgent = yield* crewAgentPick(input.title);
+      const cwd = yield* parentWorkspaceCwd(parent);
+      const resolveWith = (target: OrchestratorMcpTarget | undefined) =>
+        resolveTargetRechecking({
+          parent,
+          target,
+          agentModel: crewAgent.model,
+          agentEffort: crewAgent.effort,
+          providers,
+          cwd,
+          skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
+          skipAgentModeRefusal: isRetryOfAcceptedDelegation,
+        });
+      // The caller's own pick and the crew agent's file come first; the configured default fills in.
+      const defaultTarget =
+        input.target?.providerInstanceId === undefined &&
+        input.target?.driverKind === undefined &&
+        input.target?.model === undefined &&
+        crewAgent.model === undefined
+          ? yield* delegatedDefaultTarget(parent.thread.projectId, input.role)
+          : undefined;
+      const target =
+        defaultTarget === undefined
+          ? yield* resolveWith(input.target)
+          : // A default whose agent or model is gone must not fail the task: it inherits instead.
+            yield* resolveWith({ ...input.target, ...defaultTarget }).pipe(
+              Effect.catch(() => resolveWith(input.target)),
+            );
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
         input.runtimeMode,

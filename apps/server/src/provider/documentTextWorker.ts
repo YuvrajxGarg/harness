@@ -1,10 +1,10 @@
 // @effect-diagnostics nodeBuiltinImport:off -- isolated CLI worker; no server runtime is loaded here.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-import * as NodeUtil from "node:util";
 import { characterEntities } from "character-entities";
 import { SaxesParser } from "saxes";
 import * as Yauzl from "yauzl";
+import { stripTerminalSequences } from "@t3tools/shared/stripTerminalSequences";
 import { terminalOutputCollapseRedraws } from "@t3tools/shared/terminalOutput";
 
 const MAX_INPUT = 16 * 1024 * 1024;
@@ -680,7 +680,7 @@ function* notebook(source: string): Generator<TextPart, void> {
   }
   function outputText(value: unknown, stream = false): string {
     // Notebook fragments can split a terminal escape sequence or a CRLF pair.
-    const plain = NodeUtil.stripVTControlCharacters([...lines(value)].join(""));
+    const plain = stripTerminalSequences([...lines(value)].join(""));
     return stream ? terminalOutputCollapseRedraws(plain) : plain;
   }
   function* cellOutputParts(outputs: readonly unknown[]): Generator<string, void> {
@@ -710,7 +710,7 @@ function* notebook(source: string): Generator<TextPart, void> {
         yield "\n";
         if ("traceback" in output)
           for (const line of lines(output.traceback)) {
-            yield NodeUtil.stripVTControlCharacters(line);
+            yield stripTerminalSequences(line);
             yield "\n";
           }
       }

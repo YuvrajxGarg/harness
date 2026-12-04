@@ -691,6 +691,15 @@ describe("providerMaintenanceRunner", () => {
     }
   });
 
+  // Processor time, so a busy machine does not matter. Quadratic time is far over the limit.
+  it("cleans a huge installer line in time that grows with its length", () => {
+    const start = process.threadCpuUsage();
+    const line = ProviderMaintenanceRunner.toProgressLine(`${"\u001b]".repeat(100_000)}done`);
+    const used = process.threadCpuUsage(start);
+    assert.isBelow(used.user + used.system, 5_000_000);
+    assert.strictEqual(line?.length, 200);
+  });
+
   it.effect("aborts without running when the installation changed since the advisory", () => {
     const calls: Array<string> = [];
     return Effect.gen(function* () {
