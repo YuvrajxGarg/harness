@@ -77,6 +77,10 @@ The Pull requests page displays stack layer positions and navigation:
 - **Merge stack**: Merges the selected PR and every open layer below it together, respecting branch rules and merge queues.
 - **Rebase stack**: Updates remote branches bottom-to-top without modifying your local checkout (may rewrite history and restart checks).
 
+## Actions
+
+On web and desktop, open **Actions** from the pull requests button at the bottom of the sidebar to see the GitHub Actions runs of your projects. Filter by repository, branch, status, or thread. A run shows its jobs on one time line, with the failed step and the end of its log first. VZN names a thread only when one of its linked pull requests has the run's exact commit. The page is read-only. It updates while it is open and a run is active; otherwise use **Refresh**.
+
 ## Issues
 
 Open **Issues** from the sidebar utility row or **Open issues** in the command palette to browse, filter, search, save views, comment, edit, and transition issues across GitHub, GitLab, Azure DevOps, Forgejo, and Linear.

@@ -126,6 +126,10 @@ export function usePullRequestsSupported() {
   return useAtomValue(environmentSummaries.pullRequestsSupportedAtom);
 }
 
+export function useActionsSupported() {
+  return useAtomValue(environmentSummaries.actionsSupportedAtom);
+}
+
 export function useIssuesSupported() {
   return useAtomValue(environmentSummaries.issuesSupportedAtom);
 }

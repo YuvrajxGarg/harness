@@ -13,6 +13,7 @@ import {
   WorkspaceBreadcrumbSeparator,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
+import { ActionsPageButton } from "../actions/ActionsEntry";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
@@ -236,6 +237,7 @@ export function PullRequestsColumn({
           </WorkspaceBreadcrumb>
         )}
         <div className="min-w-0 flex-1" />
+        {condensed ? null : <ActionsPageButton />}
         {condensed ? (
           <div ref={topbarSearchRef} className="flex shrink items-center gap-1.5">
             <ExpandableSearch

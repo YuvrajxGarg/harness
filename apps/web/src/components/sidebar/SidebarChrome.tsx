@@ -14,7 +14,11 @@ import {
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
-import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import {
+  useActionsSupported,
+  useIssuesSupported,
+  usePullRequestsSupported,
+} from "../../state/environments";
 import { VznMark } from "../VznMark";
 import {
   resolveEnvironmentIdentificationPillLabel,
@@ -36,6 +40,7 @@ import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPr
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
+import { PullRequestsAndActionsMenu } from "../actions/ActionsEntry";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
@@ -232,6 +237,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
   const pullRequestsSupported = usePullRequestsSupported();
+  const actionsSupported = useActionsSupported();
   const issuesSupported = useIssuesSupported();
   const closeMobileSidebar = () => {
     if (isMobile) {
@@ -244,6 +250,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       to: "/pull-requests",
       search: readPullRequestListPreferences(),
     });
+  };
+  const handleActionsClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/actions" });
   };
   const handleIssuesClick = () => {
     closeMobileSidebar();
@@ -285,11 +295,20 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             onClick={handleSettingsClick}
           />
           {pullRequestsSupported ? (
-            <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt("Pull requests")}
-              onClick={handlePullRequestsClick}
-            />
+            actionsSupported ? (
+              <SidebarMenuItem className="shrink-0">
+                <PullRequestsAndActionsMenu
+                  onPullRequests={handlePullRequestsClick}
+                  onActions={handleActionsClick}
+                />
+              </SidebarMenuItem>
+            ) : (
+              <SidebarUtilityItem
+                icon={<PullRequestGlyph.pullRequest />}
+                label={gt("Pull requests")}
+                onClick={handlePullRequestsClick}
+              />
+            )
           ) : null}
           {issuesSupported ? (
             <SidebarUtilityItem

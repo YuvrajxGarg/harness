@@ -66,6 +66,7 @@ import {
   BugIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
+  CirclePlayIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
@@ -1778,6 +1779,23 @@ function OpenCommandPaletteDialog(props: {
       icon: <PullRequestGlyph.pullRequest className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/pull-requests", search: readPullRequestListPreferences() });
+      },
+    });
+  }
+
+  if (
+    environments.some(
+      (environment) => environment.serverConfig?.environment.capabilities.actions === true,
+    )
+  ) {
+    actionItems.push({
+      kind: "action",
+      value: "action:actions",
+      searchTerms: ["actions", "ci", "checks", "workflow runs", "builds", "jobs", "github"],
+      title: gt("Open Actions"),
+      icon: <CirclePlayIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/actions" });
       },
     });
   }
