@@ -31,6 +31,7 @@ import {
   type HandoffStage,
 } from "./handoffs";
 import { useResolveThread } from "./useResolveThread";
+import { taskState } from "./agents";
 import { ActivityPixel } from "./pixel/PixelIcon";
 import { VERB_ACTIVITY } from "./pixel/pixelToolActivity";
 import { useLiveVerbLabel, useTaskLive } from "./useTaskLive";
@@ -250,7 +251,8 @@ function HandoffCard({
           {stage === "working" && live ? (
             <ActivityPixel
               activity={VERB_ACTIVITY[live.verb]}
-              seed={thread.id}
+              seed={`${thread.id}:${live.detail}`}
+              moving={taskState(thread) === "running"}
               className="me-1.5 align-middle"
             />
           ) : null}

@@ -88,7 +88,7 @@ import {
 } from "./TimelineWorkEntryRow.logic";
 import { actionCardFor } from "@t3tools/shared/actionCards";
 import { ActivityPixel } from "../vzn/pixel/PixelIcon";
-import { toolActivity } from "../vzn/pixel/pixelToolActivity";
+import { toolActivity, toolIsMoving } from "../vzn/pixel/pixelToolActivity";
 import { VznSpaceUpdateCard } from "../vzn/VznSpaceUpdateCard";
 import { VznActionCardRow } from "../vzn/VznActionCard";
 import { ChoiceCard } from "./ChoiceCard";
@@ -246,7 +246,7 @@ function RunningEntryIcon({
   workEntry: TimelineWorkEntry;
   iconName: WorkEntryIconName;
 }) {
-  const { isWorking, latestRunId } = use(TimelineRowActivityCtx);
+  const { awaitingUser, isWorking, latestRunId } = use(TimelineRowActivityCtx);
   const icon = (
     <ToolActivityIconView
       icon={undefined}
@@ -257,7 +257,12 @@ function RunningEntryIcon({
   );
   if (!isWorking || workEntry.runId !== latestRunId) return icon;
   return (
-    <ActivityPixel activity={toolActivity(workEntry)} seed={workEntry.id} className="text-sm">
+    <ActivityPixel
+      activity={toolActivity(workEntry)}
+      seed={workEntry.id}
+      moving={!awaitingUser && toolIsMoving(workEntry)}
+      className="text-sm"
+    >
       {icon}
     </ActivityPixel>
   );

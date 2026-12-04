@@ -36,7 +36,7 @@ import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { ActivityPixel, PixelIcon, usePixelAnimations } from "../vzn/pixel/PixelIcon";
 import { PixelWord } from "../vzn/pixel/PixelWord";
 import { pixelAnimationFor, type PixelActivityId } from "../vzn/pixel/pixelActivities";
-import { toolActivity } from "../vzn/pixel/pixelToolActivity";
+import { toolActivity, toolIsMoving } from "../vzn/pixel/pixelToolActivity";
 import { usePixelWord } from "../vzn/pixel/usePixelWord";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
@@ -488,7 +488,7 @@ function BackgroundWorktreeSetupChip({ snapshot }: { snapshot: WorktreeSetupSnap
           />
         }
       >
-        <ActivityPixel activity="settingUp" seed={snapshot.startedAt} className="text-xs">
+        <ActivityPixel activity="settingUp" seed={snapshot.startedAt} moving className="text-xs">
           <Spinner className="size-3 shrink-0" />
         </ActivityPixel>
         <span className="truncate">
@@ -512,7 +512,7 @@ function PreparingWorktreeLabel({ createdAt }: { createdAt: string | null }) {
   if (!usePixelAnimations()) return <T>Setting up worktree…</T>;
   return (
     <span className="inline-flex items-center gap-1.5">
-      <ActivityPixel activity="settingUp" seed={createdAt ?? ""} />
+      <ActivityPixel activity="settingUp" seed={createdAt ?? ""} moving />
       <T>Setting up worktree…</T>
     </span>
   );
@@ -521,7 +521,7 @@ function PreparingWorktreeLabel({ createdAt }: { createdAt: string | null }) {
 function CompactingLabel({ createdAt }: { createdAt: string | null }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <ActivityPixel activity="compacting" seed={createdAt ?? ""}>
+      <ActivityPixel activity="compacting" seed={createdAt ?? ""} moving>
         <Minimize2Icon aria-hidden="true" className="size-3" />
       </ActivityPixel>
       {createdAt ? (
@@ -542,6 +542,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   const gt = useGT();
   const m = useMessages();
   const {
+    awaitingUser,
     isCompacting,
     isPreparingWorktree,
     liveAnswerPreview,
@@ -550,8 +551,10 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   } = use(TimelineRowActivityCtx);
   const generic =
     providerStartingLabel === null && row.label === undefined && liveAnswerPreview === null;
-  const seed = row.createdAt ?? ctx.routeThreadKey;
-  const word = usePixelWord(generic ? "thinking" : null, seed, row.createdAt);
+  const seed = `${row.createdAt ?? ctx.routeThreadKey}:${row.stepId ?? ""}`;
+  // A chat waiting for the user keeps today's plain word and icon, and holds still.
+  const word = usePixelWord(generic && !awaitingUser ? "thinking" : null, seed, row.createdAt);
+  const pixels = usePixelAnimations();
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
@@ -563,10 +566,15 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
         liveAnswerPreview ?? <PixelWord word={live ? word : null} plain={gt("Thinking")} />
       }
       iconName="brain"
-      pixel={{
-        activity: generic ? "thinking" : row.label !== undefined ? "waiting" : "writing",
-        seed,
-      }}
+      pixel={
+        awaitingUser
+          ? undefined
+          : {
+              activity: generic ? "thinking" : row.label !== undefined ? "waiting" : "writing",
+              seed,
+              moving: true,
+            }
+      }
       iconNode={
         providerStarting === null ? undefined : (
           <ProviderStartingIcon
@@ -576,7 +584,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
           />
         )
       }
-      active={live}
+      active={live && !(pixels && awaitingUser)}
       shimmer={live}
     />
   );
@@ -607,7 +615,9 @@ function LiveActivityRow({
   label: ReactNode;
   iconName?: WorkEntryIconName;
   /** Drawn in place of the named icon while the row is live; a logo or favicon stays. */
-  pixel?: { readonly activity: PixelActivityId; readonly seed: string } | undefined;
+  pixel?:
+    | { readonly activity: PixelActivityId; readonly seed: string; readonly moving: boolean }
+    | undefined;
   /** Replaces the named icon. */
   iconNode?: ReactNode;
   toolIcon?: ToolActivityIcon | undefined;
@@ -621,7 +631,7 @@ function LiveActivityRow({
   const shownIcon =
     iconNode ??
     (pixels && animated && pixel && toolIcon === undefined ? (
-      <PixelIcon animation={pixelAnimationFor(pixel.activity, pixel.seed)} />
+      <PixelIcon animation={pixelAnimationFor(pixel.activity, pixel.seed)} moving={pixel.moving} />
     ) : undefined);
   return (
     <div
@@ -737,14 +747,17 @@ export function LiveWorkEntryTimelineRow({
   row: Extract<TimelineRow, { kind: "work-live" }>;
 }) {
   const ctx = use(TimelineRowCtx);
+  const { awaitingUser } = use(TimelineRowActivityCtx);
   const gt = useGT();
   const m = useMessages();
   const threadTarget = useThreadReadTarget(row.entry, ctx.activeThreadEnvironmentId);
   const label = liveWorkEntryLabel(row.entry, ctx.workspaceRoot, row.active, m);
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, m);
 
+  // The row stays active between two steps; only a step that is running now may move.
+  const moving = row.active && !awaitingUser && toolIsMoving(row.entry);
   const thinkingWord = usePixelWord(
-    row.active && row.entry === row.thought ? "thinking" : null,
+    moving && row.entry === row.thought ? "thinking" : null,
     row.entry.id,
     row.entry.createdAt,
   );
@@ -836,7 +849,9 @@ export function LiveWorkEntryTimelineRow({
         }
         iconName={workEntryIconName(row.entry)}
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon}
-        pixel={row.active ? { activity: toolActivity(row.entry), seed: row.entry.id } : undefined}
+        pixel={
+          row.active ? { activity: toolActivity(row.entry), seed: row.entry.id, moving } : undefined
+        }
         failed={failed}
         active={row.active}
       />

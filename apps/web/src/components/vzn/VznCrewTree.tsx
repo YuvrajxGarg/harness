@@ -280,7 +280,13 @@ function LiveFacts({ node }: { readonly node: CrewTreeNode }) {
           {gt("{tokens} tok", { tokens: formatTokens(live.tokens) })}
         </span>
       ) : null}
-      {live ? <ActivityPixel activity={VERB_ACTIVITY[live.verb]} seed={node.thread.id} /> : null}
+      {live && node.state === "running" ? (
+        <ActivityPixel
+          activity={VERB_ACTIVITY[live.verb]}
+          seed={`${node.thread.id}:${live.detail}`}
+          moving
+        />
+      ) : null}
       {live ? (
         <span className="min-w-0 flex-1 truncate text-foreground/70">
           {/* The readable status, never raw command output: the rail is always on screen. */}

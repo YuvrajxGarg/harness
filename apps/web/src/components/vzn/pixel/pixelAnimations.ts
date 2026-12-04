@@ -1627,6 +1627,1057 @@ const PIXEL_ANIMATIONS = {
       });
     },
   },
+
+  // More moods of thinking.
+  rain: {
+    hue: "violet",
+    every: 1,
+    frames: 14,
+    still: 4,
+    draw: (pen, f) => {
+      [0, 5, 9, 2, 11, 6, 3].forEach((delay, x) => {
+        const y = wrap(f + delay, 14) - 1;
+        pen.dot(x, y, 4);
+        pen.dot(x, y - 1, 3);
+        pen.dot(x, y - 2, 2);
+      });
+      pen.rect(0, 6, 7, 1, 2);
+    },
+  },
+  pendulum: {
+    hue: "violet",
+    every: 1,
+    frames: 12,
+    still: 2,
+    draw: (pen, f) => {
+      const swing = [-2, -2, -1, 0, 1, 2, 2, 2, 1, 0, -1, -2][f]!;
+      pen.rect(2, 0, 3, 1, 3);
+      for (let y = 1; y < 4; y += 1) pen.dot(3 + (swing * y) / 5, y, 2);
+      const lift = Math.abs(swing) === 2 ? 1 : 0;
+      pen.rect(2 + swing, 4 - lift, 3, 3, 3);
+      pen.dot(2 + swing, 4 - lift, 4);
+      pen.dot(3 + swing, 4 - lift, 4);
+    },
+  },
+  cradle: {
+    hue: "violet",
+    every: 1,
+    frames: 12,
+    still: 2,
+    draw: (pen, f) => {
+      pen.rect(0, 0, 7, 1, 2);
+      pen.rect(3, 1, 1, 4, 1);
+      pen.rect(2, 5, 3, 1, 3);
+      pen.rect(2, 6, 3, 1, 2);
+      const left = [0, 1, 2, 2, 1, 0][f] ?? 0;
+      const right = f >= 6 ? [0, 1, 2, 2, 1, 0][f - 6]! : 0;
+      pen.path(
+        [
+          [1 - Math.min(1, left), 5 - left],
+          [1 - Math.min(1, left), 6 - left],
+        ],
+        left > 0 ? 4 : 3,
+      );
+      pen.path(
+        [
+          [5 + Math.min(1, right), 5 - right],
+          [5 + Math.min(1, right), 6 - right],
+        ],
+        right > 0 ? 4 : 3,
+      );
+      pen.path(
+        [
+          [1, 1],
+          [5, 1],
+          [1, 2],
+          [5, 2],
+        ],
+        1,
+      );
+    },
+  },
+  pinwheel: {
+    hue: "violet",
+    every: 1,
+    frames: 4,
+    still: 0,
+    draw: (pen, f) => {
+      const arms = [
+        "...33../...33../...3.../3333333/...3.../..33.../..33...",
+        ".....33/....33./...33../...3.../..33.../.33..../33.....",
+        "3....../33..../.333.../...3.../...333./....33./.....3",
+        "33...../.33..../..33.../...3.../...33../....33./.....33",
+      ];
+      pen.art(arms[f === 2 ? 3 : f]!);
+      if (f === 0)
+        pen.path(
+          [
+            [0, 2],
+            [1, 2],
+            [5, 4],
+            [6, 4],
+          ],
+          3,
+        );
+      if (f === 2)
+        pen.path(
+          [
+            [0, 1],
+            [6, 5],
+          ],
+          4,
+        );
+      if (f === 3) {
+        pen.cells.fill(0);
+        pen.rect(3, 0, 1, 7, 3);
+        pen.path(
+          [
+            [2, 0],
+            [2, 1],
+            [4, 5],
+            [4, 6],
+            [5, 2],
+            [6, 2],
+            [0, 4],
+            [1, 4],
+          ],
+          4,
+        );
+        pen.rect(0, 3, 7, 1, 2);
+      }
+      pen.dot(3, 3, 4);
+    },
+  },
+  dominoes: {
+    hue: "violet",
+    every: 1,
+    frames: 12,
+    still: 4,
+    draw: (pen, f) => {
+      pen.rect(0, 6, 7, 1, 2);
+      for (let tile = 0; tile < 4; tile += 1) {
+        const x = tile * 2;
+        const age = f - tile * 2;
+        if (age < 0 || f === 11) pen.rect(x, 1, 1, 5, 3);
+        else if (age < 2)
+          pen.path(
+            [
+              [x, 5],
+              [x, 4],
+              [x + 1, 3],
+              [x + 1, 2],
+            ],
+            4,
+          );
+        else
+          pen.path(
+            [
+              [x, 5],
+              [x + 1, 4],
+              [x + 2, 3],
+              [x + 1, 5],
+            ],
+            2,
+          );
+      }
+    },
+  },
+  lavaLamp: {
+    hue: "violet",
+    every: 2,
+    frames: 10,
+    still: 3,
+    draw: (pen, f) => {
+      pen.art(".2...2./.2...2./2.....2/2.....2/2.....2/.2...2./.22222.");
+      pen.rect(2, 5, 3, 1, 3);
+      const y = 5 - f;
+      pen.rect(3, y, 2, 2, 4);
+      pen.dot(2, y + 4 > 5 ? 4 : y + 4, 3);
+      pen.dot(3, wrap(f * 2, 5), 3);
+    },
+  },
+  candle: {
+    hue: "gold",
+    every: 2,
+    frames: 4,
+    still: 0,
+    draw: (pen, f) => {
+      pen.rect(2, 4, 3, 3, 2);
+      pen.rect(2, 4, 1, 3, 3);
+      pen.art(
+        ["..4../.444./..3..", ".4.../.444./..3..", "..4../.44../..3..", "...4./.444./..3.."][f]!,
+        1,
+        1,
+      );
+      if (f % 2 === 0) pen.dot(3, 0, 3);
+    },
+  },
+  constellation: {
+    hue: "violet",
+    every: 2,
+    frames: 10,
+    still: 7,
+    draw: (pen, f) => {
+      const stars = [
+        [0, 4],
+        [2, 1],
+        [4, 3],
+        [6, 0],
+        [5, 6],
+      ] as const;
+      const lines = [
+        [
+          [1, 3],
+          [1, 2],
+        ],
+        [[3, 2]],
+        [
+          [5, 2],
+          [5, 1],
+        ],
+        [
+          [4, 4],
+          [5, 5],
+        ],
+      ] as const;
+      lines.forEach((line, index) => f > index + 1 && pen.path(line, 2));
+      stars.forEach((star, index) => pen.path([star], index <= f ? (f % 5 === index ? 4 : 3) : 1));
+    },
+  },
+  kaleidoscope: {
+    hue: "violet",
+    every: 2,
+    frames: 6,
+    still: 2,
+    draw: (pen, f) =>
+      pen.each((x, y) => {
+        const a = Math.abs(x - 3);
+        const b = Math.abs(y - 3);
+        const ring = wrap(a * 2 + b * 2 + a * b - f, 6);
+        return ring === 0 ? 4 : ring === 1 ? 3 : ring === 3 ? 2 : 0;
+      }),
+  },
+  maze: {
+    hue: "violet",
+    every: 1,
+    frames: 18,
+    still: 7,
+    draw: (pen, f) => {
+      pen.art("2222222/......2/222.2.2/2...2.2/2.222.2/2.....2/22222.2");
+      const way: ReadonlyArray<readonly [number, number]> = [
+        [0, 1],
+        [1, 1],
+        [2, 1],
+        [3, 1],
+        [3, 2],
+        [3, 3],
+        [2, 3],
+        [1, 3],
+        [1, 4],
+        [1, 5],
+        [2, 5],
+        [3, 5],
+        [4, 5],
+        [5, 5],
+        [5, 6],
+      ];
+      const at = Math.min(f, way.length - 1);
+      for (const [lag, shade] of [
+        [2, 1],
+        [1, 3],
+        [0, 4],
+      ] as const) {
+        const point = way[at - lag];
+        if (point) pen.path([point], shade);
+      }
+    },
+  },
+  juggle: {
+    hue: "violet",
+    every: 1,
+    frames: 12,
+    still: 2,
+    draw: (pen, f) => {
+      const arc: ReadonlyArray<readonly [number, number]> = [
+        [0, 4],
+        [0, 2],
+        [1, 1],
+        [2, 0],
+        [3, 0],
+        [4, 1],
+        [5, 2],
+        [5, 4],
+        [4, 4],
+        [3, 4],
+        [2, 4],
+        [1, 4],
+      ];
+      for (const ball of [0, 4, 8]) {
+        const [x, y] = arc[wrap(f + ball, 12)]!;
+        pen.rect(x, y, 2, 1, ball === 0 ? 4 : 3);
+        pen.rect(x, y + 1, 2, 1, ball === 0 ? 3 : 2);
+      }
+      pen.path(
+        [
+          [0, 6],
+          [1, 6],
+          [5, 6],
+          [6, 6],
+        ],
+        3,
+      );
+    },
+  },
+  snowflake: {
+    hue: "blue",
+    every: 2,
+    frames: 6,
+    still: 4,
+    draw: (pen, f) => {
+      const reach = Math.min(f, 3);
+      for (let away = 0; away <= reach; away += 1)
+        pen.path(
+          [
+            [3 + away, 3],
+            [3 - away, 3],
+            [3, 3 + away],
+            [3, 3 - away],
+          ],
+          away === reach ? 4 : 3,
+        );
+      if (f >= 2)
+        pen.path(
+          [
+            [2, 2],
+            [4, 2],
+            [2, 4],
+            [4, 4],
+          ],
+          2,
+        );
+      if (f >= 4)
+        pen.path(
+          [
+            [2, 0],
+            [4, 0],
+            [2, 6],
+            [4, 6],
+            [0, 2],
+            [0, 4],
+            [6, 2],
+            [6, 4],
+          ],
+          f === 5 ? 4 : 3,
+        );
+      if (f >= 3)
+        pen.path(
+          [
+            [1, 1],
+            [5, 1],
+            [1, 5],
+            [5, 5],
+          ],
+          1,
+        );
+    },
+  },
+  hops: {
+    hue: "violet",
+    every: 1,
+    frames: 9,
+    still: 1,
+    draw: (pen, f) => {
+      pen.rect(0, 6, 7, 1, 1);
+      for (let dot = 0; dot < 3; dot += 1) {
+        const lift = [0, 2, 3, 2][wrap(f - dot * 2, 9)] ?? 0;
+        pen.rect(dot * 3 - (dot === 2 ? 1 : 0), 4 - lift, dot === 1 ? 1 : 2, 2, lift > 0 ? 4 : 3);
+      }
+    },
+  },
+  teacup: {
+    hue: "amber",
+    every: 2,
+    frames: 4,
+    still: 1,
+    draw: (pen, f) => {
+      pen.art("......./......./......./33333../33333.3/333333./.333...");
+      pen.rect(1, 3, 3, 1, 4);
+      const drift = [
+        [
+          [1, 2],
+          [2, 1],
+          [1, 0],
+        ],
+        [
+          [2, 2],
+          [1, 1],
+          [2, 0],
+        ],
+        [
+          [1, 1],
+          [3, 2],
+          [3, 0],
+        ],
+        [
+          [3, 1],
+          [1, 2],
+          [2, 0],
+        ],
+      ] as const;
+      pen.path(drift[f]!, 2);
+    },
+  },
+  moon: {
+    hue: "gold",
+    every: 2,
+    frames: 8,
+    still: 2,
+    draw: (pen, f) =>
+      pen.each((x, y) => {
+        const dx = x - 3;
+        const dy = y - 3;
+        if (dx * dx + dy * dy > 10.5) return 0;
+        const shadow = dx - (f - 4) * 1.6;
+        return shadow * shadow + dy * dy > 10.5 ? 4 : 1;
+      }),
+  },
+  fish: {
+    hue: "blue",
+    every: 2,
+    frames: 6,
+    still: 1,
+    draw: (pen, f) => {
+      pen.art(
+        f % 2 === 0
+          ? "...33.2/..33332/.343332/..33332/...33.2"
+          : "...33../..33322/.343333/..33322/...33..",
+        0,
+        1,
+      );
+      pen.dot(0, 3 - Math.floor(f / 2), 4);
+      pen.dot(1, 6, f % 3 === 0 ? 2 : 0);
+    },
+  },
+  butterfly: {
+    hue: "pink",
+    every: 2,
+    frames: 4,
+    still: 0,
+    draw: (pen, f) =>
+      pen.art(
+        f % 2 === 0
+          ? "33...33/343.343/.33433./...4.../.33433./.34.43./..3.3.."
+          : "......./.3...3./.34.43./..343../..343../.33.33./.......",
+        0,
+        f === 1 ? -1 : 0,
+      ),
+  },
+
+  // More ways to read, look and write.
+  scroll: {
+    hue: "blue",
+    every: 1,
+    frames: 8,
+    still: 0,
+    draw: (pen, f) => {
+      pen.rect(0, 0, 7, 1, 3);
+      pen.rect(0, 6, 7, 1, 3);
+      for (let y = 1; y < 6; y += 1) {
+        pen.dot(1, y, 2);
+        pen.dot(5, y, 2);
+        const line = wrap(y * 2 + f, 8);
+        if (line < 3) pen.rect(2, y, line === 0 ? 3 : 2, 1, line === 0 ? 4 : 3);
+      }
+    },
+  },
+  glasses: {
+    hue: "teal",
+    every: 2,
+    frames: 6,
+    still: 1,
+    draw: (pen, f) => {
+      pen.art("2.....2/2.....2/333.333/3.3.3.3/3.333.3/333.333");
+      pen.dot(1, 3 + (f % 2), f < 2 ? 4 : 0);
+      pen.dot(5, 3 + (f % 2), f > 1 && f < 4 ? 4 : 0);
+      pen.dot(1, 4, f >= 4 ? 4 : 0);
+    },
+  },
+  torch: {
+    hue: "amber",
+    every: 2,
+    frames: 8,
+    still: 2,
+    draw: (pen, f) => {
+      const aim = pingPong(f, 4) - 2;
+      for (let x = 3; x < GRID; x += 1)
+        for (let y = 0; y < GRID; y += 1) {
+          const off = y - 3 - (aim * (x - 2)) / 3;
+          if (Math.abs(off) <= (x - 1) / 3) pen.dot(x, y, Math.abs(off) < 0.8 ? 4 : 2);
+        }
+      pen.rect(0, 3, 2, 1, 3);
+      pen.rect(2, 2, 1, 3, 3);
+    },
+  },
+  target: {
+    hue: "coral",
+    every: 1,
+    frames: 12,
+    still: 9,
+    draw: (pen, f) => {
+      const reach = f < 6 ? 3 - Math.floor(f / 3) : 2;
+      const corner = [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ] as const;
+      for (const [dx, dy] of corner) {
+        pen.dot(3 + dx * reach, 3 + dy * reach, 3);
+        pen.dot(3 + dx * (reach - 1), 3 + dy * reach, 3);
+        pen.dot(3 + dx * reach, 3 + dy * (reach - 1), 3);
+      }
+      const drift =
+        f < 6
+          ? [
+              [-1, 0],
+              [0, 1],
+              [1, 0],
+              [1, -1],
+              [0, 0],
+              [0, 0],
+            ][f]!
+          : [0, 0];
+      pen.dot(3 + drift[0]!, 3 + drift[1]!, f < 6 || f % 2 === 1 ? 4 : 2);
+      if (f >= 6)
+        pen.path(
+          [
+            [3, 0],
+            [3, 6],
+            [0, 3],
+            [6, 3],
+          ],
+          f % 2 === 1 ? 4 : 2,
+        );
+    },
+  },
+  eraser: {
+    hue: "pink",
+    every: 1,
+    frames: 10,
+    still: 4,
+    draw: (pen, f) => {
+      const x = Math.min(f, 6);
+      for (let cell = 0; cell < GRID; cell += 1) if (cell > x) pen.dot(cell, 5, 3);
+      pen.rect(0, 6, 7, 1, 1);
+      pen.art("..44/.444/333./33..", x - 1, 1 + (f % 2));
+      if (f > 1) pen.dot(x - 2, 4, 2);
+    },
+  },
+  scissors: {
+    hue: "coral",
+    every: 2,
+    frames: 4,
+    still: 0,
+    draw: (pen, f) => {
+      pen.art(
+        f % 2 === 0
+          ? "33....4/33...4./..334../...3.../..334../33...4./33....4"
+          : "......./33...../33.4444/..33.../33.4444/33...../.......",
+      );
+      pen.dot(3, 3, 4);
+      pen.path(f < 2 ? [[5, 3]] : [[6, 3]], 2);
+    },
+  },
+  speech: {
+    hue: "green",
+    every: 1,
+    frames: 12,
+    still: 7,
+    draw: (pen, f) => {
+      pen.art("3333333/3.....3/3.....3/3.....3/3333333/..33.../..3....");
+      pen.rect(1, 1, Math.min(5, f), 1, 4);
+      pen.rect(1, 3, Math.max(0, Math.min(4, f - 5)), 1, 4);
+    },
+  },
+  notebook: {
+    hue: "gold",
+    every: 1,
+    frames: 12,
+    still: 8,
+    draw: (pen, f) => {
+      pen.rect(1, 0, 6, 7, 1);
+      for (let y = 0; y < GRID; y += 2) pen.rect(0, y, 2, 1, 3);
+      for (let line = 0; line < 3; line += 1) {
+        const length = Math.max(0, Math.min(4, f - line * 3));
+        pen.rect(3, 1 + line * 2, length, 1, f - line * 3 < 4 ? 4 : 3);
+      }
+    },
+  },
+
+  // More ways to run, build and check.
+  output: {
+    hue: "green",
+    every: 1,
+    frames: 10,
+    still: 3,
+    draw: (pen, f) => {
+      const widths = [5, 3, 6, 2, 4];
+      pen.rect(0, 0, 7, 1, 2);
+      pen.path(
+        [
+          [0, 0],
+          [2, 0],
+        ],
+        4,
+      );
+      for (let row = 0; row < 3; row += 1) {
+        const line = wrap(row + Math.floor(f / 2), 5);
+        pen.rect(
+          0,
+          2 + row * 2,
+          row === 2 && f % 2 === 0 ? 2 : widths[line]!,
+          1,
+          row === 2 ? 4 : row === 1 ? 3 : 2,
+        );
+      }
+    },
+  },
+  bolt: {
+    hue: "gold",
+    every: 1,
+    frames: 10,
+    still: 2,
+    draw: (pen, f) => {
+      pen.art("...33../..33.../.33..../.33333./...33../..33.../.33....");
+      const path = [
+        [4, 0],
+        [3, 1],
+        [2, 2],
+        [2, 3],
+        [4, 3],
+        [4, 4],
+        [3, 5],
+        [2, 6],
+      ] as const;
+      path.forEach((point, index) => (index === f || index === f - 1) && pen.path([point], 4));
+      if (f > 7)
+        pen.path(
+          [
+            [0, 1],
+            [6, 2],
+            [0, 5],
+            [6, 5],
+          ],
+          2,
+        );
+    },
+  },
+  playHead: {
+    hue: "green",
+    every: 1,
+    frames: 12,
+    still: 4,
+    draw: (pen, f) => {
+      pen.art("33...../3333.../333333./3333.../33.....", 1, 0);
+      const x = 1 + (f % 6);
+      for (let y = 0; y < 5; y += 1) if (pen.cells[y * GRID + x]) pen.dot(x, y, 4);
+      pen.rect(0, 6, 7, 1, 1);
+      pen.rect(0, 6, Math.min(7, Math.ceil((f + 1) * 0.6)), 1, 4);
+    },
+  },
+  wrench: {
+    hue: "slate",
+    every: 2,
+    still: 0,
+    ...art(
+      "...3.3./...3.3./...333./....3../....3../....3../....3..",
+      "....3.3/....333/....33./...3.../..3..../.3...../3......",
+      "......./....3.3/.....33/4333333/.....33/....3.3/.......",
+      "....3.3/....333/....33./...3.../..4..../.4...../4......",
+    ),
+  },
+  gauge: {
+    hue: "green",
+    every: 1,
+    frames: 12,
+    still: 8,
+    draw: (pen, f) => {
+      pen.path(
+        [
+          [0, 5],
+          [0, 4],
+          [0, 3],
+          [1, 2],
+          [2, 1],
+          [3, 1],
+          [4, 1],
+          [5, 2],
+          [6, 3],
+          [6, 4],
+          [6, 5],
+        ],
+        2,
+      );
+      const swing = f < 9 ? f : [8, 7, 8][f - 9]!;
+      const turn = Math.PI * (0.95 - (swing / 8) * 0.9);
+      for (let r = 1; r < 4; r += 1)
+        pen.dot(3 + Math.cos(turn) * r * 0.85, 5 - Math.sin(turn) * r, r === 3 ? 4 : 3);
+      pen.rect(2, 6, 3, 1, 3);
+      pen.dot(3, 5, 4);
+    },
+  },
+  crane: {
+    hue: "amber",
+    every: 2,
+    frames: 8,
+    still: 4,
+    draw: (pen, f) => {
+      pen.rect(0, 0, 1, 7, 3);
+      pen.rect(0, 0, 6, 1, 3);
+      pen.dot(1, 1, 2);
+      const drop = f < 5 ? Math.min(f, 3) : Math.max(0, 7 - f);
+      pen.rect(5, 1, 1, drop + 1, 2);
+      if (f < 5) pen.rect(4, 2 + drop, 3, 2, 4);
+      else pen.rect(4, 5, 3, 2, 4);
+      pen.rect(2, 6, 2, 1, 2);
+    },
+  },
+  hammer: {
+    hue: "amber",
+    every: 2,
+    still: 2,
+    ...art(
+      ".444.../.444.../...3.../....3../.....3./..2..../.222222",
+      "......./444..../4443.../444.3../.....3./..2..../.222222",
+      "......./......./......./4443333/444..../4442.../.222222",
+      "......./......./4....../4443333/444..../4442.../2222222",
+    ),
+  },
+  bricks: {
+    hue: "coral",
+    every: 1,
+    frames: 16,
+    still: 12,
+    draw: (pen, f) => {
+      const wall = [
+        [0, 5, 3],
+        [4, 5, 3],
+        [0, 3, 1],
+        [2, 3, 3],
+        [6, 3, 1],
+        [0, 1, 3],
+        [4, 1, 3],
+      ] as const;
+      wall.forEach(([x, y, w], index) => {
+        const age = f - index * 2;
+        if (age < 0) return;
+        pen.rect(x, age === 0 ? y - 1 : y, w, 1, age < 2 ? 4 : 3);
+        pen.rect(x, (age === 0 ? y - 1 : y) + 1, w, 1, age < 2 ? 3 : 2);
+      });
+    },
+  },
+  compass: {
+    hue: "teal",
+    every: 1,
+    frames: 12,
+    still: 0,
+    draw: (pen, f) => {
+      pen.path(RING, 2);
+      const sway = [0, 1, 2, 3, 2, 1, 0, 7, 6, 7, 0, 0][f]!;
+      const ways = [
+        [0, -1],
+        [1, -1],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [-1, 1],
+        [-1, 0],
+        [-1, -1],
+      ] as const;
+      const [dx, dy] = ways[sway]!;
+      pen.path(
+        [
+          [3 + dx, 3 + dy],
+          [3 + dx * 2, 3 + dy * 2],
+        ],
+        4,
+      );
+      pen.path(
+        [
+          [3 - dx, 3 - dy],
+          [3 - dx * 2, 3 - dy * 2],
+        ],
+        2,
+      );
+      pen.dot(3, 3, 3);
+    },
+  },
+  stamp: {
+    hue: "green",
+    every: 2,
+    frames: 6,
+    still: 4,
+    draw: (pen, f) => {
+      const y = [0, 0, 1, 1, 0, 0][f]!;
+      pen.rect(3, y, 1, 2, 3);
+      pen.rect(2, y, 3, 1, 3);
+      pen.rect(1, y + 2, 5, 2, f === 2 || f === 3 ? 4 : 3);
+      pen.rect(0, 6, 7, 1, 2);
+      if (f >= 3) pen.rect(2, 5, 3, 1, 4);
+    },
+  },
+  puzzle: {
+    hue: "amber",
+    every: 2,
+    frames: 6,
+    still: 2,
+    draw: (pen, f) => {
+      pen.art("3333333/3333333/33...33/3.....3/33...33/3333333/3333333");
+      const y = Math.min(3, f) - 1;
+      if (f < 5) pen.rect(2, y, 3, 3, 4);
+      else pen.rect(2, 2, 3, 3, 3);
+      if (f >= 3)
+        pen.path(
+          [
+            [1, 3],
+            [5, 3],
+          ],
+          4,
+        );
+    },
+  },
+  press: {
+    hue: "amber",
+    every: 1,
+    frames: 12,
+    still: 4,
+    draw: (pen, f) => {
+      const squeeze = Math.min(
+        2,
+        f < 6 ? Math.floor(f / 2) : Math.max(0, 4 - Math.floor((f - 4) / 2)),
+      );
+      pen.rect(0, squeeze, 7, 1, 3);
+      pen.rect(0, 6 - squeeze, 7, 1, 3);
+      pen.rect(3, 0, 1, squeeze, 2);
+      pen.rect(3, 7 - squeeze, 1, squeeze, 2);
+      pen.rect(
+        2 - (squeeze > 1 ? 1 : 0),
+        squeeze + 1,
+        3 + (squeeze > 1 ? 2 : 0),
+        5 - squeeze * 2,
+        4,
+      );
+    },
+  },
+  piston: {
+    hue: "slate",
+    every: 1,
+    frames: 8,
+    still: 2,
+    draw: (pen, f) => {
+      const push = [0, 1, 2, 3, 3, 2, 1, 0][f]!;
+      pen.rect(0, 0, 1, 7, 2);
+      pen.rect(1, 3, push + 1, 1, 3);
+      pen.rect(push + 1, 1, 2, 5, 4);
+      pen.rect(1, 0, 5, 1, 2);
+      pen.rect(1, 6, 5, 1, 2);
+    },
+  },
+  conveyor: {
+    hue: "slate",
+    every: 1,
+    frames: 8,
+    still: 1,
+    draw: (pen, f) => {
+      for (const at of [0, 4]) pen.rect(wrap(f + at, 8) - 1, 2, 2, 2, at === 0 ? 4 : 3);
+      pen.rect(0, 4, 7, 1, 3);
+      for (let x = 0; x < GRID; x += 1) if (wrap(x - f, 4) === 0) pen.dot(x, 5, 2);
+      pen.path(
+        [
+          [1, 6],
+          [5, 6],
+          [3, 6],
+        ],
+        2,
+      );
+    },
+  },
+
+  // More teamwork, places and things.
+  treeOut: {
+    hue: "pink",
+    every: 2,
+    frames: 6,
+    still: 4,
+    draw: (pen, f) => {
+      pen.rect(3, 0, 1, 2, 4);
+      if (f >= 1) pen.rect(1, 2, 5, 1, f === 1 ? 4 : 3);
+      if (f >= 2)
+        pen.path(
+          [
+            [1, 3],
+            [5, 3],
+          ],
+          f === 2 ? 4 : 3,
+        );
+      if (f >= 3)
+        pen.path(
+          [
+            [0, 4],
+            [2, 4],
+            [4, 4],
+            [6, 4],
+            [1, 4],
+            [5, 4],
+          ],
+          f === 3 ? 4 : 2,
+        );
+      if (f >= 4) for (const x of [0, 2, 4, 6]) pen.rect(x, 5, 1, 2, f === 4 ? 4 : 3);
+    },
+  },
+  snail: {
+    hue: "gold",
+    every: 3,
+    frames: 8,
+    still: 2,
+    draw: (pen, f) => {
+      const x = f - 2;
+      pen.rect(0, 6, Math.max(0, x + 1), 1, 1);
+      pen.art(
+        f % 2 === 0
+          ? "......4/.333.4./34433../343333./22222.."
+          : "......4/.333..4/34333../333333./.22222.",
+        x - 1,
+        2,
+      );
+    },
+  },
+  branch: {
+    hue: "teal",
+    every: 1,
+    frames: 10,
+    still: 7,
+    draw: (pen, f) => {
+      pen.rect(1, 0, 1, 7, 2);
+      const way = [
+        [1, 5],
+        [2, 4],
+        [3, 3],
+        [4, 2],
+        [5, 1],
+        [5, 0],
+      ] as const;
+      way.forEach((point, index) => index <= f && pen.path([point], index === f ? 4 : 3));
+      pen.rect(0, 5, 3, 2, 3);
+      if (f >= 5) pen.rect(4, 0, 3, 2, f < 8 ? 4 : 3);
+      pen.dot(1, wrap(6 - f, 7), 4);
+    },
+  },
+  database: {
+    hue: "blue",
+    every: 2,
+    frames: 6,
+    still: 1,
+    draw: (pen, f) => {
+      for (let disk = 0; disk < 3; disk += 1) {
+        const on = f % 3 === disk;
+        pen.rect(1, disk * 2, 5, 1, on ? 4 : 3);
+        pen.rect(0, disk * 2 + 1, 7, 1, on ? 3 : 2);
+      }
+      pen.rect(1, 6, 5, 1, 3);
+      pen.dot(5, (f % 3) * 2 + 1, 4);
+    },
+  },
+  ship: {
+    hue: "blue",
+    every: 2,
+    frames: 4,
+    still: 0,
+    draw: (pen, f) => {
+      const bob = f % 2;
+      pen.rect(1, 2 + bob, 2, 1, 4);
+      pen.rect(4, 2 + bob, 2, 1, 4);
+      pen.rect(1, 1 + bob, 2, 1, 3);
+      pen.rect(0, 3 + bob, 7, 1, 3);
+      pen.rect(1, 4 + bob, 5, 1, 3);
+      for (let x = 0; x < GRID; x += 1) pen.dot(x, 6 - ((x + f) % 4 < 2 ? 1 : 0), 2);
+      pen.rect(0, 6, 7, 1, 2);
+    },
+  },
+  truck: {
+    hue: "amber",
+    every: 1,
+    frames: 6,
+    still: 0,
+    draw: (pen, f) => {
+      pen.art("......./3333.../333344./333343./3333333");
+      pen.rect(0, 1, 4, 3, 2);
+      pen.rect(4, 2, 2, 1, 4);
+      pen.rect(0, 4, 7, 1, 3);
+      for (const x of [1, 5]) pen.dot(x, 5, f % 2 === 0 ? 4 : 3);
+      for (let x = 0; x < GRID; x += 1) if (wrap(x + f, 3) === 0) pen.dot(x, 6, 2);
+    },
+  },
+  zip: {
+    hue: "gold",
+    every: 1,
+    frames: 10,
+    still: 4,
+    draw: (pen, f) => {
+      const y = Math.min(6, f);
+      for (let row = 0; row < GRID; row += 1) {
+        const open = row > y ? Math.min(2, row - y) : 0;
+        pen.dot(2 - open + (row % 2), row, 3);
+        pen.dot(4 + open - (row % 2), row, 3);
+        pen.rect(0, row, Math.max(0, 2 - open), 1, 2);
+        pen.rect(5 + open, row, 2, 1, 2);
+      }
+      pen.rect(3, y, 1, 2, 4);
+    },
+  },
+  calendar: {
+    hue: "coral",
+    every: 1,
+    frames: 12,
+    still: 5,
+    draw: (pen, f) => {
+      pen.path(
+        [
+          [1, 0],
+          [5, 0],
+        ],
+        4,
+      );
+      pen.rect(0, 1, 7, 1, 3);
+      for (let day = 0; day < 9; day += 1) {
+        const x = 1 + (day % 3) * 2;
+        const y = 3 + Math.floor(day / 3) * 2 - (day > 5 ? 1 : 0);
+        pen.dot(x, Math.min(6, y), day === f ? 4 : day < f ? 3 : 1);
+      }
+      pen.rect(0, 1, 1, 6, 2);
+      pen.rect(6, 1, 1, 6, 2);
+    },
+  },
+  cable: {
+    hue: "blue",
+    every: 1,
+    frames: 8,
+    still: 3,
+    draw: (pen, f) => {
+      pen.rect(0, 2, 2, 3, 3);
+      pen.rect(5, 2, 2, 3, 3);
+      pen.rect(2, 3, 3, 1, 1);
+      pen.dot(2 + (f % 4 > 2 ? 0 : f % 4), 3, f % 4 === 3 ? 1 : 4);
+      pen.dot(f < 4 ? 1 : 5, 3, 4);
+      pen.path(
+        [
+          [f < 4 ? 0 : 6, 1],
+          [f < 4 ? 0 : 6, 5],
+        ],
+        2,
+      );
+    },
+  },
 } as const satisfies Record<string, PixelSource>;
 
 export type PixelAnimationId = keyof typeof PIXEL_ANIMATIONS;

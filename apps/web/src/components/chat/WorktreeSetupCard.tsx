@@ -90,6 +90,7 @@ function RunningStageIcon({ stage }: { stage: WorktreeSetupStage }) {
     <ActivityPixel
       activity={SETUP_STAGE_ACTIVITY[stage.id]}
       seed={stage.id}
+      moving
       label={gt("Loading")}
       className="text-sm"
     >
@@ -206,7 +207,11 @@ function StageRow({
       data-worktree-setup-status={stage.status}
       icon={
         <span className={cn("text-icon-muted", stage.status === "pending" && "opacity-40")}>
-          {running ? <RunningStageIcon stage={stage} /> : <StageIcon status={stage.status} />}
+          {running && setupRunning ? (
+            <RunningStageIcon stage={stage} />
+          ) : (
+            <StageIcon status={stage.status} />
+          )}
         </span>
       }
       label={

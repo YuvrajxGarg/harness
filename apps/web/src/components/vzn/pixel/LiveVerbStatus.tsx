@@ -18,7 +18,7 @@ export function LiveVerbStatus({
   const verbLabel = useLiveVerbLabel();
   return (
     <>
-      <ActivityPixel activity={VERB_ACTIVITY[verb]} seed={seed}>
+      <ActivityPixel activity={VERB_ACTIVITY[verb]} seed={seed} moving>
         {children}
       </ActivityPixel>
       {verbLabel(verb)}

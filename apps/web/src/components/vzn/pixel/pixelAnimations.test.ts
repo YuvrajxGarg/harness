@@ -14,7 +14,7 @@ const key = (frames: ReadonlyArray<Uint8Array>) => frames.map((frame) => frame.j
 
 describe("pixel animations", () => {
   it("has a large set", () => {
-    expect(drawn.length).toBeGreaterThanOrEqual(40);
+    expect(drawn.length).toBeGreaterThanOrEqual(120);
   });
 
   it.each(drawn)("$id has valid grids that move", ({ frames, every, still }) => {
@@ -29,6 +29,11 @@ describe("pixel animations", () => {
     expect(new Set(frames.map((frame) => frame.join(""))).size).toBeGreaterThan(1);
     // A still frame with only a few cells does not read as a picture.
     expect(frames[still]!.filter((shade) => shade > 1).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("gives thinking many pictures and words", () => {
+    expect(PIXEL_ACTIVITIES.thinking.animations.length).toBeGreaterThanOrEqual(24);
+    expect(PIXEL_ACTIVITIES.thinking.words.length).toBeGreaterThanOrEqual(130);
   });
 
   it("draws every animation differently, whatever its color", () => {
@@ -50,7 +55,7 @@ describe("pixel words", () => {
   const words = PIXEL_ACTIVITY_IDS.flatMap((id) => [...PIXEL_ACTIVITIES[id].words]);
 
   it("has a large pool of short, plain labels", () => {
-    expect(new Set(words).size).toBeGreaterThanOrEqual(150);
+    expect(new Set(words).size).toBeGreaterThanOrEqual(380);
     for (const word of words) {
       expect(word.length).toBeLessThanOrEqual(24);
       expect(word).toMatch(/^[A-Z][A-Za-z' -]+$/);

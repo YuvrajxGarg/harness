@@ -1847,7 +1847,7 @@ function ContextCompactionTimelineRow({
       {row.failed ? (
         <CircleAlertIcon aria-hidden="true" className="size-3 shrink-0" />
       ) : row.active ? (
-        <ActivityPixel activity="compacting" seed={row.id}>
+        <ActivityPixel activity="compacting" seed={row.id} moving>
           <Minimize2Icon aria-hidden="true" className="size-3" />
         </ActivityPixel>
       ) : (

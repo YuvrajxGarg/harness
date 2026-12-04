@@ -27,6 +27,7 @@ const painters = new Set<Painter>();
 const running = new Set<Painter>();
 let ticks = 0;
 let step = 0;
+const listeners = new Set<() => void>();
 let clock: ReturnType<typeof setInterval> | null = null;
 let stopWatchingLook: (() => void) | null = null;
 
@@ -88,6 +89,7 @@ function tick() {
   if (running.size > FULL_SPEED_ICONS && ticks % 2 === 1) return;
   // Counted, not read from the time, so half speed plays every frame instead of dropping some.
   step += 1;
+  for (const listener of listeners) listener();
   for (const painter of running) {
     const { every, frames } = painter.animation;
     const frame = Math.floor(step / every) % frames.length;
@@ -136,14 +138,29 @@ function watchLook(): () => void {
   };
 }
 
-/** Draws an animation on a canvas until the returned function is called. */
-export function startPixelAnimation(canvas: HTMLCanvasElement, id: PixelAnimationId): () => void {
+/** Runs on the shared clock, so it never runs when no icon is moving. */
+export function onPixelTick(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * Draws an animation on a canvas until the returned function is called. It moves only while
+ * `moving` and on screen; otherwise it holds its still frame and costs no clock.
+ */
+export function startPixelAnimation(
+  canvas: HTMLCanvasElement,
+  id: PixelAnimationId,
+  moving: boolean,
+): () => void {
   const animation = pixelAnimation(id);
   const painter: Painter = { canvas, animation, frame: animation.still };
   stopWatchingLook ??= watchLook();
   painters.add(painter);
   resize(painter);
-  const stopObserving = observeVisibleAnimation(canvas, (next) => setRunning(painter, next));
+  const stopObserving = moving
+    ? observeVisibleAnimation(canvas, (next) => setRunning(painter, next))
+    : undefined;
   return () => {
     stopObserving?.();
     painters.delete(painter);

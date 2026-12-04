@@ -257,7 +257,10 @@ function AgentPresence({
               <span className="flex-1 truncate font-medium text-sm">{agent.label}</span>
               <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
                 {live ? (
-                  <LiveVerbStatus verb={live.verb} seed={running?.id ?? agent.name}>
+                  <LiveVerbStatus
+                    verb={live.verb}
+                    seed={`${running?.id ?? agent.name}:${live.detail}`}
+                  >
                     {tone}
                   </LiveVerbStatus>
                 ) : (

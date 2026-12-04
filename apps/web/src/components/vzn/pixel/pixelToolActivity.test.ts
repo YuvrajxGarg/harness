@@ -10,6 +10,7 @@ import {
   ITEM_ACTIVITY,
   SETUP_STAGE_ACTIVITY,
   toolActivity,
+  toolIsMoving,
   VERB_ACTIVITY,
 } from "./pixelToolActivity";
 
@@ -54,8 +55,15 @@ describe("toolActivity", () => {
     ["ls -la", "exploring"],
     ["rm -rf dist", "cleaning"],
     ["pnpm run build", "building"],
-    ["node script.mjs", "running"],
+    ["node script.mjs", "coding"],
     ["", "running"],
+    ["git switch -c x", "branching"],
+    ["git log --oneline", "history"],
+    ["docker compose up", "containers"],
+    ["cp a b", "moving"],
+    ["tar xzf a.tgz", "packing"],
+    ["sqlite3 a.db", "querying"],
+    ["python3 x.py", "coding"],
     ["curl -X POST https://x.dev", "connecting"],
     ["echo 'x; git merge main'", "running"],
     ['echo "x; git push"', "running"],
@@ -83,9 +91,18 @@ describe("toolActivity", () => {
     const pictures = (verb: LiveVerb): ReadonlyArray<string> =>
       PIXEL_ACTIVITIES[VERB_ACTIVITY[verb]].animations;
     // `running` is any tool, and `researching` includes searching local files.
-    expect(pictures("running")).toEqual(["gear"]);
-    expect(pictures("researching")).toEqual(["magnifier"]);
-    expect(pictures("writing")).toEqual(["typing"]);
+    for (const terminal of ["prompt", "output"])
+      expect(pictures("running")).not.toContain(terminal);
+    for (const web of ["globe", "compass"]) expect(pictures("researching")).not.toContain(web);
+  });
+
+  it("moves only a step that is running now", () => {
+    const step = (toolLifecycleStatus: string, itemType = "command_execution") =>
+      toolIsMoving(entry({ itemType, command: "ls", toolLifecycleStatus }));
+    expect(step("inProgress")).toBe(true);
+    for (const ended of ["completed", "failed", "declined", "stopped"])
+      expect(step(ended)).toBe(false);
+    expect(step("inProgress", "user_input_request")).toBe(false);
   });
 
   it("falls back to the thinking pool when nothing is known", () => {

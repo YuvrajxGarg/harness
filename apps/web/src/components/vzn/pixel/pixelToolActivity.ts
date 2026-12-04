@@ -92,6 +92,16 @@ export const SETUP_STAGE_ACTIVITY: Record<WorktreeSetupStage["id"], PixelActivit
   agent: "settingUp",
 };
 
+// Pictures that say the agent waits or has ended. They never move.
+const STILL_ACTIVITIES: ReadonlySet<PixelActivityId> = new Set([
+  "waitingForYou",
+  "approval",
+  "stopped",
+  "warning",
+  "failed",
+  "done",
+]);
+
 // Commands commandPhrase leaves as "other" or "read" that are clear from their first words.
 const COMMAND_PATTERNS: ReadonlyArray<readonly [PixelActivityId, RegExp]> = [
   ["merging", /(?:^|[;&|]\s*)(?:git\s+(?:merge|rebase|cherry-pick)|gh\s+pr\s+merge)\b/],
@@ -106,6 +116,20 @@ const COMMAND_PATTERNS: ReadonlyArray<readonly [PixelActivityId, RegExp]> = [
   ["waiting", /(?:^|[;&|]\s*)sleep\b/],
   ["deploying", /(?:^|[;&|]\s*)(?:vercel|fly|wrangler|netlify)\s+(?:deploy|publish)\b/],
   ["releasing", /(?:^|[;&|]\s*)(?:gh\s+release\s+create|npm\s+publish)\b/],
+  ["branching", /(?:^|[;&|]\s*)git\s+(?:switch|checkout|branch|worktree)\b/],
+  ["history", /(?:^|[;&|]\s*)git\s+(?:log|blame|reflog|show)\b/],
+  ["remembering", /(?:^|[;&|]\s*)git\s+stash\b/],
+  ["querying", /(?:^|[;&|]\s*)(?:psql|sqlite3|mysql|mongosh|redis-cli)\b/],
+  ["containers", /(?:^|[;&|]\s*)(?:docker|podman|kubectl)\b/],
+  ["moving", /(?:^|[;&|]\s*)(?:mv|cp|rsync)\s/],
+  ["packing", /(?:^|[;&|]\s*)(?:tar|zip|unzip|gzip|gunzip)\b/],
+  ["uploading", /(?:^|[;&|]\s*)scp\s/],
+  ["connecting", /(?:^|[;&|]\s*)(?:ssh|ping)\s/],
+  ["analyzing", /(?:^|[;&|]\s*)(?:awk|jq)\b/],
+  ["filming", /(?:^|[;&|]\s*)ffmpeg\b/],
+  ["signingIn", /(?:^|[;&|]\s*)(?:gh|npm|pnpm)\s+(?:auth\s+)?login\b/],
+  ["securing", /(?:^|[;&|]\s*)(?:npm|pnpm|yarn)\s+audit\b/],
+  ["coding", /(?:^|[;&|]\s*)(?:node|python3?|ruby|deno|bun)\s/],
   ["debugging", /(?:^|[;&|]\s*)(?:lldb|gdb)\b/],
 ];
 
@@ -127,6 +151,8 @@ const TOOL_PATTERNS: ReadonlyArray<readonly [PixelActivityId, RegExp]> = [
   ["browser", /^(?:t3_)?preview_|^browser_/],
   ["device", /^device_/],
   ["planning", /todowrite|taskcreate|taskupdate|enterplanmode|exitplanmode/],
+  ["scheduling", /schedule(?:d)?_task/],
+  ["querying", /(?:^|_)(?:sql|query_database)$/],
   ["searching", /toolsearch|(?:^|_)search$|grep|glob/],
   ["configuring", /configure$|theme_set$/],
 ];
@@ -167,4 +193,12 @@ export function toolActivity(entry: WorkLogPresentationEntry): PixelActivityId {
   if (action === "command") return commandActivity(entry.command ?? "");
   if (action !== "other" && action !== "update") return ACTION_ACTIVITY[action];
   return entry.itemType ? ITEM_ACTIVITY[entry.itemType] : ACTION_ACTIVITY[action];
+}
+
+/** Whether an entry's own step is running now. A finished step keeps its picture, but still. */
+export function toolIsMoving(entry: WorkLogPresentationEntry): boolean {
+  return (
+    (entry.toolLifecycleStatus === undefined || entry.toolLifecycleStatus === "inProgress") &&
+    !STILL_ACTIVITIES.has(toolActivity(entry))
+  );
 }

@@ -10,7 +10,7 @@ import { MessagesTimeline } from "../../chat/MessagesTimeline";
 import { setVznPrefs } from "../vznPrefs";
 import { LiveVerbStatus } from "./LiveVerbStatus";
 import { PixelIcon } from "./PixelIcon";
-import { WORD_HOLD_MS } from "./pixelActivities";
+import { PIXEL_ACTIVITIES, WORD_HOLD_MS } from "./pixelActivities";
 import { pixelAnimation, PIXEL_ANIMATION_IDS } from "./pixelAnimations";
 import { pixelEngineState } from "./pixelEngine";
 
@@ -27,7 +27,12 @@ async function setPrefs(patch: Parameters<typeof setVznPrefs>[0]) {
   await act(async () => setVznPrefs(patch));
 }
 
-function chat(entries: ReadonlyArray<Entry>, startedAt = NOT_YET, routeThreadKey = threadKey()) {
+function chat(
+  entries: ReadonlyArray<Entry>,
+  startedAt = NOT_YET,
+  routeThreadKey = threadKey(),
+  extra: Partial<ComponentProps<typeof MessagesTimeline>> = {},
+) {
   return (
     <MessagesTimeline
       timelineEntries={entries as Entry[]}
@@ -56,6 +61,7 @@ function chat(entries: ReadonlyArray<Entry>, startedAt = NOT_YET, routeThreadKey
       emptyPlaceholderInset={0}
       liveFollowEnabled
       onIsAtEndChange={() => {}}
+      {...extra}
     />
   );
 }
@@ -97,6 +103,7 @@ it("changes the word slowly on a long wait", async () => {
   vi.setSystemTime(new Date(CREATED_AT));
   const container = box();
   await using _screen = await render(chat([], CREATED_AT), { container });
+  await vi.waitFor(() => expect(pixelEngineState().ticking).toBe(true));
   const word = () => container.querySelector("[data-pixel-word]")?.textContent;
   const first = word();
   await act(async () => {
@@ -122,10 +129,9 @@ it("draws the kind of work beside a live tool's real label", async () => {
     ]),
     { container },
   );
-  await vi.waitFor(() =>
-    expect(pixels(container).map((icon) => icon.getAttribute("data-pixel-animation"))).toEqual([
-      "flask",
-    ]),
+  await vi.waitFor(() => expect(pixels(container)).toHaveLength(1));
+  expect(PIXEL_ACTIVITIES.testing.animations).toContain(
+    pixels(container)[0]!.getAttribute("data-pixel-animation"),
   );
   expect(container.textContent).toContain("Running pnpm");
   expect(container.querySelector("[data-pixel-word]")).toBeNull();
@@ -149,7 +155,7 @@ it("moves on one clock while visible and stops the clock when nothing runs", asy
   await using screen = await render(
     <>
       {PIXEL_ANIMATION_IDS.slice(0, 12).map((id) => (
-        <PixelIcon key={id} animation={id} />
+        <PixelIcon key={id} animation={id} moving />
       ))}
     </>,
   );
@@ -164,7 +170,7 @@ it("pauses an icon that is scrolled out of sight", async () => {
   await using _screen = await render(
     <>
       <div style={{ height: 3000 }} />
-      <PixelIcon animation="globe" />
+      <PixelIcon animation="globe" moving />
     </>,
     { container },
   );
@@ -176,12 +182,12 @@ it("pauses an icon that is scrolled out of sight", async () => {
 });
 
 it("holds one still picture when motion is reduced", async () => {
-  await using screen = await render(<PixelIcon animation="globe" />);
+  await using screen = await render(<PixelIcon animation="globe" moving />);
   await vi.waitFor(() => expect(pixelEngineState().running).toBe(1));
   await setPrefs({ motion: "reduced" });
   expect(pixelEngineState()).toEqual({ running: 0, ticking: false });
   const held = ink(pixels(screen.container)[0]!);
-  await using still = await render(<PixelIcon animation="globe" />);
+  await using still = await render(<PixelIcon animation="globe" moving />);
   await vi.waitFor(() => expect(ink(pixels(still.container)[0]!)).toBe(held));
   expect(pixelEngineState().ticking).toBe(false);
 });
@@ -189,7 +195,7 @@ it("holds one still picture when motion is reduced", async () => {
 it("uses whole pixels per cell and never grows past the text beside it", async () => {
   await using screen = await render(
     <div className="text-sm">
-      <PixelIcon animation="check" />
+      <PixelIcon animation="check" moving />
     </div>,
   );
   const canvas = pixels(screen.container)[0] as HTMLCanvasElement;
@@ -226,7 +232,7 @@ it.each([
   await using screen = await render(
     <>
       {Array.from({ length: count }, (_, index) => (
-        <PixelIcon key={index} animation="orbit" />
+        <PixelIcon key={index} animation="orbit" moving />
       ))}
     </>,
   );
@@ -243,4 +249,189 @@ it.each([
     await vi.advanceTimersByTimeAsync(1000);
   });
   expect(clear).toHaveBeenCalledTimes(steps);
+});
+
+const IDLE = { running: 0, ticking: false };
+
+/** The engine's own timers that are still on, whatever the engine says about itself. */
+function watchIntervals() {
+  const on = new Set<unknown>();
+  const start = globalThis.setInterval;
+  const stop = globalThis.clearInterval;
+  const startSpy = vi.spyOn(globalThis, "setInterval").mockImplementation(((
+    handler: () => void,
+    delay?: number,
+  ) => {
+    const id = start(handler, delay);
+    if (delay === 125) on.add(id);
+    return id;
+  }) as never);
+  const stopSpy = vi.spyOn(globalThis, "clearInterval").mockImplementation(((id: never) => {
+    on.delete(id);
+    stop(id);
+  }) as never);
+  onTestFinished(() => {
+    startSpy.mockRestore();
+    stopSpy.mockRestore();
+  });
+  return on;
+}
+
+const command = (fields: Record<string, unknown>) =>
+  work({ label: "Command", itemType: "command_execution", command: "pnpm test", ...fields });
+
+/** An icon that should move, so a still neighbor is proven still and not just not started yet. */
+const probe = <PixelIcon animation="orbit" moving />;
+
+it("starts the clock for a live step and stops it when the step, the run or the row ends", async () => {
+  const timers = watchIntervals();
+  const container = box();
+  const key = threadKey();
+  const live = [command({ toolLifecycleStatus: "inProgress" })];
+  const done = [command({ toolLifecycleStatus: "completed" })];
+  await using screen = await render(chat(live, NOT_YET, key), { container });
+  await vi.waitFor(() => expect(pixelEngineState()).toEqual({ running: 1, ticking: true }));
+  expect(timers.size).toBe(1);
+  await screen.rerender(chat(done, NOT_YET, key));
+  // The run still works, but this step is over: its picture stays and holds still.
+  await vi.waitFor(() => expect(pixelEngineState()).toEqual(IDLE));
+  expect(pixels(container)).toHaveLength(1);
+  expect(timers.size).toBe(0);
+  await screen.rerender(chat(done, NOT_YET, key, { isWorking: false, activeTurnStartedAt: null }));
+  expect(pixels(container)).toEqual([]);
+  expect(pixelEngineState()).toEqual(IDLE);
+  expect(timers.size).toBe(0);
+});
+
+it("moves nothing in a finished chat", async () => {
+  const timers = watchIntervals();
+  const container = box();
+  await using _screen = await render(
+    <>
+      <div style={{ height: 20 }}>{probe}</div>
+      {chat(
+        [command({ toolLifecycleStatus: "completed" }), command({ toolLifecycleStatus: "failed" })],
+        NOT_YET,
+        threadKey(),
+        { isWorking: false },
+      )}
+    </>,
+    { container },
+  );
+  await vi.waitFor(() => expect(pixelEngineState().running).toBe(1));
+  expect(pixels(container)).toHaveLength(1);
+  expect(timers.size).toBe(1);
+});
+
+it.each(["input", "approval"] as const)(
+  "keeps the plain word and icon, and holds still, while a chat waits for the user (%s)",
+  async (awaitingUser) => {
+    const timers = watchIntervals();
+    const container = box();
+    await using screen = await render(chat([], NOT_YET, threadKey(), { awaitingUser }), {
+      container,
+    });
+    await expect.element(screen.getByText("Thinking").first()).toBeInTheDocument();
+    expect(container.querySelector("[data-pixel-word]")).toBeNull();
+    expect(pixels(container)).toEqual([]);
+    expect(container.querySelector(".lucide-brain")).not.toBeNull();
+    expect(container.querySelector(".live-activity-focus")).toBeNull();
+    expect(pixelEngineState()).toEqual(IDLE);
+    expect(timers.size).toBe(0);
+  },
+);
+
+it("holds a running tool still while the user is being asked", async () => {
+  const container = box();
+  const key = threadKey();
+  const live = [command({ toolLifecycleStatus: "inProgress" })];
+  await using screen = await render(chat(live, NOT_YET, key), { container });
+  await vi.waitFor(() => expect(pixelEngineState().running).toBe(1));
+  await screen.rerender(chat(live, NOT_YET, key, { awaitingUser: "input" }));
+  await vi.waitFor(() => expect(pixelEngineState()).toEqual(IDLE));
+});
+
+it("stops the clock and the word when the window is hidden, and starts again", async () => {
+  const timers = watchIntervals();
+  const container = box();
+  await using _screen = await render(chat([]), { container });
+  await vi.waitFor(() => expect(timers.size).toBe(1));
+  const state = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  onTestFinished(() => state.mockRestore());
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(pixelEngineState()).toEqual(IDLE);
+  expect(timers.size).toBe(0);
+  state.mockReturnValue("visible");
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(pixelEngineState()).toEqual({ running: 1, ticking: true });
+});
+
+it("runs no timer for a live chat scrolled out of view", async () => {
+  const timers = watchIntervals();
+  const container = document.createElement("div");
+  container.style.cssText = "height: 100px; overflow: auto;";
+  await using _screen = await render(
+    <>
+      <div style={{ height: 40 }}>{probe}</div>
+      <div style={{ height: 3000 }} />
+      <div style={{ height: 400, display: "flex", flexDirection: "column" }}>{chat([])}</div>
+    </>,
+    { container },
+  );
+  await vi.waitFor(() => expect(pixelEngineState().running).toBe(1));
+  container.scrollTop = 4000;
+  await vi.waitFor(() => {
+    const moving = pixels(container).filter(
+      (icon) =>
+        (icon as HTMLElement).style.getPropertyValue("--visible-animation-state") === "running",
+    );
+    expect(moving).toHaveLength(1);
+    expect(moving[0]!.getAttribute("data-pixel-hue")).not.toBeNull();
+    expect(pixelEngineState().running).toBe(1);
+  });
+  container.scrollTop = 1500;
+  await vi.waitFor(() => expect(pixelEngineState()).toEqual(IDLE));
+  expect(timers.size).toBe(0);
+});
+
+it("keeps a still icon off the clock", async () => {
+  await using screen = await render(
+    <>
+      {probe}
+      <PixelIcon animation="globe" moving={false} />
+    </>,
+  );
+  await vi.waitFor(() => expect(pixelEngineState().running).toBe(1));
+  expect(pixels(screen.container)).toHaveLength(2);
+});
+
+it("gives each thinking step its own steady picture", async () => {
+  const container = box();
+  const key = threadKey();
+  const name = () => pixels(container)[0]?.getAttribute("data-pixel-animation");
+  const steps = Array.from({ length: 8 }, (_, index) => ({
+    id: `said-${index}`,
+    kind: "message",
+    createdAt: CREATED_AT,
+    message: {
+      id: `said-${index}`,
+      role: "user",
+      text: `Step ${index}`,
+      runId: null,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+      streaming: false,
+    },
+  })) as unknown as Entry[];
+  await using screen = await render(chat([], NOT_YET, key), { container });
+  const seen = new Set<unknown>();
+  for (let count = 1; count <= steps.length; count += 1) {
+    await screen.rerender(chat(steps.slice(0, count), NOT_YET, key));
+    await vi.waitFor(() => expect(pixels(container)).toHaveLength(1));
+    const shown = name();
+    await screen.rerender(chat(steps.slice(0, count), NOT_YET, key));
+    expect(name()).toBe(shown);
+    seen.add(shown);
+  }
+  expect(seen.size).toBeGreaterThan(2);
 });

@@ -589,6 +589,8 @@ type MessagesTimelineRowContent =
       createdAt: string | null;
       /** Replaces "Thinking" while the run has done nothing since launching children that still run. */
       label?: string;
+      /** The entry this thought follows; changes with each step, so its picture can too. */
+      stepId?: string;
       groupId?: string;
       expanded?: boolean;
     }
@@ -2715,6 +2717,7 @@ export function deriveMessagesTimelineRows(
         kind: "thinking",
         id: LIVE_ACTIVITY_ROW_ID,
         createdAt: input.activeTurnStartedAt ?? null,
+        ...(latestTimelineEntry ? { stepId: latestTimelineEntry.id } : {}),
         groupId,
         expanded,
       });
@@ -2731,6 +2734,7 @@ export function deriveMessagesTimelineRows(
         kind: "thinking",
         id: LIVE_ACTIVITY_ROW_ID,
         createdAt: input.activeTurnStartedAt ?? null,
+        ...(latestTimelineEntry ? { stepId: latestTimelineEntry.id } : {}),
         ...(waitingOn > 0 ? { label: waitingOnSubagentsLabel(waitingOn, resolve) } : {}),
       });
     }
@@ -3127,6 +3131,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.createdAt === bt.createdAt &&
         a.groupId === bt.groupId &&
         a.expanded === bt.expanded &&
+        a.stepId === bt.stepId &&
         a.label === bt.label
       );
     }
