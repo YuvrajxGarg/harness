@@ -37,7 +37,8 @@ const cleanJobName = (text: string | null | undefined, fallback: string) =>
     (text ?? "")
       .slice(0, NAME_INPUT_LENGTH)
       .split("${{")[0]!
-      .replace(/[\s(,/-]+$/, ""),
+      // The lookbehind keeps a long run inside the name from being tried at every character.
+      .replace(/(?<![\s(,/-])[\s(,/-]+$/, ""),
     fallback,
   );
 

@@ -20,11 +20,11 @@ import {
   type PreviewAutomationUploadInput,
   type PreviewAutomationWaitForInput,
 } from "@t3tools/contracts";
+import { stripTerminalSequences } from "@t3tools/shared/stripTerminalSequences";
 import { constVoid } from "effect/Function";
 import * as Schema from "effect/Schema";
 import type { CDPSession, ConsoleMessage, Frame, Locator, Page } from "playwright-core";
 import * as NodeCrypto from "node:crypto";
-import * as NodeUtil from "node:util";
 import { BrowserControlInterrupted } from "./SessionControl.ts";
 
 const isBrowserControlInterrupted = Schema.is(BrowserControlInterrupted);
@@ -34,6 +34,9 @@ const MAX_VISIBLE_TEXT_LENGTH = 20_000;
 const MAX_SCREENSHOT_WIDTH = 1280;
 // Two attempts must fit in a snapshot's 10-second deadline.
 const SCREENSHOT_TIMEOUT_MS = 3_000;
+// The page writes part of the call log, such as the tag name of a covering element.
+const MAX_CALL_LOG_CHARS = 64_000;
+const MAX_REASON_CHARS = 200;
 const WAIT_POLL_MS = 100;
 export const DIAGNOSTIC_BUFFER_LIMIT = 200;
 
@@ -90,11 +93,11 @@ export const toOperationError = (
 /** Playwright puts why an element was not actionable in its call log, below the first line. */
 const withActionabilityReason = (message: string, cause: Error) => {
   // Playwright dims call-log lines with ANSI escapes when colour is on.
-  const reason = NodeUtil.stripVTControlCharacters(cause.message)
+  const reason = stripTerminalSequences(cause.message.slice(-MAX_CALL_LOG_CHARS))
     .split("\n")
     .map((line) => line.trim())
     .findLast((line) => line.startsWith("- element is "))
-    ?.slice(2);
+    ?.slice(2, MAX_REASON_CHARS);
   return reason === undefined ? message : `${message} Playwright last saw: ${reason}.`;
 };
 

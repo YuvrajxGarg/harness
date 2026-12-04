@@ -1,5 +1,5 @@
+import { stripTerminalSequences } from "@t3tools/shared/stripTerminalSequences";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NodeUtil from "node:util";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
 import { readToolOutputImage } from "@t3tools/shared/toolOutput";
@@ -824,9 +824,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           return;
         const text =
           typeof rawText === "string"
-            ? NodeUtil.stripVTControlCharacters(
-                rawText.slice(0, MAX_EXTENSION_STATUS_TEXT_LENGTH * 4),
-              )
+            ? stripTerminalSequences(rawText.slice(0, MAX_EXTENSION_STATUS_TEXT_LENGTH * 4))
                 .replaceAll(/\p{Cc}/gu, " ")
                 .trim()
                 .slice(0, MAX_EXTENSION_STATUS_TEXT_LENGTH)
