@@ -1,7 +1,7 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { ThreadId } from "@t3tools/contracts";
 import { reportPathWithin } from "@t3tools/shared/leadBlocks";
-import { gitHubLinkTarget, type GitHubLinkTarget, type LeadCard } from "@t3tools/shared/leadCards";
+import type { LeadCard } from "@t3tools/shared/leadCards";
 import { CARD_REVIEW_OFFSET, cardTapText } from "@t3tools/shared/cardTaps";
 import { isSafeScreenshotPath } from "@t3tools/shared/leadPaths";
 import { useGT, useMessages } from "gt-react";
@@ -10,10 +10,8 @@ import {
   CheckIcon,
   CheckCircle2Icon,
   CircleAlertIcon,
-  ExternalLinkIcon,
   FileTextIcon,
   ImageOffIcon,
-  RocketIcon,
 } from "lucide-react";
 import { use, useEffect, useRef, useState } from "react";
 
@@ -21,7 +19,6 @@ import { useArtifactViewerStore } from "../../artifactViewerStore";
 import { useRouteThreadRef } from "../../hooks/useRouteThreadRef";
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { cn } from "../../lib/utils";
-import { readLocalApi } from "../../localApi";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useProject, useQuietThreadShell } from "../../state/entities";
 import { TimelineRowCtx } from "../chat/timelineRowContext";
@@ -39,9 +36,9 @@ import {
   reportViewer,
 } from "./leadCards";
 import { shipBurst } from "./ShipMoment";
+import { GitHubLinkRow } from "./GitHubLinkRow";
 import { useOpenThread, useProjectThread, VznReplyThreadChip } from "./VznReplyThread";
-import { VznReleaseSteps } from "./VznReleaseSteps";
-import { toastManager } from "../ui/toast";
+import { VznReleaseCard, type ReleaseHistory } from "./VznReleaseCard";
 import { useCardTap } from "./useCardTap";
 import { useVznAgents } from "./useAgentWorkspace";
 
@@ -56,6 +53,8 @@ export function VznLeadCards(props: {
   readonly indexes?: ReadonlyArray<number>;
   /** Words each card had no room for, by card; they read as its last lines. */
   readonly more?: ReadonlyArray<ReadonlyArray<string>>;
+  /** Every card of this release, oldest first, and when the newest was written. */
+  readonly release?: ReleaseHistory;
 }) {
   const draw = (card: LeadCard, index: number, key: string) => {
     switch (card.type) {
@@ -72,7 +71,7 @@ export function VznLeadCards(props: {
       case "review":
         return <ReviewCard key={key} card={card} />;
       case "release":
-        return <ReleaseCard key={key} card={card} />;
+        return <VznReleaseCard key={key} card={card} history={props.release ?? null} />;
       case "screenshots":
         return <ScreenshotsCard key={key} card={card} />;
       // VznReplyCards draws these, one per pull request or task.
@@ -484,65 +483,6 @@ function ReviewCard(props: { readonly card: Extract<LeadCard, { type: "review" }
   );
 }
 
-const RELEASE_BADGE = {
-  progress: "secondary",
-  draft: "secondary",
-  published: "success",
-  failed: "error",
-} as const;
-const COLLAPSED_CHANGES = 2;
-
-function ReleaseCard(props: { readonly card: Extract<LeadCard, { type: "release" }> }) {
-  const gt = useGT();
-  const [expanded, setExpanded] = useState(false);
-  const { version, state, summary, changes = [], link } = props.card;
-  const stateLabel = {
-    progress: gt("In progress", { $context: "release state" }),
-    draft: gt("Draft", { $context: "release state" }),
-    published: gt("Published", { $context: "release state" }),
-    failed: gt("Failed", { $context: "release state" }),
-  }[state];
-  const collapsible = changes.length > COLLAPSED_CHANGES + 1;
-  const shown = collapsible && !expanded ? changes.slice(0, COLLAPSED_CHANGES) : changes;
-  return (
-    <article className={cn(CARD, "@container")} data-lead-card="release">
-      <p className="mb-2 text-muted-foreground text-xs">{gt("Reported by the agent")}</p>
-      <div className="flex min-w-0 items-center gap-2">
-        <RocketIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="min-w-0 truncate font-medium text-sm">
-          {gt("Release {name}", { name: version })}
-        </span>
-        <Badge variant={RELEASE_BADGE[state]} size="sm">
-          {stateLabel}
-        </Badge>
-      </div>
-      <p className="mt-1.5 text-sm">{summary}</p>
-      <VznReleaseSteps card={props.card} />
-      {shown.length === 0 ? null : (
-        <ul className="mt-1.5 grid list-disc gap-0.5 ps-4 text-muted-foreground text-xs">
-          {[...new Set(shown)].map((change) => (
-            <li key={change}>{change}</li>
-          ))}
-        </ul>
-      )}
-      {collapsible ? (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-          className="mt-1.5 text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
-        >
-          {expanded
-            ? gt("Show fewer changes")
-            : gt("Show all {count} changes", { count: changes.length })}
-        </button>
-      ) : null}
-      {props.card.pr === undefined ? null : <GitHubLinkRow url={props.card.pr} />}
-      {link === undefined ? null : <GitHubLinkRow url={link} />}
-    </article>
-  );
-}
-
 /**
  * Small thumbnails of images in a thread's own checkout; a click opens the image viewer. The server
  * checks that the thread is in this project and the file is an image inside its checkout, so an
@@ -672,74 +612,6 @@ function ScreenshotsCard(props: { readonly card: Extract<LeadCard, { type: "scre
       </div>
     </article>
   );
-}
-
-/**
- * A release, tag, commit or Actions run on GitHub, by a short name. It opens in the browser through
- * the app's shell, which only passes web links; the card's schema already allows only github.com.
- */
-function GitHubLinkRow(props: { readonly url: string }) {
-  const gt = useGT();
-  const target = gitHubLinkTarget(props.url);
-  if (target === null) return null;
-  const label = gitHubLinkName(gt, target);
-  return (
-    <a
-      href={props.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-lead-card-link=""
-      onClick={(event) => {
-        const api = readLocalApi();
-        if (api === undefined) return;
-        event.preventDefault();
-        void api.shell.openExternal(props.url).catch((error: unknown) => {
-          toastManager.add({
-            type: "error",
-            title: gt("Could not open the link"),
-            description: error instanceof Error ? error.message : undefined,
-          });
-        });
-      }}
-      className="mt-2 flex min-w-0 items-center gap-2 rounded-lg bg-muted/60 px-2.5 py-1.5 text-muted-foreground text-xs hover:text-foreground"
-    >
-      <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden />
-      <span className="min-w-0 truncate font-medium">{label}</span>
-      {target.kind === "repo" ? null : (
-        <span className="min-w-0 truncate font-mono text-muted-foreground/80">{target.repo}</span>
-      )}
-    </a>
-  );
-}
-
-function gitHubLinkName(gt: ReturnType<typeof useGT>, target: GitHubLinkTarget): string {
-  const { name } = target;
-  switch (target.kind) {
-    case "release":
-      return name === null ? gt("Release") : gt("Release {name}", { name });
-    case "releases":
-      return gt("Releases");
-    case "tree":
-      return name === null ? gt("Code") : gt("Code at {name}", { name });
-    case "tags":
-      return gt("Tags");
-    case "commit":
-      return name === null ? gt("Commit") : gt("Commit {name}", { name });
-    case "commits":
-      return name === null ? gt("Commits") : gt("Commits on {name}", { name });
-    case "run":
-      return name === null
-        ? gt("Workflow run")
-        : gt("Run {name}", { name, $context: "a GitHub Actions workflow run" });
-    case "pull":
-      return name === null ? gt("Pull request") : gt("Pull request #{name}", { name });
-    case "issue":
-      return name === null ? gt("Issue") : gt("Issue #{name}", { name });
-    case "compare":
-      return name === null ? gt("Compare") : gt("Compare {name}", { name });
-    case "repo":
-      return target.repo;
-  }
 }
 
 /** A task title that opens its thread when that thread is in this project, else plain text. */

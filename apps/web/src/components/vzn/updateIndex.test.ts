@@ -124,6 +124,22 @@ describe("the update index", () => {
     expect(indexOf([release("v1.2.0"), release("1.2.0")], [thread("lead")]).groups.size).toBe(1);
   });
 
+  it("keeps two projects' releases of the same version apart", () => {
+    const of = (repository: string, sha: string) =>
+      fence({
+        type: "release",
+        version: "1.2.0",
+        state: "progress",
+        summary: "Builds",
+        commit: `https://github.com/${repository}/commit/${sha.repeat(40)}`,
+      });
+    const index = indexOf(
+      [of("o/mine", "a"), of("o/other", "b"), of("o/mine", "c")],
+      [thread("lead")],
+    );
+    expect([...index.groups.values()].map((group) => group.mentions.length)).toEqual([2, 1]);
+  });
+
   it("leaves a report line that is not exact as text", () => {
     expect(splitPullRequestLine(`Done.\n${LINE}`)).toEqual({
       text: "Done.",

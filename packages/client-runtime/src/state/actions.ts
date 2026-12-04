@@ -44,6 +44,11 @@ export function createActionsEnvironmentAtoms<R, E>(
       tag: WS_METHODS.actionsJobs,
       staleTimeMs: STALE_MS,
     }),
+    release: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:actions:release",
+      tag: WS_METHODS.actionsRelease,
+      staleTimeMs: STALE_MS,
+    }),
     jobLog: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:actions:job-log",
       tag: WS_METHODS.actionsJobLog,

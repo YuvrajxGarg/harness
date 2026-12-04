@@ -1,7 +1,6 @@
-import { RELEASE_STEP_IDS } from "@t3tools/shared/leadCards";
 import { describe, expect, it } from "vite-plus/test";
 
-import { liveCardState, standingReviews, releaseSteps } from "./liveCardState";
+import { liveCardState, standingReviews } from "./liveCardState";
 import { HEAD, linkFixture } from "./updateCards.test-fixtures";
 
 const read = (
@@ -157,39 +156,6 @@ describe("the card's state", () => {
   });
 });
 
-describe("release steps", () => {
-  const steps = [
-    { id: "publish", state: "todo" },
-    { id: "checks", state: "done" },
-    { id: "identity", state: "done" },
-    { id: "notes", state: "done" },
-  ] as const;
-
-  it("keeps its own order and never shows a reported check as a pass", () => {
-    const read = releaseSteps({ state: "progress", steps }, RELEASE_STEP_IDS, null);
-    expect(read.map((step) => [step.id, step.status])).toEqual([
-      ["notes", "said"],
-      ["checks", "said"],
-      ["identity", "said"],
-      ["publish", "todo"],
-    ]);
-  });
-
-  it("follows the pull request's checks over the reported ones", () => {
-    const [, checks] = releaseSteps({ state: "published", steps }, RELEASE_STEP_IDS, {
-      kind: "failing",
-      counts: null,
-      failedName: null,
-    });
-    expect(checks?.status).toBe("bad");
-  });
-
-  it("says when a published release left a step unreported", () => {
-    const last = releaseSteps({ state: "published", steps }, RELEASE_STEP_IDS, null).at(-1);
-    expect(last).toMatchObject({ id: "publish", notReported: true, status: "todo" });
-  });
-});
-
 describe("two reads that name different commits", () => {
   const other = "b".repeat(40);
   const apart = (snapshot = {}) => linkFixture(snapshot, { headSha: other });
@@ -211,16 +177,6 @@ describe("two reads that name different commits", () => {
   it("still shows a failure and a blocking review", () => {
     expect(read(apart({ checksState: "failing" })).checks.kind).toBe("failing");
     expect(read(apart(), { verdict: "blocked" }).review.kind).toBe("blocked");
-  });
-});
-
-describe("release steps an agent reports", () => {
-  it("never turn green on its word", () => {
-    const steps = RELEASE_STEP_IDS.map((id) => ({ id, state: "done" as const }));
-    for (const state of ["progress", "draft", "published"] as const) {
-      const read = releaseSteps({ state, steps }, RELEASE_STEP_IDS, null);
-      expect(read.map((step) => step.status)).not.toContain("done");
-    }
   });
 });
 

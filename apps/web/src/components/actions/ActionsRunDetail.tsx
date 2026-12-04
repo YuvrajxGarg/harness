@@ -19,9 +19,12 @@ import {
   webLink,
   type PageRun,
 } from "./actions.logic";
+import { RELEASE_BUILD_OS } from "@t3tools/shared/leadCards";
 import { ActionsJobMap } from "./ActionsJobMap";
 import { ActionsStatusIcon, statusLabel } from "./actionsPresentation";
 import { ActionsRunThreads } from "./ActionsThreadLink";
+import { BuildColumns, type BuildColumn } from "./BuildColumns";
+import { buildJobs, buildStateOf, buildTime, isReleaseRun } from "./builds.logic";
 
 const MAX_FAILED_JOBS = 5;
 
@@ -168,6 +171,25 @@ export function ActionsRunDetail({
   const resolve = useMessages();
   const failedId = useId();
   const jobsId = useId();
+  const buildsId = useId();
+  const builds =
+    jobs === null || !isReleaseRun(run)
+      ? []
+      : RELEASE_BUILD_OS.flatMap((os): ReadonlyArray<BuildColumn> => {
+          const own = buildJobs(jobs, os);
+          return own.length === 0
+            ? []
+            : [
+                {
+                  os,
+                  state: buildStateOf(own),
+                  live: true,
+                  where: own.map(({ name }) => name).join(", "),
+                  durationMs: buildTime(own, now),
+                  jobs: own,
+                },
+              ];
+        });
   const link = webLink(run.url);
   const failed = jobs === null ? [] : failedJobs(run, jobs);
   const counts = countJobs(jobs ?? []);
@@ -250,6 +272,15 @@ export function ActionsRunDetail({
           ) : null}
         </section>
       ) : null}
+
+      {builds.length === 0 ? null : (
+        <section aria-labelledby={buildsId} className="flex flex-col gap-2">
+          <h3 id={buildsId} className="text-base font-semibold">
+            <T context="the apps a release run builds">Builds</T>
+          </h3>
+          <BuildColumns builds={builds} now={now} />
+        </section>
+      )}
 
       <section aria-labelledby={jobsId} className="flex flex-col gap-2">
         <h3 id={jobsId} className="text-base font-semibold">

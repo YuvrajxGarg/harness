@@ -1,5 +1,5 @@
 import type { ThreadPullRequestLink } from "@t3tools/contracts";
-import type { ReleaseCard, ReleaseStepId, ReviewCard } from "@t3tools/shared/leadCards";
+import type { ReviewCard } from "@t3tools/shared/leadCards";
 
 /**
  * What the live pull request card shows. Checks, the current commit, conflicts and the pull
@@ -336,57 +336,4 @@ export function liveCardState(input: {
       !reviewBad &&
       (review.kind === "none" || staleReview || (review.kind === "medium" && review.oldVersion)),
   };
-}
-
-export interface ReleaseStepState {
-  readonly id: ReleaseStepId;
-  readonly status: StepStatus;
-  readonly note: string | null;
-  /** Read live from the linked pull request, not reported by the agent. */
-  readonly live: ChecksState | null;
-  /** The release says published, but nobody reported this step. */
-  readonly notReported: boolean;
-}
-
-/** An agent's word for a step never turns it green. */
-const REPORTED_STATUS = { todo: "todo", now: "now", done: "said", failed: "bad" } as const;
-
-/**
- * A release's steps in their fixed order, only those the card names. The Checks step follows the
- * linked pull request when there is one, so an agent's "done" can't hide a live failure.
- */
-export function releaseSteps(
-  card: Pick<ReleaseCard, "steps" | "state">,
-  order: ReadonlyArray<ReleaseStepId>,
-  live: ChecksState | null,
-): ReadonlyArray<ReleaseStepState> {
-  const { steps } = card;
-  if (steps === undefined) return [];
-  return order.flatMap((id) => {
-    const step = steps.find((candidate) => candidate.id === id);
-    if (step === undefined) return [];
-    const liveChecks = id === "checks" ? live : null;
-    const notReported =
-      card.state === "published" &&
-      liveChecks === null &&
-      (step.state === "todo" || step.state === "now");
-    return [
-      {
-        id,
-        status: notReported
-          ? ("todo" as const)
-          : liveChecks === null
-            ? REPORTED_STATUS[step.state]
-            : CHECKS_STATUS[liveChecks.kind],
-        note: step.note ?? null,
-        live: liveChecks,
-        notReported,
-      },
-    ];
-  });
-}
-
-/** The live checks of a link, or null while nothing has been read. */
-export function linkChecks(link: ThreadPullRequestLink | null): ChecksState | null {
-  return link === null || link.snapshot === null ? null : checksState(link, currentHead(link));
 }

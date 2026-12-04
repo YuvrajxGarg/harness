@@ -6,6 +6,7 @@
 import { CARD_REVIEW_OFFSET } from "./cardTaps.ts";
 import {
   gitHubLinkTarget,
+  RELEASE_BUILD_OS,
   RELEASE_STEP_IDS,
   type LeadCard,
   type LeadCardType,
@@ -74,6 +75,15 @@ const RELEASE_STEP_NAMES = {
   identity: "Identity",
   publish: "Publish",
 } as const;
+const RELEASE_BUILD_NAMES = { mac: "Mac build", windows: "Windows build" } as const;
+
+const RELEASE_BUILD_STATES = {
+  waiting: "Waiting",
+  building: "Building",
+  built: "Built",
+  failed: "Failed",
+} as const;
+
 const RELEASE_STEP_STATES = {
   todo: "not yet",
   now: "now",
@@ -203,6 +213,11 @@ function cardMarkdown(card: LeadCard, picked: CardChoice = {}): string {
           if (step === undefined) return [];
           const note = step.note === undefined ? "" : ` (${text(step.note)})`;
           return [`- ${RELEASE_STEP_NAMES[id]}: ${RELEASE_STEP_STATES[step.state]}${note}`];
+        }),
+        ...RELEASE_BUILD_OS.flatMap((os) => {
+          const build = card.builds?.find((candidate) => candidate.os === os);
+          if (build === undefined) return [];
+          return [`- ${RELEASE_BUILD_NAMES[os]}: ${RELEASE_BUILD_STATES[build.state]}`];
         }),
         ...(card.changes ?? []).map((change) => `- ${text(change)}`),
         ...(card.pr === undefined ? [] : ["", pullRequestLink(card.pr) ?? ""]),

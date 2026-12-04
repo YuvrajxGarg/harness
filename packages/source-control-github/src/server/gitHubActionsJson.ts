@@ -1,4 +1,4 @@
-import type { ActionsJob, ActionsStatus } from "@t3tools/contracts";
+import type { ActionsJob, ActionsRelease, ActionsStatus } from "@t3tools/contracts";
 import type { ProviderWorkflowRun } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -256,4 +256,48 @@ export function decodeJobs(raw: string, runUrl: string) {
       ];
     }),
   }));
+}
+
+const MAX_RELEASE_FILES = 100;
+const TAG = /^[\w.+/-]{1,200}$/;
+
+const ReleaseRow = Schema.Struct({
+  tag_name: Schema.String,
+  draft: Schema.Boolean,
+  published_at: NullableString,
+  assets: Schema.optional(
+    Schema.NullOr(Schema.Array(Schema.Struct({ name: Schema.String, state: NullableString }))),
+  ),
+});
+const decodeReleasePage = Schema.decodeUnknownResult(
+  Schema.fromJsonString(Schema.Array(Schema.Unknown)),
+);
+const decodeRelease = Schema.decodeUnknownOption(ReleaseRow);
+
+export function decodeReleases(raw: string, webUrl: string) {
+  return Result.map(decodeReleasePage(raw), (page) =>
+    page.flatMap((row): ReadonlyArray<ActionsRelease> => {
+      const decoded = decodeRelease(row);
+      if (Option.isNone(decoded)) return [];
+      const release = decoded.value;
+      if (!TAG.test(release.tag_name)) return [];
+      const publishedAt = time(release.published_at);
+      // A release is out only when GitHub says both.
+      if (!release.draft && publishedAt === null) return [];
+      return [
+        {
+          tag: release.tag_name,
+          state: release.draft ? "draft" : "published",
+          // A draft's own page has an address only GitHub knows.
+          url: release.draft
+            ? `${webUrl}/releases`
+            : `${webUrl}/releases/tag/${encodeURIComponent(release.tag_name)}`,
+          publishedAt: release.draft ? null : publishedAt,
+          files: (release.assets ?? [])
+            .slice(0, MAX_RELEASE_FILES)
+            .flatMap((file) => (file.state === "uploaded" ? [cleanName(file.name, "File")] : [])),
+        },
+      ];
+    }),
+  );
 }

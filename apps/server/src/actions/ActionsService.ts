@@ -6,6 +6,9 @@ import {
   type ActionsListInput,
   type ActionsListResult,
   type ActionsQuota,
+  type ActionsRelease,
+  type ActionsReleaseInput,
+  type ActionsReleaseResult,
   type ActionsRunError,
   type ActionsRunRef,
 } from "@t3tools/contracts";
@@ -28,6 +31,7 @@ import { matchActionsThreads, readActionsThreadRows, type UnmatchedRun } from ".
 const READ_CONCURRENCY = 4;
 const REPOSITORIES_TTL_MS = 10_000;
 const MAX_HELD_RUNS = 100;
+const MAX_HELD_COMMITS = 50;
 
 /** Reads only. Nothing here changes a run, a branch or a setting on the host. */
 export class ActionsService extends Context.Service<
@@ -39,6 +43,10 @@ export class ActionsService extends Context.Service<
     readonly jobLog: (
       input: ActionsJobLogInput,
     ) => Effect.Effect<ActionsJobLogResult, ActionsReadError>;
+    /** What GitHub knows of one release: its commit's runs, and whether it is out. */
+    readonly release: (
+      input: ActionsReleaseInput,
+    ) => Effect.Effect<ActionsReleaseResult, ActionsReadError>;
   }
 >()("t3/actions/ActionsService") {}
 
@@ -46,9 +54,10 @@ interface Repository extends PullRequestService.SupportedProject {
   readonly runsApi: ProviderWorkflowRuns;
 }
 
-interface HeldRuns {
+/** One read's last answer. */
+interface Held<A> {
   readonly gate: Semaphore.Semaphore;
-  runs: ReadonlyArray<ProviderWorkflowRun>;
+  value: A | null;
   readAt: number | null;
   failedAt: number | null;
   error: ActionsRunError | null;
@@ -89,7 +98,9 @@ function trim(map: Map<string, unknown>, size: number) {
 const make = Effect.gen(function* () {
   const pullRequests = yield* PullRequestService.PullRequestService;
   const sql = yield* SqlClient.SqlClient;
-  const heldRuns = new Map<string, HeldRuns>();
+  const heldRuns = new Map<string, Held<ReadonlyArray<ProviderWorkflowRun>>>();
+  const heldCommits = new Map<string, Held<ReadonlyArray<ProviderWorkflowRun>>>();
+  const heldReleases = new Map<string, Held<ReadonlyArray<ActionsRelease>>>();
   const quotas = new Map<string, ActionsQuota>();
   const repositoriesGate = yield* Semaphore.make(1);
   let repositories: { readonly at: number; readonly value: ReadonlyArray<Repository> } | null =
@@ -136,62 +147,100 @@ const make = Effect.gen(function* () {
     if (quota !== null) quotas.set(account, quota);
   };
 
-  const readRuns = Effect.fn("ActionsService.readRuns")(function* (
-    repository: Repository,
-    forced: boolean,
-  ) {
-    const account = yield* accountOf(repository);
-    const key = `${account}\0${repository.cursorKey}`;
-    let held = heldRuns.get(key);
-    if (held === undefined) {
-      held = {
+  const lowestOf = (accounts: ReadonlyArray<string | null>) =>
+    [...new Set(accounts)]
+      .flatMap((account) => (account === null ? [] : (quotas.get(account) ?? [])))
+      .reduce<ActionsQuota | null>(
+        (lowest, quota) => (lowest === null || quota.remaining < lowest.remaining ? quota : lowest),
+        null,
+      );
+
+  /** Reads when due, once for everyone asking at the same time, and answers from memory else. */
+  const readHeld = <A>(
+    map: Map<string, Held<A>>,
+    key: string,
+    account: string,
+    options: {
+      readonly forced: boolean;
+      readonly pace: (value: A | null) => {
+        readonly running: boolean;
+        readonly lastRunAt: number | null;
+      };
+      readonly read: Effect.Effect<
+        { readonly value: A; readonly quota: ActionsQuota | null },
+        PullRequestProviderError
+      >;
+    },
+  ) => {
+    let entry = map.get(key);
+    if (entry === undefined) {
+      entry = {
         gate: Semaphore.makeUnsafe(1),
-        runs: [],
+        value: null,
         readAt: null,
         failedAt: null,
         error: null,
       };
-      heldRuns.set(key, held);
+      map.set(key, entry);
     }
-    const entry = held;
-    return yield* entry.gate.withPermit(
+    const held = entry;
+    return held.gate.withPermit(
       Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
         const due = runsReadDue(
-          {
-            ...entry,
-            running: entry.runs.some((run) => !isDone(run)),
-            lastRunAt: entry.runs[0] === undefined ? null : Date.parse(entry.runs[0].createdAt),
-          },
-          { now, forced, quota: quotas.get(account) ?? null },
+          { ...held, ...options.pace(held.value) },
+          { now, forced: options.forced, quota: quotas.get(account) ?? null },
         );
         if (due) {
-          yield* repository.runsApi.list(refOf(repository)).pipe(
+          yield* options.read.pipe(
             Effect.matchEffect({
-              onSuccess: ({ runs, quota }) =>
+              onSuccess: ({ value, quota }) =>
                 Effect.sync(() => {
                   remember(account, quota);
-                  entry.runs = runs;
-                  entry.readAt = now;
-                  entry.failedAt = null;
-                  entry.error = null;
+                  held.value = value;
+                  held.readAt = now;
+                  held.failedAt = null;
+                  held.error = null;
                 }),
               onFailure: (error) =>
                 Effect.sync(() => {
-                  entry.failedAt = now;
-                  entry.error = toRunError(error);
-                  // Runs the account can no longer read are not shown from memory.
-                  if (entry.error.reason === "signed-out" || entry.error.reason === "no-access") {
-                    entry.runs = [];
-                    entry.readAt = null;
+                  held.failedAt = now;
+                  held.error = toRunError(error);
+                  // What the account can no longer read is not shown from memory.
+                  if (held.error.reason === "signed-out" || held.error.reason === "no-access") {
+                    held.value = null;
+                    held.readAt = null;
                   }
                 }),
             }),
           );
         }
-        return { account, runs: entry.runs, readAt: entry.readAt, error: entry.error };
+        return { account, value: held.value, readAt: held.readAt, error: held.error };
       }),
     );
+  };
+
+  const readRuns = Effect.fn("ActionsService.readRuns")(function* (
+    repository: Repository,
+    forced: boolean,
+  ) {
+    const account = yield* accountOf(repository);
+    const { value, ...read } = yield* readHeld(
+      heldRuns,
+      `${account}\0${repository.cursorKey}`,
+      account,
+      {
+        forced,
+        pace: (runs) => ({
+          running: runs?.some((run) => !isDone(run)) ?? false,
+          lastRunAt: runs?.[0] === undefined ? null : Date.parse(runs[0].createdAt),
+        }),
+        read: repository.runsApi
+          .list(refOf(repository))
+          .pipe(Effect.map(({ runs, quota }) => ({ value: runs, quota }))),
+      },
+    );
+    return { ...read, runs: value ?? [] };
   });
 
   const list: ActionsService["Service"]["list"] = Effect.fn("ActionsService.list")(
@@ -232,7 +281,7 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
-      const accounts = new Set(read.flatMap(({ account }) => (account === null ? [] : [account])));
+      const accounts = read.map(({ account }) => account);
       return {
         runs: unmatched
           .map((run) => {
@@ -247,13 +296,7 @@ const make = Effect.gen(function* () {
           readAt,
           error,
         })),
-        quota: [...accounts]
-          .flatMap((account) => quotas.get(account) ?? [])
-          .reduce<ActionsQuota | null>(
-            (lowest, quota) =>
-              lowest === null || quota.remaining < lowest.remaining ? quota : lowest,
-            null,
-          ),
+        quota: lowestOf(accounts),
       };
     },
   );
@@ -269,16 +312,18 @@ const make = Effect.gen(function* () {
     });
   };
 
+  const findRepository = (all: ReadonlyArray<Repository>, host: string, name: string) =>
+    all.find(
+      (entry) =>
+        entry.host === host.toLowerCase() && entry.repository.toLowerCase() === name.toLowerCase(),
+    );
+
   // Only a repository of the workspace is read, whatever the client asks for.
   const requireRepository = Effect.fn("ActionsService.requireRepository")(function* (
     operation: string,
     input: ActionsRunRef,
   ) {
-    const host = input.host.toLowerCase();
-    const repository = input.repository.toLowerCase();
-    const found = (yield* readRepositories).find(
-      (entry) => entry.host === host && entry.repository.toLowerCase() === repository,
-    );
+    const found = findRepository(yield* readRepositories, input.host, input.repository);
     if (found === undefined) {
       return yield* new ActionsReadError({
         operation,
@@ -314,7 +359,110 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return ActionsService.of({ list, jobs, jobLog });
+  // The client asks only while a release is under way, so every ask may read at the busy pace.
+  const busy = () => ({ running: true, lastRunAt: null });
+
+  const unread = (error: ActionsRunError) => ({
+    account: null,
+    value: null,
+    readAt: null,
+    error,
+  });
+  const notInWorkspace = unread({
+    reason: "no-access",
+    detail: "This repository is not in any of your projects.",
+  });
+
+  const release: ActionsService["Service"]["release"] = Effect.fn("ActionsService.release")(
+    function* (input) {
+      const all = yield* readRepositories;
+      const readCommit = Effect.fnUntraced(function* (
+        asked: NonNullable<ActionsReleaseInput["commit"]>,
+      ) {
+        const repository = findRepository(all, input.host, asked.repository);
+        if (repository === undefined) return { runs: [], ...notInWorkspace };
+        const account = yield* accountOf(repository);
+        const { value, ...read } = yield* readHeld(
+          heldCommits,
+          `${account}\0${repository.cursorKey}\0${asked.sha}`,
+          account,
+          {
+            forced: false,
+            pace: busy,
+            read: repository.runsApi
+              .listOfCommit({ ...refOf(repository), sha: asked.sha })
+              .pipe(Effect.map(({ runs, quota }) => ({ value: runs, quota }))),
+          },
+        );
+        return {
+          ...read,
+          runs: (value ?? []).map(({ pullRequests: _prs, ...run }) => ({
+            ...run,
+            projectId: repository.project.id,
+            host: repository.host,
+            repository: repository.repository,
+            threads: [],
+          })),
+        };
+      });
+      const readRelease = Effect.fnUntraced(function* (
+        asked: NonNullable<ActionsReleaseInput["release"]>,
+      ) {
+        const repository = findRepository(all, input.host, asked.repository);
+        if (repository === undefined) return { found: null, ...notInWorkspace };
+        const account = yield* accountOf(repository);
+        const { value, ...read } = yield* readHeld(
+          heldReleases,
+          `${account}\0${repository.cursorKey}`,
+          account,
+          {
+            forced: false,
+            pace: busy,
+            read: repository.runsApi
+              .releases(refOf(repository))
+              .pipe(Effect.map(({ releases, quota }) => ({ value: releases, quota }))),
+          },
+        );
+        const version = asked.version.replace(/^v/, "");
+        const named = (value ?? []).filter(({ tag }) => tag === version || tag === `v${version}`);
+        return {
+          ...read,
+          // Two drafts may share a tag, and one that is out settles it.
+          found: named.find(({ state }) => state === "published") ?? named[0] ?? null,
+        };
+      });
+      const [commit, found] = yield* Effect.all(
+        [
+          input.commit === undefined
+            ? Effect.succeed(null)
+            : readCommit(input.commit).pipe(
+                Effect.catch((error) => Effect.succeed({ runs: [], ...unread(toRunError(error)) })),
+              ),
+          input.release === undefined
+            ? Effect.succeed(null)
+            : readRelease(input.release).pipe(
+                Effect.catch((error) =>
+                  Effect.succeed({ found: null, ...unread(toRunError(error)) }),
+                ),
+              ),
+        ],
+        { concurrency: 2 },
+      );
+      trim(heldCommits, MAX_HELD_COMMITS);
+      trim(heldReleases, MAX_HELD_COMMITS);
+      return {
+        commit:
+          commit === null
+            ? null
+            : { runs: commit.runs, readAt: commit.readAt, error: commit.error },
+        release:
+          found === null ? null : { found: found.found, readAt: found.readAt, error: found.error },
+        quota: lowestOf([commit?.account ?? null, found?.account ?? null]),
+      };
+    },
+  );
+
+  return ActionsService.of({ list, jobs, jobLog, release });
 });
 
 export const layer = Layer.effect(ActionsService, make);
