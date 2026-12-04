@@ -1348,8 +1348,29 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "continueThreadsAfterServerUpdate",
   "responseStreamingMode",
   "speechProjectCustomWords",
+  "orchestratorCoordinatorModel",
+  "orchestratorImplementationModel",
+  "orchestratorResearchModel",
+  "orchestratorReviewModel",
+  "orchestratorDesignModel",
+  "orchestratorTestModel",
+  "orchestratorGeneralModel",
+  "orchestratorSearchModel",
 ] as const;
 export type ProjectScopedServerSettingKey = (typeof PROJECT_SCOPED_SERVER_SETTING_KEYS)[number];
+
+/** The setting that picks the model and effort for each kind of orchestrator work. Null inherits. */
+export const ORCHESTRATOR_ROLE_MODEL_SETTINGS = {
+  coordinator: "orchestratorCoordinatorModel",
+  design: "orchestratorDesignModel",
+  research: "orchestratorResearchModel",
+  implementation: "orchestratorImplementationModel",
+  test: "orchestratorTestModel",
+  review: "orchestratorReviewModel",
+  general: "orchestratorGeneralModel",
+  search: "orchestratorSearchModel",
+} as const satisfies Record<string, ProjectScopedServerSettingKey>;
+export type OrchestratorModelRole = keyof typeof ORCHESTRATOR_ROLE_MODEL_SETTINGS;
 
 export const ProjectProviderInstanceOverride = Schema.Struct({
   enabled: Schema.optionalKey(Schema.Boolean),
@@ -1386,6 +1407,14 @@ export const ProjectSettingsOverrides = Schema.Struct({
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   speechProjectCustomWords: Schema.optionalKey(SpeechCustomWords),
+  orchestratorCoordinatorModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorImplementationModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorResearchModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorReviewModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorDesignModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorTestModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorGeneralModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorSearchModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   providerInstances: Schema.optionalKey(
     Schema.Record(ProviderInstanceId, ProjectProviderInstanceOverride),
   ),
@@ -1416,6 +1445,14 @@ const NULLABLE_PROJECT_SETTINGS_OVERRIDES: ReadonlySet<ProjectScopedServerSettin
   "reviewGuideModelSelection",
   "pullRequestMergeMethod",
   "sidebarAutoSettleAfterDays",
+  "orchestratorCoordinatorModel",
+  "orchestratorImplementationModel",
+  "orchestratorResearchModel",
+  "orchestratorReviewModel",
+  "orchestratorDesignModel",
+  "orchestratorTestModel",
+  "orchestratorGeneralModel",
+  "orchestratorSearchModel",
 ]);
 
 /** Reclaimable bytes from which the offline `vzn doctor` repair is worth suggesting. */
@@ -1736,6 +1773,31 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   reviewGuideInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+
+  orchestratorCoordinatorModel: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  orchestratorImplementationModel: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  orchestratorResearchModel: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  orchestratorReviewModel: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  orchestratorDesignModel: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  orchestratorTestModel: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  orchestratorGeneralModel: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  orchestratorSearchModel: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
 
   pullRequestMergeMethod: Schema.NullOr(PullRequestMergeMethod).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -2139,6 +2201,14 @@ export const ServerSettingsPatch = Schema.Struct({
   reviewGuidesEnabled: Schema.optionalKey(Schema.Boolean),
   reviewGuideModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   reviewGuideInstructions: Schema.optionalKey(TrimmedString),
+  orchestratorCoordinatorModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorImplementationModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorResearchModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorReviewModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorDesignModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorTestModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorGeneralModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  orchestratorSearchModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   pullRequestMergeMethod: Schema.optionalKey(Schema.NullOr(PullRequestMergeMethod)),
   observability: Schema.optionalKey(
     Schema.Struct({

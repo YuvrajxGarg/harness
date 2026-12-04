@@ -229,6 +229,7 @@ import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryCl
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CLAUDE_DEFAULT_COMPACT_WINDOW,
   claudeCompactWindow,
@@ -2753,6 +2754,26 @@ function claudeRuntimeInstructionSections(
 
 type ClaudeQueryOptionsInput = Parameters<typeof makeClaudeQueryOptions>[0];
 
+// Claude Code's built-in Explore runs on the opus alias for subscribers; an agent of the same name
+// replaces it, so code search can run on a smaller model.
+function claudeSearchAgent(
+  selection: ModelSelection,
+  catalog: ClaudeModelCatalog | undefined,
+): NonNullable<ClaudeQueryOptions["agents"]>[string] {
+  const compiled = compileClaudeModelSelection(selection, catalog);
+  return {
+    description:
+      "Fast read-only agent for exploring codebases: find files by pattern, search code for keywords, and answer questions about how the code works. Say how thorough to be: quick, medium or very thorough.",
+    prompt:
+      "You search a codebase and report what you find. You are read-only: never create, edit, move or delete files, and run only commands that read, such as ls, git log or git show. Search broadly first, then read the parts that matter. Answer with file paths and line numbers, as briefly as the question allows.",
+    disallowedTools: ["Agent", "Edit", "Write", "NotebookEdit"],
+    model: compiled.apiModelId,
+    ...(compiled.effort === undefined
+      ? {}
+      : { effort: compiled.effort as NonNullable<ClaudeQueryOptions["effort"]> }),
+  };
+}
+
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
   readonly modelCatalog?: ClaudeModelCatalog;
@@ -2793,6 +2814,8 @@ export function makeClaudeQueryOptions(input: {
   readonly crewAgents?: ReadonlyArray<CrewMember>;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
+  /** Settings > Orchestrator mode's search model, which then runs the Explore agent. */
+  readonly searchModel?: ModelSelection;
 }): ClaudeAgentSdkQueryOptions {
   const compiledSelection = compileClaudeModelSelection(input.modelSelection, input.modelCatalog);
   const crewGuard = crewHandoffGuardHooks(input.crewAgents ?? [], {
@@ -2958,6 +2981,9 @@ export function makeClaudeQueryOptions(input: {
       ? {}
       : { plugins: pluginDirectories.map((path) => ({ type: "local" as const, path })) }),
     ...(Object.keys(extraArgs).length === 0 ? {} : { extraArgs }),
+    ...(input.searchModel === undefined
+      ? {}
+      : { agents: { Explore: claudeSearchAgent(input.searchModel, input.modelCatalog) } }),
   };
   const additionalDirectories = [
     ...(input.cwd === null ? [] : [input.cwd]),
@@ -14768,6 +14794,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ? computerUseServerConfig(yield* HostProcess.ExecutablePath)
               : undefined;
           const lean = loadsLean(adapterOptions.settings, turnInput.appThread);
+          const searchModel = Option.isSome(serverSettings)
+            ? yield* serverSettings.value.getSettings.pipe(
+                Effect.map(
+                  (settings) =>
+                    resolveProjectSettings(settings, turnInput.appThread.projectId).settings
+                      .orchestratorSearchModel,
+                ),
+                Effect.orElseSucceed(() => null),
+              )
+            : null;
           const queryOptionsInput: ClaudeQueryOptionsInput = {
             agentFeedback: turnInput.agentFeedback ?? "off",
             modelSelection: turnInput.modelSelection,
@@ -14829,6 +14865,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ...(agentAppendText === "" ? {} : { appendSystemPromptFileText: agentAppendText }),
             ...(crew.length === 0 ? {} : { crewAgents: crew.map(({ name }) => ({ name })) }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
+            ...(searchModel?.instanceId === adapterOptions.instanceId ? { searchModel } : {}),
           };
           const queryOptions = makeClaudeQueryOptions(queryOptionsInput);
           const runtimeSections = claudeRuntimeInstructionSections(queryOptionsInput);

@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { isElectron } from "../../env";
 import { readLocalApi } from "../../localApi";
 import { claudeProjectNotes } from "../../state/claudeAgents";
@@ -98,6 +100,10 @@ export function VznProjectWorkspace({
     reportFailure: false,
   });
   const notes = useEnvironmentQuery(claudeProjectNotes({ environmentId, input: { projectId } }));
+  const coordinatorDefault = useEnvironmentSettings(
+    environmentId,
+    (settings) => resolveProjectSettings(settings, projectId).settings.orchestratorCoordinatorModel,
+  );
   const space = entries.find(
     (entry) => entry.project.environmentId === environmentId && entry.project.id === projectId,
   );
@@ -143,6 +149,7 @@ export function VznProjectWorkspace({
       worktree: false,
       open: "chat",
       model: notes.data?.coordinatorModel ?? "",
+      modelSelection: coordinatorDefault,
     });
     setSending(false);
     if (ok) {
@@ -336,7 +343,11 @@ export function VznProjectWorkspace({
                     {lead ? (
                       <span className="flex items-center gap-1.5 px-1 text-muted-foreground text-sm">
                         <AgentFace agent={lead} size={16} />
-                        {modelLabel(notes.data?.coordinatorModel || agentModel(lead))}
+                        {modelLabel(
+                          notes.data?.coordinatorModel ||
+                            coordinatorDefault?.model ||
+                            agentModel(lead),
+                        )}
                       </span>
                     ) : null}
                     <SpaceUsageRing environmentId={environmentId} />
