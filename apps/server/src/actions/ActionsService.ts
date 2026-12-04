@@ -1,3 +1,6 @@
+// @effect-diagnostics-next-line nodeBuiltinImport
+import * as NodeOS from "node:os";
+
 import {
   ActionsReadError,
   type ActionsAccessResult,
@@ -14,7 +17,13 @@ import {
   type ActionsRepositoryRef,
   type ActionsRunError,
   type ActionsRunRef,
+  type ActionsTestThread,
+  type ActionsTestsInput,
+  type ActionsTestsResult,
+  ProjectId,
+  ThreadId,
 } from "@t3tools/contracts";
+import { defaultTestEventsDirectory } from "@t3tools/shared/testEvents";
 import type {
   ProviderWorkflowRun,
   ProviderWorkflowRuns,
@@ -29,12 +38,19 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { runsReadDue } from "./actionsPace.ts";
-import { matchActionsThreads, readActionsThreadRows, type UnmatchedRun } from "./actionsThreads.ts";
+import { LiveTestFollowers } from "./liveTests.ts";
+import {
+  matchActionsThreads,
+  readActionsThreadRows,
+  readTestThreadRows,
+  type UnmatchedRun,
+} from "./actionsThreads.ts";
 
 const READ_CONCURRENCY = 4;
 const REPOSITORIES_TTL_MS = 10_000;
 const MAX_HELD_RUNS = 100;
 const MAX_HELD_COMMITS = 50;
+const MAX_TEST_THREADS = 20;
 
 /** Reads, and `control`: the one call that changes a run on the host, never a branch or setting. */
 export class ActionsService extends Context.Service<
@@ -56,6 +72,10 @@ export class ActionsService extends Context.Service<
     ) => Effect.Effect<ActionsAccessResult, ActionsReadError>;
     /** Reruns or cancels one run, after the person confirmed it. */
     readonly control: (input: ActionsControlInput) => Effect.Effect<void, ActionsReadError>;
+    /** Agents' local test runs, live, from the files the test reporter writes. */
+    readonly tests: (
+      input: ActionsTestsInput,
+    ) => Effect.Effect<ActionsTestsResult, ActionsReadError>;
   }
 >()("t3/actions/ActionsService") {}
 
@@ -104,7 +124,8 @@ function trim(map: Map<string, unknown>, size: number) {
   }
 }
 
-const make = Effect.gen(function* () {
+const make = Effect.fn("ActionsService.make")(function* (testEventsDirectory: string) {
+  const followers = new LiveTestFollowers(testEventsDirectory);
   const pullRequests = yield* PullRequestService.PullRequestService;
   const sql = yield* SqlClient.SqlClient;
   const heldRuns = new Map<string, Held<ReadonlyArray<ProviderWorkflowRun>>>();
@@ -508,7 +529,62 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return ActionsService.of({ list, jobs, jobLog, release, access, control });
+  const tests: ActionsService["Service"]["tests"] = Effect.fn("ActionsService.tests")(
+    function* (input) {
+      const now = yield* Clock.currentTimeMillis;
+      const asked =
+        input.threadIds ??
+        (yield* Effect.promise(() => followers.recentThreadIds(now, MAX_TEST_THREADS)));
+      const ids = [...new Set(asked)].slice(0, MAX_TEST_THREADS);
+      if (ids.length === 0) return { threads: [], at: now };
+      // Only threads of this install are shown: the folder is shared by every VZN of the account.
+      const rows = yield* readTestThreadRows(ids).pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+        Effect.mapError(
+          (cause) =>
+            new ActionsReadError({
+              operation: "tests",
+              reason: "failed",
+              detail: "The thread list could not be read.",
+              cause,
+            }),
+        ),
+      );
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      const threads = yield* Effect.forEach(
+        ids,
+        (id) => {
+          const row = byId.get(id);
+          if (row === undefined) return Effect.succeed(null);
+          // A file that cannot be read shows as no tests.
+          return Effect.promise(() => followers.read(id, now).catch(() => null)).pipe(
+            Effect.map((read): ActionsTestThread | null =>
+              read === null
+                ? null
+                : {
+                    threadId: ThreadId.make(row.id),
+                    projectId: ProjectId.make(row.projectId),
+                    title: row.title,
+                    version: read.version,
+                    runs: input.known?.[id] === read.version ? null : read.runs,
+                  },
+            ),
+          );
+        },
+        { concurrency: 4 },
+      );
+      return { threads: threads.filter((thread) => thread !== null), at: now };
+    },
+  );
+
+  return ActionsService.of({ list, jobs, jobLog, release, access, control, tests });
 });
 
-export const layer = Layer.effect(ActionsService, make);
+export const layer = Layer.effect(
+  ActionsService,
+  make(defaultTestEventsDirectory(process.env, NodeOS.homedir())),
+);
+
+/** For tests: live test files are read from `testEventsDirectory`. */
+export const layerWith = (options: { readonly testEventsDirectory: string }) =>
+  Layer.effect(ActionsService, make(options.testEventsDirectory));

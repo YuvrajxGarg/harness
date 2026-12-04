@@ -10,6 +10,7 @@ import {
   decodeReleases,
   decodeRuns,
   failureLines,
+  testCounts,
   toActionsStatus,
 } from "./gitHubActionsJson.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
@@ -210,6 +211,48 @@ describe("reading a log", () => {
   });
 });
 
+describe("testCounts", () => {
+  const at = "2026-12-03T11:23:05.3660481Z ";
+  const color = (code: number, text: string) => `\u001b[${code}m${text}\u001b[39m`;
+
+  it("reads Vitest's file lines and summary, as CI prints them", () => {
+    const log = [
+      `${at}##[group]Run vp test run`,
+      `${at} ${color(32, "✓")} ${color(42, " unit ")} src/session-logic.test.ts \u001b[2m(53 tests)\u001b[22m 117ms`,
+      `${at}   ${color(32, "✓")} a nested test name 417ms`,
+      `${at} ${color(31, "❯")} src/vcs/Git.test.ts (12 tests | 2 failed | 1 skipped) 9ms`,
+      `${at} ↓ src/skipped.test.tsx (4 tests | 4 skipped)`,
+      `${at}\u001b[2m Test Files \u001b[22m 3 passed (3)`,
+      `${at}\u001b[2m      Tests \u001b[22m ${color(32, "61 passed")} | 2 failed | ${color(33, "6 skipped")} (69)`,
+    ].join("\r\n");
+    expect(testCounts(log)).toEqual({
+      files: [
+        { name: "src/session-logic.test.ts", tests: 53, failed: 0, skipped: 0 },
+        { name: "src/vcs/Git.test.ts", tests: 12, failed: 2, skipped: 1 },
+        { name: "src/skipped.test.tsx", tests: 4, failed: 0, skipped: 4 },
+      ],
+      summary: { passed: 61, failed: 2, skipped: 6 },
+      truncated: false,
+    });
+  });
+
+  it("has none for a log in another format, or one with no tests", () => {
+    expect(
+      testCounts(`${at}Building...\n${at}PASS src/a.test.js\n${at}Tests: 3 passed, 3 total`),
+    ).toBe(null);
+    expect(testCounts("")).toBe(null);
+  });
+
+  it("keeps a bounded list, and never a path outside the line", () => {
+    const counts = testCounts(`${at} ✓ src/a.test.ts (3 tests) 5ms\n`.repeat(5_000));
+    expect(counts?.files).toHaveLength(3_000);
+    expect(counts?.truncated).toBe(true);
+    expect(testCounts(`${at} ✓ src/\u202ea.test.ts (1 test) 1ms`)?.files[0]?.name).toBe(
+      "src/a.test.ts",
+    );
+  });
+});
+
 // Each of these took quadratic time once, from seconds to hours, and held up the whole server. Run
 // in a worker that is stopped, so a slow version fails here instead of hanging the tests.
 describe("hostile text", () => {
@@ -221,6 +264,13 @@ describe("hostile text", () => {
     ["sequences with no end", "log", `${ESC}[`.repeat(500_000)],
     ["one long digit sequence", "log", `${ESC}[${"1".repeat(1_000_000)}`],
     ["empty lines", "log", "\n".repeat(1_000_000)],
+    [
+      "test lines of many marks",
+      "counts",
+      ` ✓ ${"a".repeat(299)}(${"1 tests | ".repeat(12)})\n`.repeat(40_000),
+    ],
+    ["one test line with no end", "counts", ` ✓ x.test.ts (${"1 tests|".repeat(2_000_000)}`],
+    ["summaries of many spaces", "counts", `Tests${" ".repeat(4_000)}x\n`.repeat(4_000)],
     ["a run title", "title", `${ESC}]a`.repeat(350_000)],
     ["a job name", "job", `a${" ".repeat(1_000_000)}b`],
   ])("reads %s at once", async (_name, kind, text) => {
@@ -252,6 +302,7 @@ function finishesInWorker(kind: string, text: string): Promise<boolean> {
      const { kind, text, module } = workerData;
      import(module).then((json) => {
        if (kind === "log") json.failureLines(text);
+       else if (kind === "counts") json.testCounts(text);
        else if (kind === "title") json.decodeRuns(JSON.stringify({ workflow_runs: [{
          id: 1, head_sha: "x", created_at: "2026-12-01T00:00:00Z", display_title: text }] }), "");
        else json.decodeJobs(JSON.stringify({ total_count: 1, jobs: [{ id: 1, name: text }] }), "");

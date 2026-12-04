@@ -2994,6 +2994,7 @@ export const layerWsRpc = (
         [WS_METHODS.actionsRelease]: (input) => actions.release(input),
         [WS_METHODS.actionsAccess]: (input) => actions.access(input),
         [WS_METHODS.actionsControl]: (input) => actions.control(input),
+        [WS_METHODS.actionsTests]: (input) => actions.tests(input),
         [WS_METHODS.pullRequestsList]: (input) =>
           pullRequests.list({ ...input, withSpaceFolders: true }),
         [WS_METHODS.pullRequestsListStats]: (input) => pullRequests.listStats(input),

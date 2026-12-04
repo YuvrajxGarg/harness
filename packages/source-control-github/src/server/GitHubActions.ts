@@ -22,6 +22,7 @@ import {
   decodeRunState,
   decodeRuns,
   failureLines,
+  testCounts,
 } from "./gitHubActionsJson.ts";
 
 const RUNS_PER_REPOSITORY = 30;
@@ -326,7 +327,9 @@ export const make = Effect.gen(function* () {
               asCredential(host, held),
               Effect.map((response) =>
                 // A cut log holds its start, and the failure is at the end.
-                response.truncated ? { lines: null, truncated: true } : failureLines(response.body),
+                response.truncated
+                  ? { lines: null, truncated: true }
+                  : { ...failureLines(response.body), tests: testCounts(response.body) },
               ),
               Effect.catchTags({
                 GitHubApiNotFoundError: () => Effect.succeed({ lines: null, truncated: false }),

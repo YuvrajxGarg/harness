@@ -4,7 +4,11 @@ import react from "@vitejs/plugin-react";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import compression from "compression";
 import { playwright } from "vite-plus/test/browser-playwright";
-import { defineProject, type TestProjectInlineConfiguration } from "vite-plus/test/config";
+import {
+  configDefaults,
+  defineProject,
+  type TestProjectInlineConfiguration,
+} from "vite-plus/test/config";
 import "vite-plus/test/config";
 import { defineConfig, type Connect, type Plugin } from "vite-plus";
 import * as Hash from "effect/Hash";
@@ -18,6 +22,7 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
+import { vznTestReporters } from "../../scripts/lib/vzn-test-reporter";
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
 
 const repoEnv = loadRepoEnv();
@@ -418,6 +423,8 @@ export default defineConfig(({ command }) => {
     },
     worker: { format: "es" },
     test: {
+      // Inside a VZN thread, VZN also shows each test as it finishes.
+      reporters: vznTestReporters(configDefaults.reporters),
       projects: [defineProject(unitTestProject), defineProject(browserTestProject)],
     },
   };

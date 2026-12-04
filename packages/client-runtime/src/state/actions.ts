@@ -1,4 +1,9 @@
-import { WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
+import {
+  WS_METHODS,
+  type ActionsTestRun,
+  type ActionsTestsResult,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import * as Effect from "effect/Effect";
 
@@ -32,8 +37,30 @@ export function createActionsEnvironmentAtoms<R, E>(
       );
     }),
   });
+  // The runs each environment last sent, so the next ask names what is held and an unchanged
+  // thread comes back without its runs.
+  const heldTests = new Map<
+    EnvironmentId,
+    Map<string, { readonly version: number; readonly runs: ReadonlyArray<ActionsTestRun> }>
+  >();
+  const tests = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:actions:tests",
+    tag: WS_METHODS.actionsTests,
+    staleTimeMs: 0,
+    execute: Effect.fnUntraced(function* (input) {
+      const {
+        target: { environmentId },
+      } = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+      const held = heldTests.get(environmentId) ?? new Map();
+      heldTests.set(environmentId, held);
+      const known = Object.fromEntries([...held].map(([id, entry]) => [id, entry.version]));
+      const answer = yield* request(WS_METHODS.actionsTests, { ...input, known });
+      return mergeTests(held, answer);
+    }),
+  });
   return {
     list,
+    tests,
     refreshList(
       registry: AtomRegistry.AtomRegistry,
       environmentId: EnvironmentId,
@@ -68,4 +95,23 @@ export function createActionsEnvironmentAtoms<R, E>(
       staleTimeMs: 10 * 60_000,
     }),
   };
+}
+
+/** Fills in the runs the server left out as unchanged, and keeps what it sent for next time. */
+export function mergeTests(
+  held: Map<string, { readonly version: number; readonly runs: ReadonlyArray<ActionsTestRun> }>,
+  answer: ActionsTestsResult,
+): ActionsTestsResult {
+  const threads = answer.threads.flatMap((thread) => {
+    const runs = thread.runs ?? held.get(thread.threadId)?.runs ?? null;
+    if (runs === null) return [];
+    held.set(thread.threadId, { version: thread.version, runs });
+    return [{ ...thread, runs }];
+  });
+  // Only what the server still names is kept; the rest is dropped from memory.
+  if (held.size > 100) {
+    const named = new Set(answer.threads.map((thread) => thread.threadId as string));
+    for (const id of held.keys()) if (!named.has(id)) held.delete(id);
+  }
+  return { ...answer, threads };
 }

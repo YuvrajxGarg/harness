@@ -11,6 +11,8 @@ import {
   ActionsReleaseResult,
   ActionsRepositoryRef,
   ActionsRunRef,
+  ActionsTestsInput,
+  ActionsTestsResult,
 } from "./actions.ts";
 import {
   OrchestrationV2SearchThreadError,
@@ -826,6 +828,7 @@ export const WS_METHODS = {
   actionsRelease: "actions.release",
   actionsAccess: "actions.access",
   actionsControl: "actions.control",
+  actionsTests: "actions.tests",
 
   issuesList: "issues.list",
   issuesDetail: "issues.detail",
@@ -1609,6 +1612,12 @@ const WsActionsJobLogRpc = Rpc.make(WS_METHODS.actionsJobLog, {
 const WsActionsAccessRpc = Rpc.make(WS_METHODS.actionsAccess, {
   payload: ActionsRepositoryRef,
   success: ActionsAccessResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsTestsRpc = Rpc.make(WS_METHODS.actionsTests, {
+  payload: ActionsTestsInput,
+  success: ActionsTestsResult,
   error: ActionsRpcError,
 });
 
@@ -2849,6 +2858,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsActionsReleaseRpc,
   WsActionsAccessRpc,
   WsActionsControlRpc,
+  WsActionsTestsRpc,
   WsIssuesListRpc,
   WsIssuesDetailRpc,
   WsIssuesCommentsRpc,

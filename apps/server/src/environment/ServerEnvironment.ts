@@ -230,6 +230,7 @@ export const make = Effect.gen(function* () {
       actions: true,
       actionsRelease: true,
       actionsControl: true,
+      actionsTests: true,
       pullRequestChecks: true,
       issues: true,
       linkedThreadRefreshes: true,

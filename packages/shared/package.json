@@ -7,6 +7,10 @@
       "types": "./src/appPromptEnvelope.ts",
       "import": "./src/appPromptEnvelope.ts"
     },
+    "./testEvents": {
+      "types": "./src/testEvents.ts",
+      "import": "./src/testEvents.ts"
+    },
     "./png": {
       "types": "./src/png.ts",
       "import": "./src/png.ts"
