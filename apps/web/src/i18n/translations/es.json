@@ -14572,6 +14572,9 @@
     },
     " trabajando"
   ],
+  "6d7853395272bdd9": "Todo tranquilo",
+  "1758317cc91b6ee9": "Sin conexión.",
+  "b2bf5ff3d3267bfd": "Al cerrar la tapa, este Mac se suspende igualmente.",
   "288b270be03c3721": [
     {
       "i": 1,
@@ -14583,7 +14586,51 @@
   "da9ea5b042584463": "Nuevo chat",
   "03d07a7c27ce6782": "Recibe un aviso cuando tu equipo te necesite",
   "1a8b2b78e41045e8": "Activar notificaciones del teléfono",
+  "0013661e65ada304": "Minutos sin suspender, hasta 480",
+  "3c63a4b6f7deff56": "Minutos, hasta 480",
+  "fcc90e5a6bf8cec4": "Sin conexión. Tu teléfono no puede reactivar un equipo suspendido.",
+  "adf94427e5e08725": "Suspendiendo. Tu teléfono no podrá reactivarlo.",
+  "317b36a1d025d2a0": "Este teléfono solo tiene permiso para ver.",
+  "7744b85402b6e633": "¿Suspender el equipo?",
+  "1efab139cda8451f": "Los agentes se pausan ahora, así que el paso en curso se interrumpe. Pulsa Reanudar cuando vuelvas. Tu teléfono no puede reactivar el equipo.",
+  "ff7254bb68009207": "Mantener el equipo activo",
+  "5558ac9c2b286f50": "Al cerrar la tapa se suspende igualmente. Las reglas de calor y batería siguen mandando.",
+  "8ecce321b138f497": "Durante 1 hora",
+  "49a1d57d4aa52368": "Durante 2 horas",
+  "95d74cca04c549ed": "Hasta las 07:00",
+  "524c64dc8b899cd5": "Solo mientras trabajan los agentes",
   "b5e1a518babe2868": "Tiene una pregunta para ti",
+  "52abe98d9ae93152": "Mantener activo",
+  "9cdb741fc29137a1": "Reanudar todo",
+  "6685da33b1d3bb25": "Pausar todo",
+  "e702d0b1e998d952": "Los agentes se pausan ahora, así que el paso en curso se interrumpe. Pulsa Reanudar cuando vuelvas.",
+  "70b3bdf9cd5d16e5": "Suspender ahora",
+  "edc7fde152de3cb4": "Suspender ahora…",
+  "6602ce19f6c965cd": "Mantener este Mac activo",
+  "c477c21a9a81c867": "Desconocido",
+  "318d2e40fa7b559f": "Fresco",
+  "84ff7ff09352b938": "Templado",
+  "746f4bde0f805207": "Caliente",
+  "72ce30a05eba8a1e": "Muy caliente",
+  "fd6417409f8eb256": "Con batería",
+  "7c3a254a09732688": "Con cargador",
+  "3f2056e0d1e9f79c": "Calor",
+  "44d3d2efe4832704": "Cerrada",
+  "55162ea8ed2eba70": "Abierta",
+  "68e60fa0e378aa5d": "Tapa",
+  "3bb2cd5cac4a5f37": "En línea",
+  "9b33a9d03e66b37a": "Pausado por ti",
+  "a9b2e6270dae65c8": "En pausa, batería baja",
+  "701998f2d7540aac": "En pausa, el equipo está caliente",
+  "7e96ff61eeffe3da": "En pausa, sin red",
+  "b73a48d0181a4e6f": "El equipo no se ha suspendido.",
+  "9774bc881f83e690": "Mantener activo está desactivado en el equipo.",
+  "14e7c74c35ee6406": "Mantener activo está desactivado mientras el equipo está caliente.",
+  "6ab9a1489e1d27a0": "Mantener activo está desactivado mientras la batería está baja.",
+  "c3d536847ec2dc5c": "Activo hasta las {time}",
+  "cf15607a3236785b": "Permanece activo mientras trabajan los agentes",
+  "afa5326d8910ec64": "Se suspende como siempre",
+  "6e21adac2ddc2e4c": "VZN no ha podido confirmarlo. Compruébalo antes de reintentar.",
   "9c0a8129eb2c5961": "Necesita tu aprobación",
   "74a70575448e22cd": "Responder",
   "926c1bc5333519eb": "Este equipo no puede enviar avisos al teléfono ahora. Actualiza VZN en él y vuelve a abrir esta página.",
@@ -14888,6 +14935,17 @@
   "51429dce9d592717": "Turn them back on",
   "78cb815c7a502fb3": "Show the next request",
   "81743ba323014961": "OK",
+  "13f1d3d9e810748d": "Reanudar {task}",
+  "3336a224b56f2451": "Pausar {task}",
+  "1b65987f45c3b5af": "Este Mac",
+  "0ffcbda4b6404846": "Mientras trabajan los agentes",
+  "59fbe86f504b441d": "Hasta las {time}",
+  "8e7dcafba129763b": "Durante 1 hora",
+  "155bd86236c3c96b": "Durante 2 horas",
+  "a3afd9148836965a": "Hasta las 07:00",
+  "99fcf82ac67cf5a5": "Suspender ahora",
+  "6c78c7740b8c4148": "Abre VZN para ver tus agentes.",
+  "7c4c8e08f56890a7": "Abrir VZN",
   "0bd23e3d2bdb89be": "VZN could not confirm your answer. Check the chat before you answer again.",
   "b11202636a7ccb52": "The agent",
   "e17a5bb8327498ab": "{name} wants to run this",
@@ -14920,28 +14978,52 @@
   "3dbf108dba03e67d": "¿Volver a ejecutar todos los trabajos?",
   "cfd3870dab1570a3": [
     "Se detienen todos los trabajos en curso y en espera de ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     "."
   ],
   "a562773c9657591d": "La ejecución queda como Cancelada; sus trabajos detenidos no cuentan como fallidos.",
   "c6dbf1b24e5dd4f4": [
     "Los trabajos fallidos y cancelados de ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " se ejecutan de nuevo como intento ",
-    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     "."
   ],
   "f2d95ce3660fb958": "GitHub también vuelve a ejecutar los trabajos que dependen de ellos. Los trabajos que pasaron conservan sus resultados.",
   "c18e344cd21d1743": [
     "Todos los trabajos de ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " se ejecutan de nuevo como intento ",
-    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     "."
   ],
   "1dba31dd366fcedd": [
     "Los resultados del intento ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " se quedan en GitHub."
   ],
   "e8055329991a16c3": "Una versión espera esta ejecución: compila las apps de la versión. Cancelar detiene esas compilaciones y no se sube nada.",
@@ -14997,7 +15079,14 @@
   "6ef9e24d7e9edaca": "Cambios",
   "d51f493cc796e157": "Ejecución 1",
   "ffad9ba59a3b6647": "Ejecución 2",
-  "01e76b24b4ba08b7": [{ "i": 1, "k": "_gt_value_1", "v": "v" }, " hasta ahora"],
+  "01e76b24b4ba08b7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " hasta ahora"
+  ],
   "f1b76c1945b4dd63": "{count} fallidas en {file}",
   "fda617aa22a547a8": "Pasó en la ejecución después de los cambios",
   "ab82bc5ea394d22d": "{count, plural, one {{count} prueba} other {{count} pruebas}}",

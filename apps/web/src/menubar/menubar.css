@@ -1,0 +1,13 @@
+/* The popover window is as small as its content, so the page itself only scrolls past that. */
+html,
+body,
+#root {
+  height: auto;
+  min-height: 0;
+  overflow-x: hidden;
+}
+html,
+body {
+  overflow-y: auto;
+  user-select: none;
+}

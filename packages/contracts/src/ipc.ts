@@ -1148,6 +1148,26 @@ export interface DesktopVoicePopupState {
   readonly glowColors: ReadonlyArray<string>;
 }
 
+/**
+ * What a button in the Mac menu bar popover asks for. The popover only draws: the main window,
+ * already connected, does the work, except `open` and `close`, which the shell does itself.
+ */
+export type DesktopMenuBarAction =
+  | { readonly type: "pause"; readonly threadId?: string }
+  | { readonly type: "resume"; readonly threadId?: string }
+  | { readonly type: "stay-awake"; readonly minutes: number | null }
+  | { readonly type: "sleep-now" }
+  | { readonly type: "keep-awake"; readonly enabled: boolean }
+  /** `key` names the one request, in the one wording, that the popover showed. */
+  | { readonly type: "answer"; readonly key: string; readonly decision: "accept" | "decline" }
+  | { readonly type: "next-approval" }
+  | { readonly type: "open"; readonly thread?: DesktopTrayThread }
+  | { readonly type: "close" };
+
+export type DesktopMenuBarEvent =
+  | { readonly type: "visibility"; readonly visible: boolean }
+  | { readonly type: "action"; readonly action: DesktopMenuBarAction };
+
 export type DesktopVoicePopupEvent =
   | { readonly type: "open" }
   | { readonly type: "shortcut" }
@@ -1238,6 +1258,12 @@ export interface DesktopBridge {
   setTrayStatus?: (status: DesktopTrayStatus) => Promise<void>;
   /** A thread picked from the tray menu, to open in the main window. */
   onTrayOpenThread?: (listener: (thread: DesktopTrayThread) => void) => () => void;
+  /** The Mac menu bar popover. Absent on desktop builds without it. */
+  menuBar?: {
+    /** What the popover draws; only the web app reads its shape. */
+    readonly publish: (state: unknown) => void;
+    readonly onEvent: (listener: (event: DesktopMenuBarEvent) => void) => () => void;
+  };
   /** The environment ID recorded in this app's VZN home, such as its own machine's background service. */
   getHostEnvironmentId?: () => Promise<string | null>;
   getLocalEnvironmentBearerToken: () => Promise<string>;

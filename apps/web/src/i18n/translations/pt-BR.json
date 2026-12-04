@@ -14576,6 +14576,9 @@
     },
     " trabalhando"
   ],
+  "6d7853395272bdd9": "Tudo calmo",
+  "1758317cc91b6ee9": "Sem conexão.",
+  "b2bf5ff3d3267bfd": "Fechar a tampa ainda coloca este Mac em repouso.",
   "288b270be03c3721": [
     {
       "i": 1,
@@ -14587,7 +14590,51 @@
   "da9ea5b042584463": "Novo chat",
   "03d07a7c27ce6782": "Receba um aviso quando sua equipe precisar de você",
   "1a8b2b78e41045e8": "Ativar notificações do celular",
+  "0013661e65ada304": "Minutos ativo, até 480",
+  "3c63a4b6f7deff56": "Minutos, até 480",
+  "fcc90e5a6bf8cec4": "Sem conexão. Seu celular não consegue despertar um computador em repouso.",
+  "adf94427e5e08725": "Entrando em repouso. Seu celular não consegue despertá-lo.",
+  "317b36a1d025d2a0": "Este celular só tem permissão para ver.",
+  "7744b85402b6e633": "Colocar o computador em repouso?",
+  "1efab139cda8451f": "Os agentes pausam agora, então a etapa em andamento é interrompida. Toque em Retomar quando voltar. Seu celular não consegue despertá-lo.",
+  "ff7254bb68009207": "Manter o computador ativo",
+  "5558ac9c2b286f50": "Fechar a tampa ainda o coloca em repouso. As regras de calor e bateria continuam valendo.",
+  "8ecce321b138f497": "Por 1 hora",
+  "49a1d57d4aa52368": "Por 2 horas",
+  "95d74cca04c549ed": "Até 07:00",
+  "524c64dc8b899cd5": "Somente enquanto os agentes trabalham",
   "b5e1a518babe2868": "Tem uma pergunta para você",
+  "52abe98d9ae93152": "Manter ativo",
+  "9cdb741fc29137a1": "Retomar tudo",
+  "6685da33b1d3bb25": "Pausar tudo",
+  "e702d0b1e998d952": "Os agentes pausam agora, então a etapa em andamento é interrompida. Toque em Retomar quando voltar.",
+  "70b3bdf9cd5d16e5": "Repousar agora",
+  "edc7fde152de3cb4": "Repousar agora…",
+  "6602ce19f6c965cd": "Manter este Mac ativo",
+  "c477c21a9a81c867": "Desconhecido",
+  "318d2e40fa7b559f": "Fria",
+  "84ff7ff09352b938": "Morna",
+  "746f4bde0f805207": "Quente",
+  "72ce30a05eba8a1e": "Muito quente",
+  "fd6417409f8eb256": "Na bateria",
+  "7c3a254a09732688": "No carregador",
+  "3f2056e0d1e9f79c": "Calor",
+  "44d3d2efe4832704": "Fechada",
+  "55162ea8ed2eba70": "Aberta",
+  "68e60fa0e378aa5d": "Tampa",
+  "3bb2cd5cac4a5f37": "Online",
+  "9b33a9d03e66b37a": "Pausado por você",
+  "a9b2e6270dae65c8": "Pausado, bateria fraca",
+  "701998f2d7540aac": "Pausado, o computador está quente",
+  "7e96ff61eeffe3da": "Pausado, sem rede",
+  "b73a48d0181a4e6f": "O computador não entrou em repouso.",
+  "9774bc881f83e690": "Manter ativo está desligado no computador.",
+  "14e7c74c35ee6406": "Manter ativo fica desligado enquanto o computador está quente.",
+  "6ab9a1489e1d27a0": "Manter ativo fica desligado enquanto a bateria está fraca.",
+  "c3d536847ec2dc5c": "Ativo até {time}",
+  "cf15607a3236785b": "Fica ativo enquanto os agentes trabalham",
+  "afa5326d8910ec64": "Entra em repouso como de costume",
+  "6e21adac2ddc2e4c": "O VZN não conseguiu confirmar. Verifique antes de tentar de novo.",
   "9c0a8129eb2c5961": "Precisa da sua aprovação",
   "74a70575448e22cd": "Responder",
   "926c1bc5333519eb": "Este computador não pode enviar alertas para o celular agora. Atualize o VZN nele e abra esta página de novo.",
@@ -14892,6 +14939,17 @@
   "51429dce9d592717": "Turn them back on",
   "78cb815c7a502fb3": "Show the next request",
   "81743ba323014961": "OK",
+  "13f1d3d9e810748d": "Retomar {task}",
+  "3336a224b56f2451": "Pausar {task}",
+  "1b65987f45c3b5af": "Este Mac",
+  "0ffcbda4b6404846": "Enquanto os agentes trabalham",
+  "59fbe86f504b441d": "Até {time}",
+  "8e7dcafba129763b": "Por 1 hora",
+  "155bd86236c3c96b": "Por 2 horas",
+  "a3afd9148836965a": "Até 07:00",
+  "99fcf82ac67cf5a5": "Repousar agora",
+  "6c78c7740b8c4148": "Abra o VZN para ver seus agentes.",
+  "7c4c8e08f56890a7": "Abrir o VZN",
   "0bd23e3d2bdb89be": "VZN could not confirm your answer. Check the chat before you answer again.",
   "b11202636a7ccb52": "The agent",
   "e17a5bb8327498ab": "{name} wants to run this",
@@ -14924,28 +14982,52 @@
   "3dbf108dba03e67d": "Executar de novo todos os jobs?",
   "cfd3870dab1570a3": [
     "Todos os jobs em andamento e em espera de ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " param."
   ],
   "a562773c9657591d": "A execução fica como Cancelada; os jobs parados não contam como falha.",
   "c6dbf1b24e5dd4f4": [
     "Os jobs com falha e cancelados de ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " rodam de novo como tentativa ",
-    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     "."
   ],
   "f2d95ce3660fb958": "O GitHub também roda de novo os jobs que dependem deles. Jobs que passaram mantêm seus resultados.",
   "c18e344cd21d1743": [
     "Todos os jobs de ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " rodam de novo como tentativa ",
-    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     "."
   ],
   "1dba31dd366fcedd": [
     "Os resultados da tentativa ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " ficam no GitHub."
   ],
   "e8055329991a16c3": "Uma versão espera por esta execução: ela compila os apps da versão. Cancelar para essas compilações, e nada é enviado.",
@@ -15001,7 +15083,14 @@
   "6ef9e24d7e9edaca": "Alterações",
   "d51f493cc796e157": "Execução 1",
   "ffad9ba59a3b6647": "Execução 2",
-  "01e76b24b4ba08b7": [{ "i": 1, "k": "_gt_value_1", "v": "v" }, " até agora"],
+  "01e76b24b4ba08b7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " até agora"
+  ],
   "f1b76c1945b4dd63": "{count} com falha em {file}",
   "fda617aa22a547a8": "Passou na execução após as alterações",
   "ab82bc5ea394d22d": "{count, plural, one {{count} teste} other {{count} testes}}",

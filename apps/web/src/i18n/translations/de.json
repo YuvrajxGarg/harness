@@ -14576,6 +14576,9 @@
     },
     " arbeiten"
   ],
+  "6d7853395272bdd9": "Alles ruhig",
+  "1758317cc91b6ee9": "Nicht verbunden.",
+  "b2bf5ff3d3267bfd": "Beim Zuklappen geht dieser Mac trotzdem in den Ruhezustand.",
   "288b270be03c3721": [
     {
       "i": 1,
@@ -14587,7 +14590,51 @@
   "da9ea5b042584463": "Neuer Chat",
   "03d07a7c27ce6782": "Lass dich benachrichtigen, wenn deine Crew dich braucht",
   "1a8b2b78e41045e8": "Telefon-Benachrichtigungen einschalten",
+  "0013661e65ada304": "Minuten wach bleiben, höchstens 480",
+  "3c63a4b6f7deff56": "Minuten, höchstens 480",
+  "fcc90e5a6bf8cec4": "Nicht verbunden. Dein Telefon kann einen schlafenden Computer nicht aufwecken.",
+  "adf94427e5e08725": "Geht in den Ruhezustand. Dein Telefon kann ihn nicht aufwecken.",
+  "317b36a1d025d2a0": "Dieses Telefon darf nur ansehen.",
+  "7744b85402b6e633": "Computer in den Ruhezustand versetzen?",
+  "1efab139cda8451f": "Agents halten jetzt an, ein laufender Schritt wird abgebrochen. Drücke auf „Fortsetzen“, wenn du zurück bist. Dein Telefon kann den Computer nicht aufwecken.",
+  "ff7254bb68009207": "Computer wach halten",
+  "5558ac9c2b286f50": "Beim Zuklappen geht er trotzdem in den Ruhezustand. Regeln für Wärme und Akku haben weiter Vorrang.",
+  "8ecce321b138f497": "1 Stunde",
+  "49a1d57d4aa52368": "2 Stunden",
+  "95d74cca04c549ed": "Bis 07:00",
+  "524c64dc8b899cd5": "Nur während Agents arbeiten",
   "b5e1a518babe2868": "Hat eine Frage an dich",
+  "52abe98d9ae93152": "Wach bleiben",
+  "9cdb741fc29137a1": "Alle fortsetzen",
+  "6685da33b1d3bb25": "Alle anhalten",
+  "e702d0b1e998d952": "Agents halten jetzt an, ein laufender Schritt wird abgebrochen. Drücke auf „Fortsetzen“, wenn du zurück bist.",
+  "70b3bdf9cd5d16e5": "Jetzt schlafen",
+  "edc7fde152de3cb4": "Jetzt schlafen…",
+  "6602ce19f6c965cd": "Diesen Mac wach halten",
+  "c477c21a9a81c867": "Unbekannt",
+  "318d2e40fa7b559f": "Kühl",
+  "84ff7ff09352b938": "Warm",
+  "746f4bde0f805207": "Heiß",
+  "72ce30a05eba8a1e": "Sehr heiß",
+  "fd6417409f8eb256": "Akkubetrieb",
+  "7c3a254a09732688": "Am Netzteil",
+  "3f2056e0d1e9f79c": "Wärme",
+  "44d3d2efe4832704": "Zu",
+  "55162ea8ed2eba70": "Offen",
+  "68e60fa0e378aa5d": "Deckel",
+  "3bb2cd5cac4a5f37": "Online",
+  "9b33a9d03e66b37a": "Von dir angehalten",
+  "a9b2e6270dae65c8": "Angehalten, Akku schwach",
+  "701998f2d7540aac": "Angehalten, der Computer ist heiß",
+  "7e96ff61eeffe3da": "Angehalten, kein Netzwerk",
+  "b73a48d0181a4e6f": "Der Computer ist nicht in den Ruhezustand gegangen.",
+  "9774bc881f83e690": "Wachhalten ist auf dem Computer ausgeschaltet.",
+  "14e7c74c35ee6406": "Wach bleiben ist aus, solange der Computer heiß ist.",
+  "6ab9a1489e1d27a0": "Wach bleiben ist aus, solange der Akku schwach ist.",
+  "c3d536847ec2dc5c": "Bleibt wach bis {time}",
+  "cf15607a3236785b": "Bleibt wach, während Agents arbeiten",
+  "afa5326d8910ec64": "Ruhezustand wie gewohnt",
+  "6e21adac2ddc2e4c": "VZN konnte das nicht bestätigen. Prüfe es, bevor du es erneut versuchst.",
   "9c0a8129eb2c5961": "Braucht deine Freigabe",
   "74a70575448e22cd": "Antworten",
   "926c1bc5333519eb": "Dieser Computer kann gerade keine Telefon-Benachrichtigungen senden. Aktualisiere VZN dort und öffne diese Seite erneut.",
@@ -14892,6 +14939,17 @@
   "51429dce9d592717": "Turn them back on",
   "78cb815c7a502fb3": "Show the next request",
   "81743ba323014961": "OK",
+  "13f1d3d9e810748d": "{task} fortsetzen",
+  "3336a224b56f2451": "{task} anhalten",
+  "1b65987f45c3b5af": "Dieser Mac",
+  "0ffcbda4b6404846": "Während Agents arbeiten",
+  "59fbe86f504b441d": "Bis {time}",
+  "8e7dcafba129763b": "1 Stunde",
+  "155bd86236c3c96b": "2 Stunden",
+  "a3afd9148836965a": "Bis 07:00",
+  "99fcf82ac67cf5a5": "Jetzt schlafen",
+  "6c78c7740b8c4148": "Öffne VZN, um deine Agents zu sehen.",
+  "7c4c8e08f56890a7": "VZN öffnen",
   "0bd23e3d2bdb89be": "VZN could not confirm your answer. Check the chat before you answer again.",
   "b11202636a7ccb52": "The agent",
   "e17a5bb8327498ab": "{name} wants to run this",
@@ -14924,28 +14982,52 @@
   "3dbf108dba03e67d": "Alle Jobs neu starten?",
   "cfd3870dab1570a3": [
     "Alle laufenden und wartenden Jobs von ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " stoppen."
   ],
   "a562773c9657591d": "Der Lauf bleibt Abgebrochen; seine gestoppten Jobs zählen nicht als fehlgeschlagen.",
   "c6dbf1b24e5dd4f4": [
     "Die fehlgeschlagenen und abgebrochenen Jobs von ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " laufen erneut als Versuch ",
-    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     "."
   ],
   "f2d95ce3660fb958": "GitHub startet auch die Jobs neu, die sie brauchen. Bestandene Jobs behalten ihre Ergebnisse.",
   "c18e344cd21d1743": [
     "Alle Jobs von ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " laufen erneut als Versuch ",
-    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     "."
   ],
   "1dba31dd366fcedd": [
     "Die Ergebnisse von Versuch ",
-    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
     " bleiben auf GitHub."
   ],
   "e8055329991a16c3": "Ein Release wartet auf diesen Lauf: Er baut die Release-Apps. Abbrechen stoppt diese Builds, und nichts wird hochgeladen.",
@@ -15001,7 +15083,14 @@
   "6ef9e24d7e9edaca": "Änderungen",
   "d51f493cc796e157": "Lauf 1",
   "ffad9ba59a3b6647": "Lauf 2",
-  "01e76b24b4ba08b7": [{ "i": 1, "k": "_gt_value_1", "v": "v" }, " bisher"],
+  "01e76b24b4ba08b7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " bisher"
+  ],
   "f1b76c1945b4dd63": "{count} fehlgeschlagen in {file}",
   "fda617aa22a547a8": "Im Lauf nach den Änderungen bestanden",
   "ab82bc5ea394d22d": "{count, plural, one {{count} Test} other {{count} Tests}}",

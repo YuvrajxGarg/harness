@@ -40,6 +40,7 @@ import * as KeepAwake from "./background/KeepAwake.ts";
 import * as AgentControl from "./background/AgentControl.ts";
 import * as AgentGuardInputs from "./background/AgentGuardInputs.ts";
 import * as AgentGuards from "./background/AgentGuards.ts";
+import * as HostControl from "./background/HostControl.ts";
 import * as ServerConfig from "./config.ts";
 import { withRootRequestSpans, withUntracedRequests } from "./http.ts";
 import * as ServerHttp from "./http.ts";
@@ -743,6 +744,20 @@ const layerServerRestart = Layer.effect(
   }),
 );
 
+const layerAgentGuardInputs = AgentGuardInputs.layer.pipe(
+  Layer.provide(layerHostPowerMonitor),
+  Layer.provide(ProcessRunner.layer),
+);
+
+// Pause and resume with their guards, and the computer's stay awake and sleep controls.
+const layerHostControl = HostControl.layer.pipe(
+  Layer.provideMerge(
+    AgentGuards.layer.pipe(Layer.provide(AgentControl.layer), Layer.provide(layerAgentGuardInputs)),
+  ),
+  Layer.provide(layerAgentGuardInputs),
+  Layer.provide(ProcessRunner.layer),
+);
+
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   AgentAwarenessRelay.layer,
   Layer.effectDiscard(
@@ -760,16 +775,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provide(layerServerRestart),
   ),
   layerThreadPullRequestWorker,
-  KeepAwake.layer,
-  AgentGuards.layer.pipe(
-    Layer.provide(AgentControl.layer),
-    Layer.provide(
-      AgentGuardInputs.layer.pipe(
-        Layer.provide(layerHostPowerMonitor),
-        Layer.provide(ProcessRunner.layer),
-      ),
-    ),
-  ),
+  KeepAwake.layer.pipe(Layer.provideMerge(layerHostControl)),
   DelegatedTaskAnalytics.layer,
   Layer.effectDiscard(
     Effect.gen(function* () {
