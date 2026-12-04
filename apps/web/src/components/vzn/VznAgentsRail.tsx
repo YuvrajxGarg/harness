@@ -42,7 +42,8 @@ import { useCrewTree } from "./useCrewTree";
 import { HandoffPreview } from "./VznHandoffBoard";
 import { VznAgentToasts } from "./VznApprovals";
 import { setVznPrefs, useVznPrefs } from "./vznPrefs";
-import { useLiveVerbLabel, useTaskLive, type TaskLive } from "./useTaskLive";
+import { LiveVerbStatus } from "./pixel/LiveVerbStatus";
+import { useTaskLive, type TaskLive } from "./useTaskLive";
 import { AgentEditorDialog, NewTaskDialog, useAgentStateLabel } from "./VznParts";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -219,13 +220,19 @@ function AgentPresence({
   readonly compact?: boolean;
 }) {
   const stateLabel = useAgentStateLabel();
-  const verbLabel = useLiveVerbLabel();
   const statusLine = useStatusLine();
   const state = agentState(own);
   const focus = focusTask(own);
   const running = own.find((thread) => taskState(thread) === "running");
   const live = useTaskLive(running, running !== undefined);
   const progress = live?.progress;
+  const tone = (
+    <span
+      aria-hidden
+      className="size-1.5 rounded-full"
+      style={{ backgroundColor: AGENT_STATE_TONE[state] }}
+    />
+  );
   return (
     <Popover>
       <PopoverTrigger
@@ -249,12 +256,19 @@ function AgentPresence({
               <LiveAgentFace agent={agent} own={own} size={20} />
               <span className="flex-1 truncate font-medium text-sm">{agent.label}</span>
               <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
-                <span
-                  aria-hidden
-                  className="size-1.5 rounded-full"
-                  style={{ backgroundColor: AGENT_STATE_TONE[state] }}
-                />
-                {live ? verbLabel(live.verb) : stateLabel(state)}
+                {live ? (
+                  <LiveVerbStatus
+                    verb={live.verb}
+                    seed={`${running?.id ?? agent.name}:${live.detail}`}
+                  >
+                    {tone}
+                  </LiveVerbStatus>
+                ) : (
+                  <>
+                    {tone}
+                    {stateLabel(state)}
+                  </>
+                )}
               </span>
             </span>
             <span className="truncate pl-7 text-muted-foreground text-xs">
