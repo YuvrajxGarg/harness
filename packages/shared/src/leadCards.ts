@@ -163,6 +163,44 @@ const ReleaseSteps = Schema.Array(
   ),
 );
 
+/** A full commit on github.com: GitHub finds a commit's runs by its whole name only. */
+const RELEASE_COMMIT = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/commit\/([0-9a-f]{40})$/;
+const ReleaseCommit = GitHubLink.check(Schema.isPattern(RELEASE_COMMIT));
+
+/** The repository and commit a release is built from. */
+export function releaseCommit(
+  card: Pick<ReleaseCard, "commit">,
+): { readonly repository: string; readonly sha: string } | null {
+  const match = RELEASE_COMMIT.exec(card.commit ?? "");
+  return match === null ? null : { repository: match[1]!, sha: match[2]! };
+}
+
+export const RELEASE_BUILD_OS = ["mac", "windows"] as const;
+export type ReleaseBuildOs = (typeof RELEASE_BUILD_OS)[number];
+
+const BuildTime = Schema.String.check(
+  Schema.isPattern(/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/),
+  Schema.makeFilter((value) => Number.isFinite(Date.parse(value)) || "a real time"),
+);
+
+/** A build as the agent reports it. One on GitHub is shown from its own run when there is one. */
+const ReleaseBuild = Schema.Struct({
+  os: Schema.Literals(RELEASE_BUILD_OS),
+  on: Schema.Literals(["github", "local"]),
+  state: Schema.Literals(["waiting", "building", "built", "failed"]),
+  startedAt: Schema.optional(BuildTime),
+  endedAt: Schema.optional(BuildTime),
+});
+export type ReleaseBuild = typeof ReleaseBuild.Type;
+
+const ReleaseBuilds = Schema.Array(ReleaseBuild).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(RELEASE_BUILD_OS.length),
+  Schema.makeFilter(
+    (builds) => new Set(builds.map(({ os }) => os)).size === builds.length || "each system once",
+  ),
+);
+
 const ReleaseChange = PlainLine(L.release.change);
 
 const ReleaseCard = Schema.Struct({
@@ -176,6 +214,8 @@ const ReleaseCard = Schema.Struct({
   link: Schema.optional(GitHubLink),
   pr: Schema.optional(GitHubPullLink),
   steps: Schema.optional(ReleaseSteps),
+  commit: Schema.optional(ReleaseCommit),
+  builds: Schema.optional(ReleaseBuilds),
 });
 export type ReleaseCard = typeof ReleaseCard.Type;
 
@@ -229,6 +269,10 @@ const isTitle = Schema.is(PlainLine(L.stat.title));
 const isGitHubPullLink = Schema.is(GitHubPullLink);
 const isReviewedHead = Schema.is(ReviewedHead);
 const isReleaseSteps = Schema.is(ReleaseSteps);
+const isReleaseCommit = Schema.is(ReleaseCommit);
+const isBuildTime = Schema.is(BuildTime);
+const isReleaseBuild = Schema.is(ReleaseBuild);
+const isReleaseBuilds = Schema.is(ReleaseBuilds);
 const isAgentName = Schema.is(PlainLine(L.update.agent));
 const isTask = Schema.is(PlainLine(L.update.task));
 const isExtraOption = Schema.is(ExtraOption);
@@ -250,6 +294,8 @@ const OPTIONAL_FIELDS: Readonly<
     pr: isGitHubPullLink,
     // All or none: a card missing its failed step would look further along than it is.
     steps: isReleaseSteps,
+    commit: isReleaseCommit,
+    builds: isReleaseBuilds,
   },
   update: { agent: isAgentName, task: isTask, threadId: isThreadId, pr: isGitHubPullLink },
   // Not threadId: without it the card would show another checkout's files under the same names.
@@ -290,7 +336,20 @@ function dropInvalidOptionalFields(value: unknown): unknown {
   }
   const fields = OPTIONAL_FIELDS[value.type];
   if (fields === undefined) return value;
-  const out = withoutInvalid(value, fields);
+  const out = withoutInvalid(
+    value.type === "release" && Array.isArray(value.builds)
+      ? {
+          ...value,
+          // A wrong time costs the time, not the build's state.
+          builds: value.builds.map((build) =>
+            isRecord(build) && !isReleaseBuild(build)
+              ? withoutInvalid(build, { startedAt: isBuildTime, endedAt: isBuildTime })
+              : build,
+          ),
+        }
+      : value,
+    fields,
+  );
   if (value.type === "release" && Array.isArray(out.changes)) {
     out.changes = out.changes.filter(isReleaseChange).slice(0, L.release.changes);
   }

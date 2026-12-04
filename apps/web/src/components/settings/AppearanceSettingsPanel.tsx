@@ -34,6 +34,7 @@ import {
   SettingsSection,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { setVznPrefs, useVznPrefs } from "../vzn/vznPrefs";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
@@ -94,6 +95,7 @@ const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string> = {
 
 export function AppearanceSettingsPanel() {
   const searchableSetting = useSearchableSetting();
+  const vznPrefs = useVznPrefs();
   const {
     appearanceMode,
     refreshTheme,
@@ -407,6 +409,27 @@ export function AppearanceSettingsPanel() {
                 updateSettings({ mathRenderingEnabled: Boolean(checked) })
               }
               aria-label={gt("Render math")}
+            />
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("pixel-animations")}
+          description={gt(
+            "Show small pixel pictures and varied words while an agent works. They hold still when motion is reduced.",
+          )}
+          resetAction={
+            vznPrefs.pixelAnimations ? null : (
+              <SettingResetButton
+                ariaLabel={gt("Reset pixel animations to default")}
+                onClick={() => setVznPrefs({ pixelAnimations: true })}
+              />
+            )
+          }
+          control={
+            <Switch
+              checked={vznPrefs.pixelAnimations}
+              onCheckedChange={(checked) => setVznPrefs({ pixelAnimations: Boolean(checked) })}
+              aria-label={gt("Pixel animations")}
             />
           }
         />

@@ -31,8 +31,11 @@ import {
   type HandoffStage,
 } from "./handoffs";
 import { useResolveThread } from "./useResolveThread";
+import { taskState } from "./agents";
+import { ActivityPixel } from "./pixel/PixelIcon";
+import { VERB_ACTIVITY } from "./pixel/pixelToolActivity";
 import { useLiveVerbLabel, useTaskLive } from "./useTaskLive";
-import { ApproveButton } from "./VznApprovals";
+import { ReviewButton } from "./VznApprovals";
 
 const SHIPPED_SHOWN = 8;
 
@@ -245,6 +248,14 @@ function HandoffCard({
           className="truncate text-2xs"
           style={{ color: stuck || stage === "needs-you" ? tone : undefined }}
         >
+          {stage === "working" && live ? (
+            <ActivityPixel
+              activity={VERB_ACTIVITY[live.verb]}
+              seed={`${thread.id}:${live.detail}`}
+              moving={taskState(thread) === "running"}
+              className="me-1.5 align-middle"
+            />
+          ) : null}
           <span className={stuck || stage === "needs-you" ? undefined : "text-muted-foreground"}>
             {detail}
           </span>
@@ -345,7 +356,7 @@ function HandoffActions({
           <T>Review</T>
         </Button>
       ) : null}
-      {action === "approve" ? <ApproveButton thread={thread} /> : null}
+      {action === "approve" ? <ReviewButton thread={thread} /> : null}
       {action === "retry" ? (
         <Button
           size="xs"

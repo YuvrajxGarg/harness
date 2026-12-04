@@ -5870,6 +5870,161 @@ describe("OrchestratorMcpService provider resolution", () => {
   );
 
   it.effect(
+    "runs a task on its role's orchestrator model, after the caller's and the agent file's picks",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const claudeHome = yield* fileSystem.makeTempDirectoryScoped({ prefix: "vzn-agents-" });
+        yield* fileSystem.makeDirectory(`${claudeHome}/agents`, { recursive: true });
+        yield* fileSystem.writeFileString(
+          `${claudeHome}/agents/scout.md`,
+          "---\nname: scout\ndescription: Helps.\nmodel: small\neffort: low\n---\n\nHelp.\n",
+        );
+        yield* fileSystem.writeFileString(
+          `${claudeHome}/agents/planner.md`,
+          "---\nname: planner\ndescription: Plans.\neffort: low\n---\n\nPlan.\n",
+        );
+        // A provider the project turned off fails at dispatch, which the default must not reach.
+        const offInstanceId = ProviderInstanceId.make("codex-off");
+        yield* Effect.acquireRelease(
+          Effect.sync(() => swapClaudeConfigDir(claudeHome)),
+          (previous) => Effect.sync(() => swapClaudeConfigDir(previous)),
+        );
+        const commands: Array<{
+          readonly modelSelection: {
+            readonly model: string;
+            readonly options?: ReadonlyArray<{ readonly id: string; readonly value: unknown }>;
+          };
+        }> = [];
+        const effort = {
+          optionDescriptors: [
+            {
+              id: "effort",
+              label: "Reasoning",
+              type: "select" as const,
+              options: [
+                { id: "low", label: "Low" },
+                { id: "high", label: "High", isDefault: true },
+              ],
+            },
+          ],
+        };
+        const dependencies = Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          Layer.mock(ThreadManagementService.ThreadManagementService)({
+            hasReceipt: () => Effect.succeed(false),
+            assertProviderInstanceEnabled: () => Effect.void,
+            isProviderInstanceEnabledForProject: ({ instanceId }) =>
+              Effect.succeed(instanceId !== offInstanceId),
+            getThreadRecords: (threadId) =>
+              Effect.succeed(threadId === parentThreadId ? parentProjection([]) : childProjection),
+            dispatch: (command) =>
+              (command as { readonly modelSelection: { readonly instanceId: string } })
+                .modelSelection.instanceId === offInstanceId
+                ? Effect.fail("provider not enabled for this project" as never)
+                : Effect.sync(() => {
+                    commands.push(command as never);
+                    return {
+                      sequence: 1,
+                      storedEvents: [
+                        {
+                          event: {
+                            type: "subagent.updated",
+                            payload: { id: taskId, origin: "app_owned", childThreadId },
+                          },
+                        },
+                      ],
+                    } as never;
+                  }),
+          }),
+          layerTestWithCodex({
+            orchestratorReviewModel: {
+              instanceId: codexInstanceId,
+              model: "gpt-5.4-mini",
+              options: [{ id: "effort", value: "high" }],
+            },
+            orchestratorTestModel: { instanceId: codexInstanceId, model: "gone" },
+            orchestratorImplementationModel: { instanceId: offInstanceId, model: "gpt-5.4-mini" },
+            providerInstances: {
+              [offInstanceId]: { driver: ProviderDriverKind.make("codex"), enabled: true },
+            },
+          }),
+          providerRegistryLayer([
+            {
+              ...providerSnapshot({
+                instanceId: codexInstanceId,
+                driver: ProviderDriverKind.make("codex"),
+                model: "gpt-5.4",
+              }),
+              models: [
+                { slug: "gpt-5.4", name: "gpt-5.4", isCustom: false, capabilities: effort },
+                {
+                  slug: "gpt-5.4-mini",
+                  name: "gpt-5.4-mini",
+                  aliases: ["small"],
+                  isCustom: false,
+                  capabilities: effort,
+                },
+              ],
+            },
+            providerSnapshot({
+              instanceId: offInstanceId,
+              driver: ProviderDriverKind.make("codex"),
+              model: "gpt-5.4-mini",
+            }),
+          ]),
+          adapterRegistryLayer([codexInstanceId, offInstanceId]),
+          Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        );
+        yield* Effect.gen(function* () {
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          for (const [index, [title, role, target]] of (
+            [
+              ["Review it", "review", undefined],
+              ["Review it", "review", { model: "gpt-5.4" }],
+              ["Build it", "implementation", undefined],
+              ["Test it", "test", undefined],
+              ["[Scout] Review it", "review", undefined],
+              ["Review it", "review", { options: { effort: "low" } }],
+              ["[Planner] Review it", "review", undefined],
+            ] as const
+          ).entries()) {
+            yield* service
+              .delegateTask(scope, {
+                task: "Do it.",
+                title,
+                role,
+                isolation: "shared",
+                ...(target === undefined ? {} : { target: yield* decodeTarget(target) }),
+                mode: "async",
+                clientRequestId: `${title}-${index}`,
+              })
+              .pipe(Effect.ignore);
+          }
+        }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(dependencies))));
+        assert.deepEqual(
+          commands.map(({ modelSelection }) => [
+            modelSelection.model,
+            modelSelection.options?.find((option) => option.id === "effort")?.value,
+          ]),
+          [
+            ["gpt-5.4-mini", "high"],
+            ["gpt-5.4", undefined],
+            ["gpt-5.4", undefined],
+            ["gpt-5.4", undefined],
+            ["gpt-5.4-mini", "low"],
+            ["gpt-5.4-mini", "low"],
+            ["gpt-5.4-mini", "low"],
+          ],
+        );
+      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect(
     "reports the dispatch cause instead of the generic wrapper when interrupting fails",
     () =>
       Effect.gen(function* () {

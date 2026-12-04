@@ -1,4 +1,20 @@
 import {
+  ActionsAccessResult,
+  ActionsControlInput,
+  ActionsJobLogInput,
+  ActionsJobLogResult,
+  ActionsJobsResult,
+  ActionsListInput,
+  ActionsListResult,
+  ActionsReadError,
+  ActionsReleaseInput,
+  ActionsReleaseResult,
+  ActionsRepositoryRef,
+  ActionsRunRef,
+  ActionsTestsInput,
+  ActionsTestsResult,
+} from "./actions.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -260,6 +276,8 @@ import {
   PullRequestRoutingIdentityResult,
   PullRequestStack,
   PullRequestLinkedThreadsResult,
+  PullRequestThreadListInput,
+  PullRequestThreadListResult,
   PullRequestSummary,
   PullRequestReviewerCandidateList,
   PullRequestReviewerCandidatesInput,
@@ -774,6 +792,7 @@ export const WS_METHODS = {
   pullRequestsRoutingIdentity: "pullRequests.routingIdentity",
   pullRequestsStack: "pullRequests.stack",
   pullRequestsLinkedThreads: "pullRequests.linkedThreads",
+  pullRequestsThreadList: "pullRequests.threadList",
   pullRequestsDetail: "pullRequests.detail",
   pullRequestsPreview: "pullRequests.preview",
   pullRequestsChecks: "pullRequests.checks",
@@ -803,6 +822,14 @@ export const WS_METHODS = {
   pullRequestsSetLabels: "pullRequests.setLabels",
 
   // Issue tracking methods
+  actionsList: "actions.list",
+  actionsJobs: "actions.jobs",
+  actionsJobLog: "actions.jobLog",
+  actionsRelease: "actions.release",
+  actionsAccess: "actions.access",
+  actionsControl: "actions.control",
+  actionsTests: "actions.tests",
+
   issuesList: "issues.list",
   issuesDetail: "issues.detail",
   issuesComments: "issues.comments",
@@ -1374,6 +1401,12 @@ const WsPullRequestsStackRpc = Rpc.make(WS_METHODS.pullRequestsStack, {
   error: PullRequestRpcError,
 });
 
+const WsPullRequestsThreadListRpc = Rpc.make(WS_METHODS.pullRequestsThreadList, {
+  payload: PullRequestThreadListInput,
+  success: PullRequestThreadListResult,
+  error: PullRequestRpcError,
+});
+
 const WsPullRequestsLinkedThreadsRpc = Rpc.make(WS_METHODS.pullRequestsLinkedThreads, {
   payload: PullRequestRef,
   success: PullRequestLinkedThreadsResult,
@@ -1548,6 +1581,50 @@ const WsPullRequestsSetLabelsRpc = Rpc.make(WS_METHODS.pullRequestsSetLabels, {
   payload: PullRequestLabelChangeInput,
   success: Schema.Void,
   error: PullRequestRpcError,
+});
+
+const ActionsRpcError = Schema.Union([ActionsReadError, EnvironmentAuthorizationError]);
+
+const WsActionsListRpc = Rpc.make(WS_METHODS.actionsList, {
+  payload: ActionsListInput,
+  success: ActionsListResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsJobsRpc = Rpc.make(WS_METHODS.actionsJobs, {
+  payload: ActionsRunRef,
+  success: ActionsJobsResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsReleaseRpc = Rpc.make(WS_METHODS.actionsRelease, {
+  payload: ActionsReleaseInput,
+  success: ActionsReleaseResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsJobLogRpc = Rpc.make(WS_METHODS.actionsJobLog, {
+  payload: ActionsJobLogInput,
+  success: ActionsJobLogResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsAccessRpc = Rpc.make(WS_METHODS.actionsAccess, {
+  payload: ActionsRepositoryRef,
+  success: ActionsAccessResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsTestsRpc = Rpc.make(WS_METHODS.actionsTests, {
+  payload: ActionsTestsInput,
+  success: ActionsTestsResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsControlRpc = Rpc.make(WS_METHODS.actionsControl, {
+  payload: ActionsControlInput,
+  success: Schema.Void,
+  error: ActionsRpcError,
 });
 
 const IssueRpcError = Schema.Union([
@@ -2775,6 +2852,13 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
 ) {}
 
 export const WsRpcGroup = RpcGroup.make(
+  WsActionsListRpc,
+  WsActionsJobsRpc,
+  WsActionsJobLogRpc,
+  WsActionsReleaseRpc,
+  WsActionsAccessRpc,
+  WsActionsControlRpc,
+  WsActionsTestsRpc,
   WsIssuesListRpc,
   WsIssuesDetailRpc,
   WsIssuesCommentsRpc,
@@ -2888,6 +2972,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsRoutingIdentityRpc,
   WsPullRequestsStackRpc,
   WsPullRequestsLinkedThreadsRpc,
+  WsPullRequestsThreadListRpc,
   WsPullRequestsDetailRpc,
   WsPullRequestsPreviewRpc,
   WsPullRequestsChecksRpc,

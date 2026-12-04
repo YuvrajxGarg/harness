@@ -440,6 +440,35 @@ it.effect("lists GitHub Enterprise PRs for a stored unknown repository after hos
   }),
 );
 
+it.effect("lists each workspace repository once, over projects and folders", () =>
+  Effect.gen(function* () {
+    const github = SourceControlProviderKind.make("github");
+    const web = { title: "web", repository: "acme/web" };
+    const folder = project({
+      id: "folder",
+      title: "docs",
+      workspaceRoot: "/repos/docs",
+      repository: "acme/docs",
+    }).repositoryIdentity!;
+    const service = yield* makeService({
+      projects: [
+        project({ id: "p1", workspaceRoot: "/a", ...web }),
+        project({ id: "p2", workspaceRoot: "/b", ...web }),
+        {
+          ...project({ id: "space", title: "Space", workspaceRoot: "/spaces/demo" }),
+          trackedFolders: [{ path: "/repos/docs", name: "docs" }],
+        },
+      ],
+      providers: [fakePullRequestProvider(github, {})],
+      resolveRepositoryIdentity: (cwd) => Effect.succeed(cwd === "/repos/docs" ? folder : null),
+    });
+    assert.deepStrictEqual(
+      (yield* service.workspaceRepositories).map(({ repository }) => repository),
+      ["acme/web", "acme/docs"],
+    );
+  }),
+);
+
 it.effect("reads and acts on a Space's folder repositories from their own checkouts", () =>
   Effect.gen(function* () {
     const provider = SourceControlProviderKind.make("github");
@@ -506,6 +535,91 @@ it.effect("reads and acts on a Space's folder repositories from their own checko
       [["team/web", 42]],
     );
     assert.deepStrictEqual((yield* service.list({ projectId, state: "open" })).entries, []);
+  }),
+);
+
+it.effect("lists a Space's added folders in the workspace listing, each repository once", () =>
+  Effect.gen(function* () {
+    const identityOf = (repository: string) =>
+      project({ id: "x", title: "x", workspaceRoot: "/x", repository }).repositoryIdentity!;
+    const statsRead: Array<string> = [];
+    const service = yield* makeService({
+      projects: [
+        {
+          ...project({ id: "space", title: "Space", workspaceRoot: "/spaces/demo" }),
+          repositoryIdentity: null,
+          trackedFolders: [
+            { path: "/repos/web", name: "web" },
+            { path: "/repos/api", name: "api" },
+            { path: "/repos/found", name: "found", discovered: true },
+          ],
+        },
+        project({ id: "own", title: "own", workspaceRoot: "/own/web", repository: "team/web" }),
+      ],
+      providers: [
+        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          listChangeRequests: () =>
+            Effect.succeed({
+              items: [changeRequest(42, "2026-07-05T00:00:00Z")],
+              truncated: false,
+              continues: false,
+            }),
+          listChangeRequestStats: ({ changeRequests }) => {
+            statsRead.push(...changeRequests.map(({ repository }) => repository));
+            return Effect.succeed(
+              changeRequests.map((stat) => ({ ...stat, additions: 1, deletions: 2 })),
+            );
+          },
+        }),
+      ],
+      resolveRepositoryIdentity: (cwd) =>
+        Effect.succeed(
+          cwd === "/repos/web"
+            ? identityOf("team/web")
+            : cwd === "/repos/api"
+              ? identityOf("team/api")
+              : cwd === "/repos/found"
+                ? identityOf("team/found")
+                : null,
+        ),
+    });
+    const { entries } = yield* service.list({ state: "open", withSpaceFolders: true });
+    assert.deepStrictEqual(
+      entries.map(({ projectId, repository }) => [projectId, repository]).toSorted(),
+      [
+        ["own", "team/web"],
+        ["space", "team/api"],
+      ],
+    );
+    const { stats } = yield* service.listStats({
+      refs: entries.map(({ projectId, host, repository, number }) => ({
+        projectId,
+        host,
+        repository,
+        number,
+      })),
+    });
+    assert.deepStrictEqual(statsRead.toSorted(), ["team/api", "team/web"]);
+    assert.strictEqual(stats.length, 2);
+
+    // Seen from the Space alone, the shared repository is the Space's.
+    const scoped = yield* service.list({
+      projectId: "space" as ProjectId,
+      state: "open",
+      withSpaceFolders: true,
+    });
+    const scopedStats = yield* service.listStats({
+      refs: scoped.entries.map(({ projectId, host, repository, number }) => ({
+        projectId,
+        host,
+        repository,
+        number,
+      })),
+    });
+    assert.deepStrictEqual(scopedStats.stats.map(({ repository }) => repository).toSorted(), [
+      "team/api",
+      "team/web",
+    ]);
   }),
 );
 

@@ -403,6 +403,47 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     assert.equal(options.extraArgs?.["thinking-display"], "summarized");
   });
 
+  it("runs Claude's Explore agent on the orchestrator search model, read-only", () => {
+    const bare = ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "search-thread",
+      resume: false,
+      cwd: "/workspace",
+    });
+    assert.isUndefined(bare.agents);
+    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "search-thread",
+      resume: false,
+      cwd: "/workspace",
+      modelCatalog: BUNDLED_CLAUDE_MODEL_CATALOG,
+      searchModel: {
+        instanceId: CLAUDE_TEST_MODEL_SELECTION.instanceId,
+        model: "claude-haiku-5-5",
+        options: [{ id: "effort", value: "low" }],
+      },
+    });
+    // A model the instance no longer lists keeps Claude's built-in Explore instead of failing.
+    for (const modelCatalog of [BUNDLED_CLAUDE_MODEL_CATALOG, undefined]) {
+      const gone = ClaudeAdapterV2.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "search-thread",
+        resume: false,
+        cwd: "/workspace",
+        ...(modelCatalog === undefined ? {} : { modelCatalog }),
+        searchModel: {
+          instanceId: CLAUDE_TEST_MODEL_SELECTION.instanceId,
+          model: modelCatalog === undefined ? "claude-haiku-5-5" : "claude-retired-1",
+        },
+      });
+      assert.isUndefined(gone.agents);
+    }
+    const explore = options.agents?.["Explore"];
+    assert.equal(explore?.model, "claude-haiku-5-5");
+    assert.equal(explore?.effort, "low");
+    assert.includeMembers([...(explore?.disallowedTools ?? [])], ["Edit", "Write"]);
+  });
+
   it.each([
     ["--permission-mode acceptEdits", "acceptEdits"],
     ["--dangerously-skip-permissions", "bypassPermissions"],
@@ -1314,6 +1355,33 @@ describe("ClaudeAdapterV2 approval presentation", () => {
   });
 });
 
+describe("ClaudeAdapterV2 long approval reasons", () => {
+  // Processor time, so a busy machine does not matter. Quadratic time is far over the limit.
+  it("cleans and cuts one in time that grows with its length", () => {
+    const start = process.threadCpuUsage();
+    const presentation = ClaudeAdapterV2.claudeApprovalPresentation({
+      permissionMode: "default",
+      prompt: "Run make?",
+      callbackOptions: { decisionReason: `Read this ${"\u001b]".repeat(100_000)}` },
+    });
+    const used = process.threadCpuUsage(start);
+    assert.isBelow(used.user + used.system, 5_000_000);
+    assert.equal(presentation.reason?.length, 16_000);
+  });
+
+  it("leaves one out that repeats the prompt", () => {
+    const prompt = "x".repeat(20_000);
+    assert.deepEqual(
+      ClaudeAdapterV2.claudeApprovalPresentation({
+        permissionMode: "default",
+        prompt,
+        callbackOptions: { decisionReason: prompt },
+      }),
+      {},
+    );
+  });
+});
+
 describe("ClaudeAdapterV2 session permissions", () => {
   // regression: #15892 an explicit user refusal must stay user_reject, not a tool failure
   it("keeps explicit user refusals classified as user_reject", () => {
@@ -1537,6 +1605,7 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
         approval?.turnItem.type === "approval_request" ? approval.turnItem.prompt : undefined,
         command.command,
       );
+      assert.deepInclude(approval?.turnItem, { promptIsComplete: true });
 
       yield* runtime.respondToRuntimeRequest({
         requestId: event!.runtimeRequest.id,
@@ -1666,6 +1735,10 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
           ? approval.turnItem.prompt
           : undefined,
         `mcp__acme__query: {"query":"${"x".repeat(386)}...`,
+      );
+      assert.notProperty(
+        approval?.type === "turn_item.updated" ? approval.turnItem : undefined,
+        "promptIsComplete",
       );
 
       const request = events.find((event) => event.type === "runtime_request.updated");
@@ -2486,12 +2559,15 @@ describe("ClaudeAdapterV2 resume compaction", () => {
           reason:
             "Claude Code can't be sure it read this command the way the shell will, so it can't rule out a dangerous removal. Read the command, and don't go ahead if you can't tell what it does.",
         },
+        // The warning stays found past the length that is shown.
+        { askRule: false, reason: `${"\u001b]".repeat(100_000)} dangerous removal` },
       ].entries()) {
         const safetyRequest = yield* runtime.events.pipe(
           Stream.filter((event) => event.type === "runtime_request.updated"),
           Stream.runHead,
           Effect.forkScoped,
         );
+        const cpuStart = process.threadCpuUsage();
         const safetySignal = yield* Effect.abortSignal;
         const safetyDecision = yield* Effect.promise(() =>
           canUseTool!(
@@ -2523,11 +2599,15 @@ describe("ClaudeAdapterV2 resume compaction", () => {
             Effect.map((event) => ({ type: "approval", event }) as const),
           ),
         );
+        // Processor time, so a busy machine does not matter. Quadratic time is far over the limit.
+        const cpuUsed = process.threadCpuUsage(cpuStart);
+        assert.isBelow(cpuUsed.user + cpuUsed.system, 5_000_000);
         assert.equal(safety.type, askRule ? "approval" : "decision");
         if (safety.type === "decision") {
           assert.equal(safety.result?.behavior, "deny");
           if (safety.result?.behavior === "deny") {
-            assert.include(safety.result.message, reason);
+            assert.include(safety.result.message, reason.slice(0, 16_000));
+            assert.isBelow(safety.result.message.length, 17_000);
             assert.notInclude(safety.result.message, "\u001b[");
           }
         } else if (

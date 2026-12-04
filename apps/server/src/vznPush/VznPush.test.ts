@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import { finishAlertAllowed, pushAlertFor, threadPushMessage } from "./VznPush.ts";
@@ -20,21 +20,25 @@ describe("pushAlertFor", () => {
 });
 
 describe("threadPushMessage", () => {
-  it("links to the thread on the host", () => {
-    expect(
-      threadPushMessage({
-        environmentId: "env-1" as EnvironmentId,
-        threadId: "thread:a b" as ThreadId,
-        threadTitle: "Fix login",
-        projectTitle: "web",
-        phase: "waiting_for_approval",
-      }),
-    ).toEqual({
-      title: "Fix login",
-      body: "Needs your approval · web",
-      url: "/env-1/thread%3Aa%20b",
+  const alert = (phase: "waiting_for_approval" | "waiting_for_input" | "completed" | "failed") =>
+    threadPushMessage({
+      environmentId: "env-1" as EnvironmentId,
+      threadId: "thread:a b" as ThreadId,
+      phase,
+      request:
+        phase === "waiting_for_approval"
+          ? { threadId: "thread:child" as ThreadId, requestId: "req 1" as RuntimeRequestId }
+          : null,
+    });
+
+  it("opens the request on the host and shows no details on a locked screen", () => {
+    expect(alert("waiting_for_approval")).toEqual({
+      title: "Your crew needs your OK",
+      body: "Unlock to see what and answer.",
+      url: "/env-1/thread%3Aa%20b?request=req+1&requestThread=thread%3Achild",
       tag: "thread:thread:a b",
     });
+    expect(alert("completed").url).toBe("/env-1/thread%3Aa%20b");
   });
 });
 

@@ -244,6 +244,15 @@ function codexCommandApprovalPrompt(
   );
 }
 
+/** Text sent to a running program, and a request with no command of its own, are not shown whole. */
+function codexCommandPromptIsComplete(
+  input: Pick<CodexSchema.CommandExecutionRequestApprovalParams, "command" | "kind">,
+): boolean {
+  return (
+    (input.kind === undefined || input.kind === "command") && (input.command ?? "").trim() !== ""
+  );
+}
+
 function codexFileSystemPathLabel(
   path: CodexSchema.PermissionsRequestApprovalParams__FileSystemPath,
 ): string {
@@ -5068,6 +5077,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           readonly nativeRequestId: string;
           readonly requestKind: ProviderRequestKind;
           readonly prompt?: string | null;
+          readonly promptIsComplete?: boolean;
           readonly reason?: string | null | undefined;
           readonly appName?: string;
           readonly pushHooks?: ProviderApprovalPushHooks | undefined;
@@ -5154,6 +5164,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             ...(input.prompt === null || input.prompt === undefined
               ? {}
               : { prompt: input.prompt }),
+            ...(input.promptIsComplete ? { promptIsComplete: true as const } : {}),
             ...(reason === undefined ? {} : { reason }),
             ...(input.appName === undefined ? {} : { appName: input.appName }),
             ...(input.pushHooks === undefined ? {} : { pushHooks: input.pushHooks }),
@@ -6366,6 +6377,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               nativeRequestId,
               requestKind: "command",
               prompt: codexCommandApprovalPrompt(payload) ?? null,
+              promptIsComplete: codexCommandPromptIsComplete(payload),
               reason: payload.reason,
             });
             const decision = yield* Deferred.make<ProviderApprovalDecision, never>();

@@ -2,6 +2,11 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
 import type {
+  ActionsJob,
+  ActionsJobLogResult,
+  ActionsRunControl,
+  ActionsRelease,
+  ActionsRun,
   PullRequestStackMembership,
   PullRequestAction,
   PullRequestStackHead,
@@ -351,7 +356,101 @@ export interface ProviderRepositoryRef {
   readonly host: string;
 }
 
+export interface ProviderQuota {
+  readonly limit: number;
+  readonly remaining: number;
+  readonly resetAt: number;
+}
+
+export interface ProviderWorkflowRun extends Pick<
+  ActionsRun,
+  | "id"
+  | "attempt"
+  | "number"
+  | "workflowId"
+  | "workflow"
+  | "title"
+  | "event"
+  | "branch"
+  | "headSha"
+  | "status"
+  | "url"
+  | "createdAt"
+  | "startedAt"
+  | "completedAt"
+> {
+  /** Those whose head is the commit this run ran on. */
+  readonly pullRequests: ReadonlyArray<number>;
+}
+
+/** CI runs and releases of a repository. Only `control` changes anything on the host. */
+export interface ProviderWorkflowRuns {
+  /** Names every account reads may be made as, without calling the host. */
+  readonly identity: (
+    input: ProviderRepositoryRef,
+  ) => Effect.Effect<string, PullRequestProviderError>;
+  /** The newest runs, newest first. */
+  readonly list: (input: ProviderRepositoryRef) => Effect.Effect<
+    {
+      readonly runs: ReadonlyArray<ProviderWorkflowRun>;
+      readonly quota: ProviderQuota | null;
+    },
+    PullRequestProviderError
+  >;
+  /** Every workflow's runs of one commit, newest first. */
+  readonly listOfCommit: (input: ProviderRepositoryRef & { readonly sha: string }) => Effect.Effect<
+    {
+      readonly runs: ReadonlyArray<ProviderWorkflowRun>;
+      readonly quota: ProviderQuota | null;
+    },
+    PullRequestProviderError
+  >;
+  /** The newest releases, with the drafts the account may see. */
+  readonly releases: (input: ProviderRepositoryRef) => Effect.Effect<
+    {
+      readonly releases: ReadonlyArray<ActionsRelease>;
+      readonly quota: ProviderQuota | null;
+    },
+    PullRequestProviderError
+  >;
+  readonly jobs: (
+    input: ProviderRepositoryRef & { readonly runId: number; readonly attempt: number },
+  ) => Effect.Effect<
+    {
+      readonly jobs: ReadonlyArray<ActionsJob>;
+      readonly truncated: boolean;
+      readonly quota: ProviderQuota | null;
+    },
+    PullRequestProviderError
+  >;
+  /** Asks the host whether the log may still be read, even for one read before. */
+  readonly jobLog: (
+    input: ProviderRepositoryRef & { readonly jobId: number },
+  ) => Effect.Effect<ActionsJobLogResult, PullRequestProviderError>;
+  /** Whether the account may rerun and cancel runs. Reads only. */
+  readonly access?: (input: ProviderRepositoryRef) => Effect.Effect<
+    {
+      readonly canControlRuns: boolean;
+      readonly quota: ProviderQuota | null;
+    },
+    PullRequestProviderError
+  >;
+  /**
+   * The one write here: reruns or cancels a run, only when it is still the attempt the person saw
+   * and in a state the control fits. Never retried.
+   */
+  readonly control?: (
+    input: ProviderRepositoryRef & {
+      readonly runId: number;
+      readonly attempt: number;
+      readonly control: ActionsRunControl;
+    },
+  ) => Effect.Effect<void, PullRequestProviderError>;
+}
+
 export interface PullRequestProviderApi {
+  readonly workflowRuns?: ProviderWorkflowRuns;
+
   readonly withVerifiedCredential?: <A, E, R>(
     /** `repository` lets a host pick the credential that can reach it. */
     input: { readonly cwd: string; readonly host: string; readonly repository?: string },

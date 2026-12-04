@@ -37,6 +37,7 @@ const KNOWN_KEYS = [
   "name",
   "description",
   "model",
+  "effort",
   "color",
   "tools",
   "permissionMode",
@@ -107,6 +108,7 @@ export function parseClaudeAgentFile(
     return value ? value : undefined;
   };
   const model = optional("model");
+  const effort = optional("effort");
   const color = optional("color");
   const tools = optional("tools");
   const permissionMode = optional("permissionMode");
@@ -122,6 +124,7 @@ export function parseClaudeAgentFile(
     description: text(frontmatter.description)?.trim() ?? "",
     prompt: body.replace(/^\r?\n/, "").trimEnd(),
     ...(model ? { model } : {}),
+    ...(effort ? { effort } : {}),
     ...(color ? { color } : {}),
     ...(tools ? { tools } : {}),
     ...(permissionMode ? { permissionMode } : {}),
@@ -617,7 +620,6 @@ function projectNotesInstructions(notes: {
   readonly goal: string;
   readonly autoMemory: boolean;
   readonly confirmMemory: boolean;
-  readonly threadModel: string;
   readonly memoryPath: string;
 }): string {
   return [
@@ -634,9 +636,6 @@ function projectNotesInstructions(notes: {
           ? "When a decision, preference or lasting fact comes up that a later thread would otherwise have to ask the user again, call memory_suggest with it as one short line. The user saves it with one click, so do not write that file yourself unless they ask. Suggest only real decisions, at most a few per turn, nothing already in memory, and never secrets."
           : "When you learn something a later thread would otherwise have to ask the user again, such as a decision, a preference or where something lives, append it to that file as one short line. Keep it under 4 KB, and do not save secrets.",
     ].join("\n"),
-    notes.threadModel.trim() === ""
-      ? null
-      : `Threads you start with delegate_task in this project run on ${notes.threadModel.trim()}: pass target {"model": "${notes.threadModel.trim()}"} unless the user names another model.`,
   ]
     .filter((part): part is string => part !== null)
     .join("\n\n");

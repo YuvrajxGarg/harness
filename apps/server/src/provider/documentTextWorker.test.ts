@@ -44,3 +44,24 @@ it.each([
     await NodeFSP.rm(folder, { recursive: true, force: true });
   }
 });
+
+// Processor time, so a busy machine does not matter. Quadratic time is far over the limit.
+it.each([
+  ["stream", { output_type: "stream", text: "\u001b]".repeat(100_000) }],
+  ["traceback", { output_type: "error", traceback: ["\u001b]".repeat(100_000)] }],
+])("cleans a huge %s in time that grows with its length", async (_name, output) => {
+  const folder = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-notebook-long-"));
+  try {
+    const path = NodePath.join(folder, "output.ipynb");
+    await NodeFSP.writeFile(
+      path,
+      JSON.stringify({ cells: [{ cell_type: "code", source: "run()", outputs: [output] }] }),
+    );
+    const start = process.threadCpuUsage();
+    await extractDocumentText(path, ".ipynb");
+    const used = process.threadCpuUsage(start);
+    expect(used.user + used.system).toBeLessThan(5_000_000);
+  } finally {
+    await NodeFSP.rm(folder, { recursive: true, force: true });
+  }
+});

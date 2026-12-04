@@ -57,6 +57,8 @@ export interface ThreadPendingApproval {
   readonly requestKind: ProviderRequestKind;
   readonly createdAt: string;
   readonly detail?: string;
+  /** `detail` is everything the request will do. Without it, `detail` may be a summary. */
+  readonly detailIsComplete?: true;
   readonly reason?: string;
   readonly fullAccessOverride?: ProviderApprovalFullAccessOverride;
   readonly appName?: string;
@@ -65,6 +67,21 @@ export interface ThreadPendingApproval {
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
   readonly responseCapability: "live" | "not_resumable";
   readonly supportsFeedback?: boolean;
+}
+
+export type ClosedRequestOutcome = "approved" | "denied" | "answered" | "expired" | "gone";
+
+/** How a request that was once shown ended, or null while it is still pending. */
+export function closedRequestOutcome(
+  requests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
+  requestId: string,
+): ClosedRequestOutcome | null {
+  const request = requests.find((candidate) => candidate.id === requestId);
+  if (request === undefined) return "gone";
+  if (request.status === "pending") return null;
+  if (request.status === "expired" || request.status === "cancelled") return "expired";
+  if (request.kind === "user_input" || request.decision === undefined) return "answered";
+  return request.decision === "decline" || request.decision === "cancel" ? "denied" : "approved";
 }
 
 export interface ApprovalTextPart {
@@ -531,6 +548,9 @@ export function derivePendingThreadRequests(
       requestKind: request.kind,
       createdAt: DateTime.formatIso(request.createdAt),
       ...(item?.type === "approval_request" && item.prompt ? { detail: item.prompt } : {}),
+      ...(item?.type === "approval_request" && item.prompt && item.promptIsComplete
+        ? { detailIsComplete: true as const }
+        : {}),
       ...(item?.type === "approval_request" && item.reason ? { reason: item.reason } : {}),
       ...(item?.type === "approval_request" && item.fullAccessOverride
         ? { fullAccessOverride: item.fullAccessOverride }

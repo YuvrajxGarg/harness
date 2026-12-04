@@ -156,6 +156,12 @@ function GroupCard({ entry }: { readonly entry: MessageGroup }) {
             cards={[mention.card]}
             indexes={[mention.cardIndex]}
             sourceId={mention.messageId}
+            release={{
+              history: group.mentions.flatMap(({ card }) =>
+                card.type === "release" ? [card] : [],
+              ),
+              at: mention.at,
+            }}
           />
         </div>
       ) : null;

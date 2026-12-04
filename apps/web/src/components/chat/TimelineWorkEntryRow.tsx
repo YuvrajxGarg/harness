@@ -76,6 +76,7 @@ import {
   failedToolIconClassName,
   toolIconAcceptsTint,
   ToolActivityIconView,
+  type WorkEntryIconName,
 } from "./TimelineToolActivityIcon";
 import {
   workToneIcon,
@@ -86,6 +87,8 @@ import {
   thoughtPreviewMarkdown,
 } from "./TimelineWorkEntryRow.logic";
 import { actionCardFor } from "@t3tools/shared/actionCards";
+import { ActivityPixel } from "../vzn/pixel/PixelIcon";
+import { toolActivity, toolIsMoving } from "../vzn/pixel/pixelToolActivity";
 import { VznSpaceUpdateCard } from "../vzn/VznSpaceUpdateCard";
 import { VznActionCardRow } from "../vzn/VznActionCard";
 import { ChoiceCard } from "./ChoiceCard";
@@ -232,6 +235,36 @@ export function ReasoningTraceContent({ entries }: { entries: ReadonlyArray<Time
         />
       ))}
     </WorkLogDetails>
+  );
+}
+
+/** Mounted only for a running entry, so settled rows never follow the run's activity. */
+function RunningEntryIcon({
+  workEntry,
+  iconName,
+}: {
+  workEntry: TimelineWorkEntry;
+  iconName: WorkEntryIconName;
+}) {
+  const { awaitingUser, isWorking, latestRunId } = use(TimelineRowActivityCtx);
+  const icon = (
+    <ToolActivityIconView
+      icon={undefined}
+      fallbackName={iconName}
+      className="block size-4 shrink-0 stroke-2"
+      muted
+    />
+  );
+  if (!isWorking || workEntry.runId !== latestRunId) return icon;
+  return (
+    <ActivityPixel
+      activity={toolActivity(workEntry)}
+      seed={workEntry.id}
+      moving={!awaitingUser && toolIsMoving(workEntry)}
+      className="text-sm"
+    >
+      {icon}
+    </ActivityPixel>
   );
 }
 
@@ -637,12 +670,19 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           role={showFailedIndicator ? "img" : undefined}
           aria-label={showFailedIndicator ? gt("Tool call failed") : undefined}
         >
-          <ToolActivityIconView
-            icon={entryToolIcon}
-            fallbackName={entryIconName}
-            className="block size-4 shrink-0 stroke-2"
-            muted
-          />
+          {workEntry.toolLifecycleStatus === "inProgress" &&
+          entryToolIcon === undefined &&
+          !showWarningIndicator &&
+          !showFailedIndicator ? (
+            <RunningEntryIcon workEntry={workEntry} iconName={entryIconName} />
+          ) : (
+            <ToolActivityIconView
+              icon={entryToolIcon}
+              fallbackName={entryIconName}
+              className="block size-4 shrink-0 stroke-2"
+              muted
+            />
+          )}
         </span>
       }
       label={

@@ -1,8 +1,10 @@
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
+import { configDefaults } from "vite-plus/test/config";
 import * as NodeURL from "node:url";
 import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestTasks } from "./scripts/lib/cached-tests.ts";
+import { vznTestReporters } from "./scripts/lib/vzn-test-reporter.ts";
 
 const TEST_EXCLUDE = [
   "**/.repos/**",
@@ -126,6 +128,8 @@ export default defineConfig({
     allowOnly: !process.env.CI,
     // Flaky tests are fixed, not retried.
     retry: 0,
+    // Inside a VZN thread, VZN also shows each test as it finishes.
+    reporters: vznTestReporters(configDefaults.reporters),
     fakeTimers: {
       toFake: [
         "setTimeout",

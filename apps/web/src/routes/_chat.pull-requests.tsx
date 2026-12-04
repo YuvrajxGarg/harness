@@ -73,6 +73,9 @@ export const Route = createFileRoute("/_chat/pull-requests")({
     raw.review === "none"
       ? { review: raw.review }
       : {}),
+    ...(raw.made === "all" || raw.made === "open" || raw.made === "closed" || raw.made === "merged"
+      ? { made: raw.made }
+      : {}),
     ...(raw.checks === "passing" || raw.checks === "failing" ? { checks: raw.checks } : {}),
     author:
       typeof raw.author === "string" ? sliceSearchText(raw.author.trim()) || undefined : undefined,

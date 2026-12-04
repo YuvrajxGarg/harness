@@ -1228,6 +1228,13 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       staleTimeMs: 0,
       refreshTrigger: ({ environmentId }) => linkedThreadsRefreshes(environmentId),
     }),
+    // No refresh trigger: each read asks the host about a page of pull requests, so only opening
+    // the list or asking for a refresh sends one. Not persisted: rows hold for the account in use.
+    threadList: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:pull-requests:thread-list",
+      tag: WS_METHODS.pullRequestsThreadList,
+      staleTimeMs: 60_000,
+    }),
     // For callers that open a thread from the answer: a persisted one reads as final before
     // the connection is known, and a kept one can predate the thread.
     linkedThreadsUncached: createEnvironmentRpcQueryAtomFamily(runtime, {

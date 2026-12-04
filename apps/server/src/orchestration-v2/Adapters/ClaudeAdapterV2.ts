@@ -1,4 +1,5 @@
 import * as DocumentText from "../../provider/DocumentText.ts";
+import { stripTerminalSequences } from "@t3tools/shared/stripTerminalSequences";
 import {
   compactDynamicToolOutput,
   mcpToolResultOutput,
@@ -79,7 +80,6 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk/sdk-tools";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the SDK takes a Node ChildProcess for the CLI.
 import * as NodeChildProcess from "node:child_process";
-import * as NodeUtil from "node:util";
 import { parseCliArgs } from "@t3tools/shared/cliArgs";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
@@ -229,6 +229,7 @@ import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryCl
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CLAUDE_DEFAULT_COMPACT_WINDOW,
   claudeCompactWindow,
@@ -253,6 +254,7 @@ import {
   resolveClaudeCatalogContextWindowTokens,
   type ClaudeModelCatalog,
   getClaudeCatalogModelCapabilities,
+  resolveClaudeCatalogModel,
   resolveClaudeModelSlug,
   resolveClaudeReportedModelSlug,
   scopeClaudeModelCatalog,
@@ -2753,6 +2755,26 @@ function claudeRuntimeInstructionSections(
 
 type ClaudeQueryOptionsInput = Parameters<typeof makeClaudeQueryOptions>[0];
 
+// Claude Code's built-in Explore runs on the opus alias for subscribers; an agent of the same name
+// replaces it, so code search can run on a smaller model.
+function claudeSearchAgent(
+  selection: ModelSelection,
+  catalog: ClaudeModelCatalog | undefined,
+): NonNullable<ClaudeQueryOptions["agents"]>[string] {
+  const compiled = compileClaudeModelSelection(selection, catalog);
+  return {
+    description:
+      "Fast read-only agent for exploring codebases: find files by pattern, search code for keywords, and answer questions about how the code works. Say how thorough to be: quick, medium or very thorough.",
+    prompt:
+      "You search a codebase and report what you find. You are read-only: never create, edit, move or delete files, and run only commands that read, such as ls, git log or git show. Search broadly first, then read the parts that matter. Answer with file paths and line numbers, as briefly as the question allows.",
+    disallowedTools: ["Agent", "Edit", "Write", "NotebookEdit"],
+    model: compiled.apiModelId,
+    ...(compiled.effort === undefined
+      ? {}
+      : { effort: compiled.effort as NonNullable<ClaudeQueryOptions["effort"]> }),
+  };
+}
+
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
   readonly modelCatalog?: ClaudeModelCatalog;
@@ -2793,6 +2815,8 @@ export function makeClaudeQueryOptions(input: {
   readonly crewAgents?: ReadonlyArray<CrewMember>;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
+  /** Settings > Orchestrator mode's search model, which then runs the Explore agent. */
+  readonly searchModel?: ModelSelection;
 }): ClaudeAgentSdkQueryOptions {
   const compiledSelection = compileClaudeModelSelection(input.modelSelection, input.modelCatalog);
   const crewGuard = crewHandoffGuardHooks(input.crewAgents ?? [], {
@@ -2958,6 +2982,12 @@ export function makeClaudeQueryOptions(input: {
       ? {}
       : { plugins: pluginDirectories.map((path) => ({ type: "local" as const, path })) }),
     ...(Object.keys(extraArgs).length === 0 ? {} : { extraArgs }),
+    // A search model this instance no longer lists would fail every search: keep the built-in.
+    ...(input.searchModel === undefined ||
+    input.modelCatalog === undefined ||
+    resolveClaudeCatalogModel(input.modelCatalog, input.searchModel.model) === undefined
+      ? {}
+      : { agents: { Explore: claudeSearchAgent(input.searchModel, input.modelCatalog) } }),
   };
   const additionalDirectories = [
     ...(input.cwd === null ? [] : [input.cwd]),
@@ -4870,6 +4900,26 @@ function withoutTrailingHighSurrogate(text: string): string {
   return last >= 0xd800 && last <= 0xdbff ? text.slice(0, -1) : text;
 }
 
+// Inputs that change how a shell command is reported or waited for, not what it does.
+const CLAUDE_BASH_HARMLESS_INPUTS = new Set([
+  "command",
+  "description",
+  "timeout",
+  "run_in_background",
+]);
+
+/** Whether the command alone says everything the request will do. */
+function claudePromptIsComplete(toolName: string, input: ClaudeNativeToolInput): boolean {
+  const command = inputRecordValue(input, "command");
+  return (
+    toolName === "Bash" &&
+    typeof command === "string" &&
+    command.trim() !== "" &&
+    input.type === "record" &&
+    Object.keys(input.value).every((key) => CLAUDE_BASH_HARMLESS_INPUTS.has(key))
+  );
+}
+
 function summarizeClaudeToolRequest(toolName: string, input: ClaudeNativeToolInput): string {
   const command = firstStringInputField(input, ["command", "cmd", "script"]);
   if (command !== undefined) {
@@ -5104,6 +5154,9 @@ const CLAUDE_NO_STANDING_GRANT_OPTIONS = [
   { decision: "accept", label: "Approve" },
 ] satisfies ReadonlyArray<ProviderApprovalOption>;
 
+/** Hooks and the command under review can write the reason, at any length. */
+const MAX_APPROVAL_REASON_CHARS = 16_000;
+
 export function claudeApprovalPresentation(input: {
   readonly permissionMode: PermissionMode;
   readonly prompt: string;
@@ -5117,9 +5170,7 @@ export function claudeApprovalPresentation(input: {
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
 } {
   // The reason can carry terminal escapes from the CLI's own prompt renderer.
-  const reason = NodeUtil.stripVTControlCharacters(
-    input.callbackOptions.decisionReason ?? "",
-  ).trim();
+  const reason = stripTerminalSequences(input.callbackOptions.decisionReason ?? "").trim();
   // Bypass auto-allows everything it can, so any ask that still reaches the
   // callback is one bypass refused. The SDK drops the CLI's decision_reason_type,
   // leaving the matched ask rule as the only way to tell the two causes apart.
@@ -5130,7 +5181,9 @@ export function claudeApprovalPresentation(input: {
         ? "provider_check"
         : "ask_rule";
   return {
-    ...(reason === "" || reason === input.prompt ? {} : { reason }),
+    ...(reason === "" || reason === input.prompt
+      ? {}
+      : { reason: reason.slice(0, MAX_APPROVAL_REASON_CHARS) }),
     ...(fullAccessOverride === undefined ? {} : { fullAccessOverride }),
     ...(input.callbackOptions.suppressAlwaysAllowRule === true
       ? { options: CLAUDE_NO_STANDING_GRANT_OPTIONS }
@@ -10198,6 +10251,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           readonly parentNodeId?: OrchestrationV2ExecutionNode["id"];
           readonly requestKind: OrchestrationV2RuntimeRequest["kind"];
           readonly prompt?: string;
+          readonly promptIsComplete?: boolean;
           readonly appName?: string;
           readonly pushHooks?: ProviderApprovalPushHooks | undefined;
           readonly options?: ReadonlyArray<ProviderApprovalOption>;
@@ -10292,6 +10346,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   requestId,
                   requestKind: input.requestKind as ProviderRequestKind,
                   ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+                  ...(input.promptIsComplete ? { promptIsComplete: true as const } : {}),
                   ...(input.appName === undefined ? {} : { appName: input.appName }),
                   ...(input.pushHooks === undefined ? {} : { pushHooks: input.pushHooks }),
                   ...(input.options === undefined ? {} : { options: input.options }),
@@ -14023,9 +14078,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
 
           const activePermissionMode =
             (yield* Ref.get(queryContext))?.permissionMode ?? context.queryPolicy.permissionMode;
-          const safetyReason = NodeUtil.stripVTControlCharacters(
-            callbackOptions.decisionReason ?? "",
-          ).trim();
+          // Cleaned whole: a cut could hide the removal warning from the check below.
+          const safetyReason = stripTerminalSequences(callbackOptions.decisionReason ?? "").trim();
           // The SDK omits the CLI's dangerousRemoval discriminator, so match its removal warnings.
           if (
             toolName === "Bash" &&
@@ -14038,7 +14092,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           ) {
             return {
               behavior: "deny",
-              message: `Claude Code's removal safety check denied this command; the user did not reject it. The command did not run. Do not bypass the check by splitting the removal, putting it in a script, or using another tool or shell. If the warning below supplies a safe rewrite, use it and let the same check evaluate it. Otherwise continue the rest of the task without the removal and tell the user what you needed to delete and why. Warning: ${safetyReason}`,
+              message: `Claude Code's removal safety check denied this command; the user did not reject it. The command did not run. Do not bypass the check by splitting the removal, putting it in a script, or using another tool or shell. If the warning below supplies a safe rewrite, use it and let the same check evaluate it. Otherwise continue the rest of the task without the removal and tell the user what you needed to delete and why. Warning: ${safetyReason.slice(0, MAX_APPROVAL_REASON_CHARS)}`,
               toolUseID: callbackOptions.toolUseID,
             } satisfies PermissionResult;
           }
@@ -14058,6 +14112,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             nativeRequestId,
             requestKind,
             prompt,
+            promptIsComplete: claudePromptIsComplete(toolName, nativeToolInput),
             presentation: claudeApprovalPresentation({
               permissionMode: context.queryPolicy.permissionMode,
               prompt,
@@ -14766,6 +14821,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ? computerUseServerConfig(yield* HostProcess.ExecutablePath)
               : undefined;
           const lean = loadsLean(adapterOptions.settings, turnInput.appThread);
+          const searchModel = Option.isSome(serverSettings)
+            ? yield* serverSettings.value.getSettings.pipe(
+                Effect.map(
+                  (settings) =>
+                    resolveProjectSettings(settings, turnInput.appThread.projectId).settings
+                      .orchestratorSearchModel,
+                ),
+                Effect.orElseSucceed(() => null),
+              )
+            : null;
           const queryOptionsInput: ClaudeQueryOptionsInput = {
             agentFeedback: turnInput.agentFeedback ?? "off",
             modelSelection: turnInput.modelSelection,
@@ -14827,6 +14892,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ...(agentAppendText === "" ? {} : { appendSystemPromptFileText: agentAppendText }),
             ...(crew.length === 0 ? {} : { crewAgents: crew.map(({ name }) => ({ name })) }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
+            ...(searchModel?.instanceId === adapterOptions.instanceId ? { searchModel } : {}),
           };
           const queryOptions = makeClaudeQueryOptions(queryOptionsInput);
           const runtimeSections = claudeRuntimeInstructionSections(queryOptionsInput);

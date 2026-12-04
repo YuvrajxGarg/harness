@@ -38,6 +38,7 @@ A turn's diff shows only that turn's own edits, commits, and conflict fixes—ex
 ## Create, review, and merge pull requests
 
 - **Create**: Commit, push, and open PRs from a thread's Git actions. Configure AI-generated commit/PR writing style in **Settings → Source control & issues → Commits & pull requests** (**Repository conventions** or **Custom instructions**).
+- **Find**: On web and desktop, choose **Made in VZN** on the Pull requests page to list every pull request your threads made or linked, open or merged, with its threads. **From projects** lists your projects' repositories and the folders you added to Spaces.
 - **Review**: Open **Pull requests** to inspect diffs, comments, checks, commits, and request reviewers. Draft line comments stay local until submitted. If new commits are pushed while you review, click **Load new commits** before merging or submitting.
 - **Saved views**: Save and update filter/sort setups under **Views → Save current view** (stored per device).
 - **Mark files viewed**: Check off files in the **Code** tab to collapse them (reopens as **Changed** on new pushes). Syncs natively with GitHub; stored on your VZN server for other hosts.
@@ -75,6 +76,12 @@ The Pull requests page displays stack layer positions and navigation:
 
 - **Merge stack**: Merges the selected PR and every open layer below it together, respecting branch rules and merge queues.
 - **Rebase stack**: Updates remote branches bottom-to-top without modifying your local checkout (may rewrite history and restart checks).
+
+## Actions
+
+On web and desktop, open **Actions** from the pull requests button at the bottom of the sidebar to see the GitHub Actions runs of your projects. Filter by repository, branch, status, or thread. A run shows its jobs on one time line, with the failed step and the end of its log first. VZN names a thread only when one of its linked pull requests has the run's exact commit. The page is read-only. It updates while it is open and a run is active; otherwise use **Refresh**.
+
+A run that builds a release shows its Mac and Windows builds side by side. A release card in chat follows its commit's own checks on main, its builds, and whether GitHub has published it, when the agent gives the commit and its repositories are in your projects. A build made on a computer has no steps on GitHub, so the card shows only what the agent reports and says so.
 
 ## Issues
 

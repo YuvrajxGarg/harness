@@ -7,6 +7,10 @@
       "types": "./src/appPromptEnvelope.ts",
       "import": "./src/appPromptEnvelope.ts"
     },
+    "./testEvents": {
+      "types": "./src/testEvents.ts",
+      "import": "./src/testEvents.ts"
+    },
     "./png": {
       "types": "./src/png.ts",
       "import": "./src/png.ts"
@@ -74,6 +78,10 @@
     "./advertisedEndpoint": {
       "types": "./src/advertisedEndpoint.ts",
       "import": "./src/advertisedEndpoint.ts"
+    },
+    "./approvalRevision": {
+      "types": "./src/approvalRevision.ts",
+      "import": "./src/approvalRevision.ts"
     },
     "./agentAwareness": {
       "types": "./src/agentAwareness.ts",
@@ -166,6 +174,10 @@
     "./toolActivity": {
       "types": "./src/toolActivity.ts",
       "import": "./src/toolActivity.ts"
+    },
+    "./stripTerminalSequences": {
+      "types": "./src/stripTerminalSequences.ts",
+      "import": "./src/stripTerminalSequences.ts"
     },
     "./terminalOutput": {
       "types": "./src/terminalOutput.ts",

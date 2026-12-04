@@ -156,6 +156,6 @@ Read the matching doc before changing code in that area; code review enforces th
 - Inferred types over annotations. `any` is the enemy.
 - Default to no comment. Write one only for a constraint, external quirk, or invariant the code can't show (1–4 lines max; `t3code/no-low-value-comments` enforces this).
 - React effects are only for synchronizing with external systems. Derive in render and act in handlers; any remaining effect states its reason via `// oxlint-disable-next-line t3code/no-unreasoned-state-sync -- <why>`.
-- No continuously repainting animations; they peg the GPU on high-refresh displays.
+- No continuously repainting animations; they peg the GPU on high-refresh displays. One narrow exception, decided by the user: the pixel icons of an agent step (`components/vzn/pixel`) may move only while that step is live and on screen, at 8 frames a second or less. Nothing moves and no clock runs for finished rows, off-screen rows, a hidden window, a chat waiting for the user, or reduced motion.
 - Security matters, but do not over-index on dev-mode or maintainer-only features. Read [SECURITY.md](SECURITY.md) before auditing or triaging reports.
 - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
