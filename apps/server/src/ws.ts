@@ -5,6 +5,7 @@ import {
   VznPluginsError,
   AuthSettingsWriteScope,
 } from "@t3tools/contracts";
+import { lidClosedPreview } from "@t3tools/shared/lidClosedPreview";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
@@ -40,6 +41,7 @@ import {
   AuthAccessStreamError,
   type AuthAccessStreamEvent,
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
   type AuthEnvironmentScope,
@@ -1536,6 +1538,22 @@ export const layerWsRpc = (
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const agentGuards = yield* AgentGuards.AgentGuards;
       const hostControl = yield* HostControl.HostControl;
+      // Until the lid-closed work ships, its calls refuse everyone unless the preview is on.
+      const lidClosed = yield* lidClosedPreview;
+      const lidClosedRefusal = (requiredScope: AuthEnvironmentScope) =>
+        new EnvironmentAuthorizationError({
+          message: "This version of VZN does not offer lid-closed controls yet.",
+          requiredScope,
+        });
+      const ifLidClosed = <A, E, R>(
+        requiredScope: AuthEnvironmentScope,
+        effect: Effect.Effect<A, E, R>,
+      ): Effect.Effect<A, E | EnvironmentAuthorizationError, R> =>
+        lidClosed ? effect : Effect.fail(lidClosedRefusal(requiredScope));
+      const ifLidClosedStream = <A, E, R>(
+        stream: Stream.Stream<A, E, R>,
+      ): Stream.Stream<A, E | EnvironmentAuthorizationError, R> =>
+        lidClosed ? stream : Stream.fail(lidClosedRefusal(AuthOrchestrationReadScope));
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -2499,27 +2517,33 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
         // A change can land between the snapshot and the subscription; the next one carries all.
         [WS_METHODS.agentGuardsSubscribe]: (_input) =>
-          Stream.unwrap(
-            Effect.map(agentGuards.snapshot, (snapshot) =>
-              rpcInitialItems([snapshot]).pipe(Stream.concat(agentGuards.changes)),
+          ifLidClosedStream(
+            Stream.unwrap(
+              Effect.map(agentGuards.snapshot, (snapshot) =>
+                rpcInitialItems([snapshot]).pipe(Stream.concat(agentGuards.changes)),
+              ),
             ),
           ),
-        [WS_METHODS.agentGuardsPause]: (input) => agentGuards.pause(input),
-        [WS_METHODS.agentGuardsResume]: (input) => agentGuards.resume(input),
-        [WS_METHODS.hostControlSubscribe]: (_input) => hostControl.changes,
-        [WS_METHODS.hostControlStayAwake]: (input) => hostControl.stayAwake(input),
+        [WS_METHODS.agentGuardsPause]: (input) =>
+          ifLidClosed(AuthOrchestrationOperateScope, agentGuards.pause(input)),
+        [WS_METHODS.agentGuardsResume]: (input) =>
+          ifLidClosed(AuthOrchestrationOperateScope, agentGuards.resume(input)),
+        [WS_METHODS.hostControlSubscribe]: (_input) => ifLidClosedStream(hostControl.changes),
+        [WS_METHODS.hostControlStayAwake]: (input) =>
+          ifLidClosed(AuthOrchestrationOperateScope, hostControl.stayAwake(input)),
         [WS_METHODS.hostControlSetKeepAwake]: (input) =>
           // A paired phone or browser can hold the same scope; only this computer's own app may
           // flip the master switch.
           currentSession.subject === HostControl.THIS_COMPUTER_SUBJECT
-            ? hostControl.setKeepAwake(input)
+            ? ifLidClosed(AuthSettingsWriteScope, hostControl.setKeepAwake(input))
             : Effect.fail(
                 new EnvironmentAuthorizationError({
                   message: "Only the VZN app on this computer can change this.",
                   requiredScope: AuthSettingsWriteScope,
                 }),
               ),
-        [WS_METHODS.hostControlSleepNow]: (_input) => hostControl.sleepNow,
+        [WS_METHODS.hostControlSleepNow]: (_input) =>
+          ifLidClosed(AuthOrchestrationOperateScope, hostControl.sleepNow),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),

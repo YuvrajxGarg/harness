@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   phase: "connected",
   mayOperate: true,
   calls: [] as Array<readonly [string, unknown]>,
+  preview: true,
 }));
 
 vi.mock("../../../state/hostControl", () => ({
@@ -53,6 +54,8 @@ vi.mock("../../../state/environments", () => ({
 vi.mock("../../../state/workEnvironment", () => ({ useWorkEnvironmentId: () => "env" }));
 vi.mock("../../../state/entities", () => ({
   useProjects: () => [{ environmentId: "env", id: "shop", title: "Shop app" }],
+  useServerConfigs: () =>
+    new Map([["env", { environment: { capabilities: { lidClosedPreview: state.preview } } }]]),
   useVisibleThreadShells: () => state.threads,
 }));
 vi.mock("../useAgentWorkspace", () => ({ useVznAgents: () => ({ agents: [] }) }));
@@ -120,6 +123,7 @@ const setup = async () => {
   state.phase = "connected";
   state.mayOperate = true;
   state.calls = [];
+  state.preview = true;
 };
 
 const home = () => <PhoneHome onNewChat={() => {}} />;
@@ -198,4 +202,17 @@ it("shows no computer card for a server that does not report it", async () => {
   await expect.element(screen.getByText("Fix the sign-in retry")).toBeVisible();
   expect(screen.getByRole("region", { name: "This computer" }).query()).toBeNull();
   expect(screen.getByRole("button", { name: /^Pause/ }).query()).toBeNull();
+});
+
+it("asks for and shows nothing while the lid-closed preview is off", async () => {
+  await setup();
+  // The data is there to show, but the server has not switched the preview on.
+  state.preview = false;
+  await using screen = await render(home());
+  await expect.element(screen.getByText("Fix the sign-in retry")).toBeVisible();
+  expect(screen.getByRole("region", { name: "This computer" }).query()).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /^(Pause|Resume|Stay awake|Sleep)/ }).query(),
+  ).toBeNull();
+  expect(screen.getByText("Paused by you").query()).toBeNull();
 });

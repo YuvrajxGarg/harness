@@ -7,6 +7,7 @@ import {
   type HostStayAwakeInput,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { lidClosedPreview } from "@t3tools/shared/lidClosedPreview";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -276,6 +277,13 @@ export const layer = Layer.effect(
   HostControl,
   Effect.gen(function* () {
     const { service, followGuards } = yield* make;
+    if (!(yield* lidClosedPreview)) {
+      // Keep-awake follows its setting alone, whatever a preview run saved on this computer.
+      return HostControl.of({
+        ...service,
+        holds: Stream.concat(Stream.succeed({ enabled: true, manual: false }), Stream.never),
+      });
+    }
     yield* forkParked(followGuards);
     return service;
   }),

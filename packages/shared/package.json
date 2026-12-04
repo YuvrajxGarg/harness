@@ -463,6 +463,10 @@
       "types": "./src/FeatureFlags.ts",
       "import": "./src/FeatureFlags.ts"
     },
+    "./lidClosedPreview": {
+      "types": "./src/lidClosedPreview.ts",
+      "import": "./src/lidClosedPreview.ts"
+    },
     "./HostProcess": {
       "types": "./src/HostProcess.ts",
       "import": "./src/HostProcess.ts"

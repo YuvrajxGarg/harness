@@ -7,6 +7,7 @@ import {
 import { useGT } from "gt-react";
 import { useState } from "react";
 
+import { useServerConfigs } from "../../../state/entities";
 import { useEnvironment } from "../../../state/environments";
 import {
   agentGuardsLive,
@@ -23,15 +24,21 @@ import { useAtomCommand } from "../../../state/use-atom-command";
 
 /**
  * The computer's status and the controls a phone or the menu bar offers on it. `status` stays
- * null on a server without these calls, so callers show nothing there.
+ * null unless the server says the lid-closed preview is on, so callers show nothing without it.
  */
 export function useHostControls(environmentId: EnvironmentId | null) {
   const gt = useGT();
+  const configs = useServerConfigs();
+  const watched =
+    environmentId !== null &&
+    configs.get(environmentId)?.environment.capabilities.lidClosedPreview === true
+      ? environmentId
+      : null;
   const status = useEnvironmentQuery(
-    environmentId === null ? null : hostControlLive({ environmentId, input: {} }),
+    watched === null ? null : hostControlLive({ environmentId: watched, input: {} }),
   ).data;
   const guards = useEnvironmentQuery(
-    environmentId === null ? null : agentGuardsLive({ environmentId, input: {} }),
+    watched === null ? null : agentGuardsLive({ environmentId: watched, input: {} }),
   ).data;
   const environment = useEnvironment(environmentId);
   const connected = environment?.connection.phase === "connected";

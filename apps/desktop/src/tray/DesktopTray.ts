@@ -7,6 +7,7 @@ import type {
   DesktopTrayThread,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { lidClosedPreview } from "@t3tools/shared/lidClosedPreview";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -355,9 +356,9 @@ export const installDesktopTray = Effect.fn("desktop.tray.install")(function* ()
     return Electron.Menu.buildFromTemplate(template);
   };
 
-  // On a Mac a click opens the popover. Elsewhere it shows or hides the window.
+  // A click shows or hides the window. In the lid-closed preview, a Mac click opens the popover.
   const popover =
-    platform === "darwin"
+    platform === "darwin" && (yield* lidClosedPreview)
       ? makeMenuBarPopover({
           createWindow: (options) =>
             runSync(electronWindow.create(options, { auxiliary: true }).pipe(Effect.orDie)),

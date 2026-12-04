@@ -9,6 +9,7 @@ import {
   type AgentPauseResult,
   type ThreadId,
 } from "@t3tools/contracts";
+import { lidClosedPreview } from "@t3tools/shared/lidClosedPreview";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -484,12 +485,15 @@ export const layer = Layer.effect(
   AgentGuards,
   Effect.gen(function* () {
     const guards = yield* make;
-    yield* forkParked(
-      guards.check.pipe(
-        Effect.catchCause((cause) => Effect.logWarning("agent guard check failed", { cause })),
-        Effect.repeat(Schedule.spaced(CHECK_EVERY)),
-      ),
-    );
+    // Only a check or a person's call pauses anyone or writes the log; `ws.ts` refuses the calls.
+    if (yield* lidClosedPreview) {
+      yield* forkParked(
+        guards.check.pipe(
+          Effect.catchCause((cause) => Effect.logWarning("agent guard check failed", { cause })),
+          Effect.repeat(Schedule.spaced(CHECK_EVERY)),
+        ),
+      );
+    }
     return guards;
   }),
 );
