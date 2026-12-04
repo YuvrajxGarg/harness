@@ -81,6 +81,8 @@ The Pull requests page displays stack layer positions and navigation:
 
 On web and desktop, open **Actions** from the pull requests button at the bottom of the sidebar to see the GitHub Actions runs of your projects. Filter by repository, branch, status, or thread. A run shows its jobs on one time line, with the failed step and the end of its log first. VZN names a thread only when one of its linked pull requests has the run's exact commit. The page is read-only. It updates while it is open and a run is active; otherwise use **Refresh**.
 
+A run that builds a release shows its Mac and Windows builds side by side. A release card in chat follows its commit's own checks on main, its builds, and whether GitHub has published it, when the agent gives the commit and its repositories are in your projects. A build made on a computer has no steps on GitHub, so the card shows only what the agent reports and says so.
+
 ## Issues
 
 Open **Issues** from the sidebar utility row or **Open issues** in the command palette to browse, filter, search, save views, comment, edit, and transition issues across GitHub, GitLab, Azure DevOps, Forgejo, and Linear.

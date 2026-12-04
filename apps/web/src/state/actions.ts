@@ -1,6 +1,11 @@
 import { createActionsEnvironmentAtoms } from "@t3tools/client-runtime/state/actions";
 import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
-import type { ActionsListResult, ActionsRunRef, EnvironmentId } from "@t3tools/contracts";
+import type {
+  ActionsListResult,
+  ActionsReleaseInput,
+  ActionsRunRef,
+  EnvironmentId,
+} from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -72,6 +77,17 @@ export const useActionsJobs = (target: ActionsRunTarget | null) =>
 export function useActionsJobsOf(targets: ReadonlyArray<ActionsRunTarget>) {
   return useAtomValue(jobsOfAtom(JSON.stringify(targets)));
 }
+
+export interface ActionsReleaseTarget {
+  readonly environmentId: EnvironmentId;
+  readonly input: ActionsReleaseInput;
+}
+
+export const useActionsRelease = (target: ActionsReleaseTarget | null) =>
+  useEnvironmentQuery(target === null ? null : actionsEnvironment.release(target));
+
+export const refreshActionsRelease = (target: ActionsReleaseTarget) =>
+  appAtomRegistry.refresh(actionsEnvironment.release(target));
 
 export const refreshActionsJobs = (target: ActionsRunTarget) =>
   appAtomRegistry.refresh(actionsEnvironment.jobs(target));

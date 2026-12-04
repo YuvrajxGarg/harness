@@ -159,7 +159,7 @@ export const runTarget = (run: PageRun): ActionsRunTarget => ({
   },
 });
 
-export const isLive = (run: PageRun, now: number) =>
+export const isLive = (run: Pick<ActionsRun, "status" | "startedAt">, now: number) =>
   isUnfinished(run.status) && now - Date.parse(run.startedAt) < STUCK_AFTER_MS;
 
 /** The runs whose jobs are read again and again: the open one and a few others. */

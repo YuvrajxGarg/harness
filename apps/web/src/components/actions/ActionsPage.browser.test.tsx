@@ -337,6 +337,28 @@ describe("reading again", () => {
     expect(state.jobReads).toHaveLength(3);
   });
 
+  it("shows a release run's builds side by side, and none for another run", async () => {
+    setup();
+    const jobs = jobsOf(
+      job({ id: 1, name: "Build mac-arm64" }),
+      job({ id: 2, name: "Build win-x64", status: "failed" }),
+      job({ id: 3, name: "Windows tests", status: "failed" }),
+    );
+    for (const [event, columns] of [
+      ["workflow_dispatch", ["mac:built", "windows:failed"]],
+      ["pull_request", []],
+    ] as const) {
+      state.answers = [answer([run({ event, status: "failed" })])];
+      state.jobs = new Map([[1, jobs]]);
+      await using _screen = await show();
+      expect(
+        [...document.querySelectorAll<HTMLElement>("[data-build-column]")].map(
+          ({ dataset }) => `${dataset.buildColumn}:${dataset.buildState}`,
+        ),
+      ).toEqual(columns);
+    }
+  });
+
   it("reads nothing while no run is live", async () => {
     setup();
     using _timers = fakeTimers({ now: NOW });

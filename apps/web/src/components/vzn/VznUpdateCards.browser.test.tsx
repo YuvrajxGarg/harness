@@ -320,8 +320,9 @@ it("shows a task without a pull request and a release's steps", async () => {
   const text = document.body.textContent ?? "";
   expect(text).toContain('Agent said: "Writing the parser"');
   expect(text).toContain("Steps reported by the agent");
-  expect(text).toContain("Checks live from #84");
-  expect(text).toContain("Passing");
+  // The pull request passed; that says nothing about main's checks on the release commit.
+  expect(text).toContain("Reported done");
+  expect(text).not.toContain("Passing");
 });
 
 it.each([
