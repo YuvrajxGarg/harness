@@ -1,9 +1,14 @@
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import {
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import { providerInstanceEntriesFor } from "../../providerInstances";
-import { recommendedOrchestratorMode } from "./orchestratorMode.logic";
+import { availableModelSelection, recommendedOrchestratorMode } from "./orchestratorMode.logic";
 
 const effort = {
   optionDescriptors: [
@@ -91,5 +96,29 @@ describe("recommendedOrchestratorMode", () => {
     );
     expect(patch?.orchestratorCoordinatorModel?.model).toBe("claude-opus-5-5");
     expect(patch?.orchestratorImplementationModel).toBeNull();
+  });
+});
+
+describe("availableModelSelection", () => {
+  it("drops a pick whose model or agent is gone, or whose agent is off for the project", () => {
+    const claude = ProviderInstanceId.make("claudeAgent");
+    const listed = entries([provider("claudeAgent", ["claude-opus-5-5"])]);
+    const pick = { instanceId: claude, model: "claude-opus-5-5" };
+    expect(availableModelSelection(pick, listed)).toEqual(pick);
+    expect(availableModelSelection(null, listed)).toBeNull();
+    expect(availableModelSelection({ ...pick, model: "claude-retired-1" }, listed)).toBeNull();
+    expect(availableModelSelection(pick, entries([provider("codex", ["gpt-5.6"])]))).toBeNull();
+    const projectId = ProjectId.make("project:off");
+    const off = providerInstanceEntriesFor(
+      [provider("claudeAgent", ["claude-opus-5-5"])],
+      {
+        ...DEFAULT_UNIFIED_SETTINGS,
+        projectSettingsOverrides: {
+          [projectId]: { providerInstances: { [claude]: { enabled: false } } },
+        },
+      },
+      projectId,
+    );
+    expect(availableModelSelection(pick, off)).toBeNull();
   });
 });

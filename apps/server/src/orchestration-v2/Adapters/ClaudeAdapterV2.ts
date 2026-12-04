@@ -254,6 +254,7 @@ import {
   resolveClaudeCatalogContextWindowTokens,
   type ClaudeModelCatalog,
   getClaudeCatalogModelCapabilities,
+  resolveClaudeCatalogModel,
   resolveClaudeModelSlug,
   resolveClaudeReportedModelSlug,
   scopeClaudeModelCatalog,
@@ -2981,7 +2982,10 @@ export function makeClaudeQueryOptions(input: {
       ? {}
       : { plugins: pluginDirectories.map((path) => ({ type: "local" as const, path })) }),
     ...(Object.keys(extraArgs).length === 0 ? {} : { extraArgs }),
-    ...(input.searchModel === undefined
+    // A search model this instance no longer lists would fail every search: keep the built-in.
+    ...(input.searchModel === undefined ||
+    input.modelCatalog === undefined ||
+    resolveClaudeCatalogModel(input.modelCatalog, input.searchModel.model) === undefined
       ? {}
       : { agents: { Explore: claudeSearchAgent(input.searchModel, input.modelCatalog) } }),
   };

@@ -416,12 +416,28 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
       nativeThreadId: "search-thread",
       resume: false,
       cwd: "/workspace",
+      modelCatalog: BUNDLED_CLAUDE_MODEL_CATALOG,
       searchModel: {
         instanceId: CLAUDE_TEST_MODEL_SELECTION.instanceId,
         model: "claude-haiku-5-5",
         options: [{ id: "effort", value: "low" }],
       },
     });
+    // A model the instance no longer lists keeps Claude's built-in Explore instead of failing.
+    for (const modelCatalog of [BUNDLED_CLAUDE_MODEL_CATALOG, undefined]) {
+      const gone = ClaudeAdapterV2.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "search-thread",
+        resume: false,
+        cwd: "/workspace",
+        ...(modelCatalog === undefined ? {} : { modelCatalog }),
+        searchModel: {
+          instanceId: CLAUDE_TEST_MODEL_SELECTION.instanceId,
+          model: modelCatalog === undefined ? "claude-haiku-5-5" : "claude-retired-1",
+        },
+      });
+      assert.isUndefined(gone.agents);
+    }
     const explore = options.agents?.["Explore"];
     assert.equal(explore?.model, "claude-haiku-5-5");
     assert.equal(explore?.effort, "low");

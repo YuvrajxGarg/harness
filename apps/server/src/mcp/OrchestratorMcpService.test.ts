@@ -5880,6 +5880,12 @@ describe("OrchestratorMcpService provider resolution", () => {
           `${claudeHome}/agents/scout.md`,
           "---\nname: scout\ndescription: Helps.\nmodel: small\neffort: low\n---\n\nHelp.\n",
         );
+        yield* fileSystem.writeFileString(
+          `${claudeHome}/agents/planner.md`,
+          "---\nname: planner\ndescription: Plans.\neffort: low\n---\n\nPlan.\n",
+        );
+        // A provider the project turned off fails at dispatch, which the default must not reach.
+        const offInstanceId = ProviderInstanceId.make("codex-off");
         yield* Effect.acquireRelease(
           Effect.sync(() => swapClaudeConfigDir(claudeHome)),
           (previous) => Effect.sync(() => swapClaudeConfigDir(previous)),
@@ -5909,23 +5915,28 @@ describe("OrchestratorMcpService provider resolution", () => {
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             hasReceipt: () => Effect.succeed(false),
             assertProviderInstanceEnabled: () => Effect.void,
+            isProviderInstanceEnabledForProject: ({ instanceId }) =>
+              Effect.succeed(instanceId !== offInstanceId),
             getThreadRecords: (threadId) =>
               Effect.succeed(threadId === parentThreadId ? parentProjection([]) : childProjection),
             dispatch: (command) =>
-              Effect.sync(() => {
-                commands.push(command as never);
-                return {
-                  sequence: 1,
-                  storedEvents: [
-                    {
-                      event: {
-                        type: "subagent.updated",
-                        payload: { id: taskId, origin: "app_owned", childThreadId },
-                      },
-                    },
-                  ],
-                } as never;
-              }),
+              (command as { readonly modelSelection: { readonly instanceId: string } })
+                .modelSelection.instanceId === offInstanceId
+                ? Effect.fail("provider not enabled for this project" as never)
+                : Effect.sync(() => {
+                    commands.push(command as never);
+                    return {
+                      sequence: 1,
+                      storedEvents: [
+                        {
+                          event: {
+                            type: "subagent.updated",
+                            payload: { id: taskId, origin: "app_owned", childThreadId },
+                          },
+                        },
+                      ],
+                    } as never;
+                  }),
           }),
           layerTestWithCodex({
             orchestratorReviewModel: {
@@ -5934,6 +5945,10 @@ describe("OrchestratorMcpService provider resolution", () => {
               options: [{ id: "effort", value: "high" }],
             },
             orchestratorTestModel: { instanceId: codexInstanceId, model: "gone" },
+            orchestratorImplementationModel: { instanceId: offInstanceId, model: "gpt-5.4-mini" },
+            providerInstances: {
+              [offInstanceId]: { driver: ProviderDriverKind.make("codex"), enabled: true },
+            },
           }),
           providerRegistryLayer([
             {
@@ -5953,8 +5968,13 @@ describe("OrchestratorMcpService provider resolution", () => {
                 },
               ],
             },
+            providerSnapshot({
+              instanceId: offInstanceId,
+              driver: ProviderDriverKind.make("codex"),
+              model: "gpt-5.4-mini",
+            }),
           ]),
-          adapterRegistryLayer([codexInstanceId]),
+          adapterRegistryLayer([codexInstanceId, offInstanceId]),
           Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(RemoteDelegation.RemoteDelegation)({}),
@@ -5962,13 +5982,15 @@ describe("OrchestratorMcpService provider resolution", () => {
         );
         yield* Effect.gen(function* () {
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-          for (const [title, role, target] of [
+          for (const [index, [title, role, target]] of [
             ["Review it", "review", undefined],
             ["Review it", "review", { model: "gpt-5.4" }],
             ["Build it", "implementation", undefined],
             ["Test it", "test", undefined],
             ["[Scout] Review it", "review", undefined],
-          ] as const) {
+            ["Review it", "review", { options: { effort: "low" } }],
+            ["[Planner] Review it", "review", undefined],
+          ].entries()) {
             yield* service
               .delegateTask(scope, {
                 task: "Do it.",
@@ -5977,7 +5999,7 @@ describe("OrchestratorMcpService provider resolution", () => {
                 isolation: "shared",
                 ...(target === undefined ? {} : { target: yield* decodeTarget(target) }),
                 mode: "async",
-                clientRequestId: `${title}-${target?.model ?? "none"}`,
+                clientRequestId: `${title}-${index}`,
               })
               .pipe(Effect.ignore);
           }
@@ -5992,6 +6014,8 @@ describe("OrchestratorMcpService provider resolution", () => {
             ["gpt-5.4", undefined],
             ["gpt-5.4", undefined],
             ["gpt-5.4", undefined],
+            ["gpt-5.4-mini", "low"],
+            ["gpt-5.4-mini", "low"],
             ["gpt-5.4-mini", "low"],
           ],
         );
