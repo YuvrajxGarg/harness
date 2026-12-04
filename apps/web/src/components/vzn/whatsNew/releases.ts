@@ -1,6 +1,7 @@
 import {
   BellIcon,
   BlocksIcon,
+  BotIcon,
   BrainIcon,
   FileTextIcon,
   GitBranchIcon,
@@ -14,10 +15,12 @@ import {
   MonitorIcon,
   PanelLeftIcon,
   PinIcon,
+  PlayIcon,
   PlugIcon,
   PanelRightIcon,
   PanelRightOpenIcon,
   ReceiptIcon,
+  RotateCcwIcon,
   RocketIcon,
   ShieldCheckIcon,
   SmartphoneIcon,
@@ -62,6 +65,83 @@ export interface WhatsNewRelease {
  * versions sees every release they missed.
  */
 export const WHATS_NEW_RELEASES: ReadonlyArray<WhatsNewRelease> = [
+  {
+    version: "0.5.18",
+    steps: [
+      {
+        id: "pr-page-every-pr",
+        icon: GitBranchIcon,
+        title: msg("Every pull request on the PR page"),
+        body: msg(
+          "The pull requests page now lists every pull request VZN made, also in repositories inside a Space. A new Made in VZN view shows only those.",
+        ),
+      },
+      {
+        id: "actions-page",
+        icon: PlayIcon,
+        title: msg("See GitHub Actions in VZN"),
+        body: msg(
+          "A new Actions page shows the latest runs of your repositories, with each job on a time line. A failed step and the end of its log come first.",
+        ),
+      },
+      {
+        id: "actions-rerun-cancel",
+        icon: RotateCcwIcon,
+        title: msg("Rerun or cancel a run"),
+        body: msg(
+          "On the Actions page you can cancel a run, rerun all its jobs or rerun only the failed ones. VZN asks first and says if a release waits on that run.",
+        ),
+      },
+      {
+        id: "live-tests",
+        icon: ListChecksIcon,
+        title: msg("Watch tests run live"),
+        body: msg(
+          "When an agent runs tests, the Actions page and a chat card show each test as a dot that turns green or red. GitHub runs show how many tests passed.",
+        ),
+      },
+      {
+        id: "model-per-work",
+        icon: BrainIcon,
+        title: msg("A model and effort for each kind of work"),
+        body: msg(
+          "In Settings > Threads > Orchestrator mode, pick the model and effort for each kind of work, such as code search or reviews. If a choice can't be used, VZN falls back to the chat's own model.",
+        ),
+      },
+      {
+        id: "pixel-thinking",
+        icon: BotIcon,
+        title: msg("Small pictures while agents work"),
+        body: msg(
+          "While an agent works, a small pixel picture and a changing word show what it is doing. Turn it off in Settings > Appearance > Pixel animations.",
+        ),
+      },
+      {
+        id: "release-card-builds",
+        icon: RocketIcon,
+        title: msg("Builds on release cards"),
+        body: msg(
+          "Release cards now show the Mac and Windows builds and the checks of the release commit. They say Published or Draft only when GitHub does.",
+        ),
+      },
+      {
+        id: "safer-phone-approvals",
+        icon: SmartphoneIcon,
+        title: msg("Safer approvals on your phone"),
+        body: msg(
+          "The phone card shows the full request before you can approve, and alerts no longer show what the request is on a locked screen. After updating, turn phone alerts on once more.",
+        ),
+      },
+      {
+        id: "fewer-freezes",
+        icon: TimerIcon,
+        title: msg("Fewer freezes on long text"),
+        body: msg(
+          "Very long text from the terminal, the browser or an approval no longer slows VZN down.",
+        ),
+      },
+    ],
+  },
   {
     version: "0.5.17",
     steps: [
