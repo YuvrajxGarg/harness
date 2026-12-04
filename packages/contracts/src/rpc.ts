@@ -575,6 +575,7 @@ import {
   VznPushSubscribeInput,
 } from "./vznPush.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import { AgentGuardSnapshot, AgentPauseInput, AgentPauseResult } from "./agentGuards.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -768,6 +769,10 @@ export const WS_METHODS = {
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
   workflowsDeleteDefinition: "workflows.deleteDefinition",
+
+  agentGuardsSubscribe: "agentGuards.subscribe",
+  agentGuardsPause: "agentGuards.pause",
+  agentGuardsResume: "agentGuards.resume",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2758,6 +2763,25 @@ const WsWorkflowsDeleteDefinitionRpc = Rpc.make(WS_METHODS.workflowsDeleteDefini
   error: EnvironmentAuthorizationError,
 });
 
+const WsAgentGuardsSubscribeRpc = Rpc.make(WS_METHODS.agentGuardsSubscribe, {
+  payload: Schema.Struct({}),
+  success: AgentGuardSnapshot,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsAgentGuardsPauseRpc = Rpc.make(WS_METHODS.agentGuardsPause, {
+  payload: AgentPauseInput,
+  success: AgentPauseResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsAgentGuardsResumeRpc = Rpc.make(WS_METHODS.agentGuardsResume, {
+  payload: AgentPauseInput,
+  success: AgentPauseResult,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2951,6 +2975,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsGetDefinitionRpc,
   WsWorkflowsSaveDefinitionRpc,
   WsWorkflowsDeleteDefinitionRpc,
+  WsAgentGuardsSubscribeRpc,
+  WsAgentGuardsPauseRpc,
+  WsAgentGuardsResumeRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,

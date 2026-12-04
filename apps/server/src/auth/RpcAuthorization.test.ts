@@ -64,6 +64,18 @@ describe("RPC authorization scopes", () => {
     }
   });
 
+  it("lets a session that operates threads pause and resume agents, and any reader watch them", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.agentGuardsPause)).toBe(
+      AuthOrchestrationOperateScope,
+    );
+    expect(requiredScopeForRpcMethod(WS_METHODS.agentGuardsResume)).toBe(
+      AuthOrchestrationOperateScope,
+    );
+    expect(requiredScopeForRpcMethod(WS_METHODS.agentGuardsSubscribe)).toBe(
+      AuthOrchestrationReadScope,
+    );
+  });
+
   it("lets only a session that operates threads approve sending a feedback report", () => {
     // Guest links have no RPC session, and read-only sessions lack this scope.
     expect(requiredScopeForRpcMethod(WS_METHODS.agentFeedbackAnswerRequest)).toBe(
