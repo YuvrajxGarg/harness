@@ -71,9 +71,9 @@ export const WHATS_NEW_RELEASES: ReadonlyArray<WhatsNewRelease> = [
       {
         id: "pr-page-every-pr",
         icon: GitBranchIcon,
-        title: msg("Every pull request on the PR page"),
+        title: msg("More pull requests on the PR page"),
         body: msg(
-          "The pull requests page now lists every pull request VZN made, also in repositories inside a Space. A new Made in VZN view shows only those.",
+          "The pull requests page now lists the pull requests VZN threads made, also in repositories inside a Space. A new Made in VZN view shows only those.",
         ),
       },
       {
@@ -97,7 +97,7 @@ export const WHATS_NEW_RELEASES: ReadonlyArray<WhatsNewRelease> = [
         icon: ListChecksIcon,
         title: msg("Watch tests run live"),
         body: msg(
-          "When an agent runs tests, the Actions page and a chat card show each test as a dot that turns green or red. GitHub runs show how many tests passed.",
+          "In projects that use VZN's test reporter for Vitest (VZN's own repositories today), an agent's test run shows each test as a dot that turns green or red, on the Actions page and in a chat card. On a GitHub run, Read test counts shows how many tests passed.",
         ),
       },
       {
@@ -105,7 +105,7 @@ export const WHATS_NEW_RELEASES: ReadonlyArray<WhatsNewRelease> = [
         icon: BrainIcon,
         title: msg("A model and effort for each kind of work"),
         body: msg(
-          "In Settings > Threads > Orchestrator mode, pick the model and effort for each kind of work, such as code search or reviews. If a choice can't be used, VZN falls back to the chat's own model.",
+          "In Settings > Threads > Orchestrator mode, pick the model and effort for each kind of work, such as code search or reviews. If a choice can't be used, VZN uses the Space's or the chat's model instead.",
         ),
       },
       {
@@ -121,7 +121,7 @@ export const WHATS_NEW_RELEASES: ReadonlyArray<WhatsNewRelease> = [
         icon: RocketIcon,
         title: msg("Builds on release cards"),
         body: msg(
-          "Release cards now show the Mac and Windows builds and the checks of the release commit. They say Published or Draft only when GitHub does.",
+          "Release cards now show the Mac and Windows builds and the checks of the release commit. They show GitHub's live state when they can read it: Published turns green only when GitHub confirms it, and the card says which facts come from GitHub.",
         ),
       },
       {
