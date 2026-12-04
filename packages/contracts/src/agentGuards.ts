@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { ThreadId } from "./baseSchemas.ts";
+import { RunId, ThreadId } from "./baseSchemas.ts";
 import { BackgroundBooleanState, HostPowerThermalState } from "./background.ts";
 
 /** Why agents were paused: by a person, or by one of the host guards. */
@@ -47,6 +47,8 @@ export type AgentGuardInputs = typeof AgentGuardInputs.Type;
 
 export const AgentPausedThread = Schema.Struct({
   threadId: ThreadId,
+  /** The run VZN stopped; resume continues only this run, so a person's own Stop is kept. */
+  runId: RunId,
   reason: AgentPauseReason,
   pausedAt: Schema.DateTimeUtc,
 });

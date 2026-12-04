@@ -58,6 +58,8 @@ export class AgentGuards extends Context.Service<
 >()("t3/background/AgentGuards") {}
 
 const MAX_EVENTS = 300;
+/** Error text from the orchestrator can be long; the log keeps the start. */
+const MAX_DETAIL_LENGTH = 300;
 const CHECK_EVERY = Duration.seconds(15);
 const GUARD_REASONS: ReadonlyArray<GuardReason> = ["battery", "heat", "network"];
 
@@ -186,6 +188,19 @@ export const make = Effect.gen(function* () {
     threadId: ThreadId | null = null,
   ) {
     const at = yield* DateTime.now;
+    const text =
+      detail.length > MAX_DETAIL_LENGTH ? `${detail.slice(0, MAX_DETAIL_LENGTH - 1)}…` : detail;
+    const last = (yield* Ref.get(stateRef)).events.at(-1);
+    // A repeat of the newest entry adds nothing, and must not push real history out.
+    if (
+      last !== undefined &&
+      last.type === type &&
+      last.reason === reason &&
+      last.threadId === threadId &&
+      last.detail === text
+    ) {
+      return;
+    }
     yield* Ref.update(stateRef, (state) => ({
       ...state,
       nextEventId: state.nextEventId + 1,
@@ -197,46 +212,69 @@ export const make = Effect.gen(function* () {
           type,
           reason,
           threadId,
-          detail,
+          detail: text,
         },
       ].slice(-MAX_EVENTS),
     }));
-    yield* Effect.logInfo("agent guard", { type, reason, threadId, detail });
+    yield* Effect.logInfo("agent guard", { type, reason, threadId, detail: text });
   });
+
+  const forget = (threadId: ThreadId) =>
+    Ref.update(stateRef, (state) => {
+      const pausedThreads = new Map(state.pausedThreads);
+      pausedThreads.delete(threadId);
+      return { ...state, pausedThreads };
+    });
+
+  /** A listed thread that runs again was resumed by a person, in the app or by its own Resume. */
+  const forgetRunning = (activeIds: ReadonlyArray<ThreadId>) =>
+    Ref.update(stateRef, (state) => {
+      if (!activeIds.some((id) => state.pausedThreads.has(id))) return state;
+      const pausedThreads = new Map(state.pausedThreads);
+      for (const id of activeIds) pausedThreads.delete(id);
+      return { ...state, pausedThreads };
+    });
 
   const pauseOne = Effect.fn("AgentGuards.pauseOne")(function* (
     threadId: ThreadId,
     reason: AgentPauseReason,
     note: string,
+    /** Off for a person's one-thread pause, so a bad thread id cannot fill the log. */
+    logFailure = true,
   ) {
-    const already = (yield* Ref.get(stateRef)).pausedThreads.has(threadId);
-    if (already) return false;
-    const paused = yield* control
+    if ((yield* Ref.get(stateRef)).pausedThreads.has(threadId)) return false;
+    const runId = yield* control
       .pause(threadId, note)
       .pipe(
         Effect.catch((error) =>
-          record("pause-failed", reason, `Could not pause: ${error.message}`, threadId).pipe(
-            Effect.as(false),
-          ),
+          (logFailure
+            ? record("pause-failed", reason, `Could not pause: ${error.message}`, threadId)
+            : Effect.logWarning("agent pause failed", { threadId, error: error.message })
+          ).pipe(Effect.as(null)),
         ),
       );
-    if (!paused) return false;
+    if (runId === null) return false;
     const pausedAt = yield* DateTime.now;
     yield* Ref.update(stateRef, (state) => ({
       ...state,
-      pausedThreads: new Map(state.pausedThreads).set(threadId, { threadId, reason, pausedAt }),
+      pausedThreads: new Map(state.pausedThreads).set(threadId, {
+        threadId,
+        runId,
+        reason,
+        pausedAt,
+      }),
     }));
     yield* record("paused", reason, note, threadId);
     return true;
   });
 
   const resumeOne = Effect.fn("AgentGuards.resumeOne")(function* (
-    threadId: ThreadId,
-    reason: AgentPauseReason,
+    entry: AgentPausedThread,
     by: "user" | "guard",
   ) {
+    const { threadId, reason } = entry;
     const outcome = yield* control
-      .resume(threadId, by)
+      .resume(threadId, entry.runId, by)
       .pipe(
         Effect.catch((error) =>
           record("resume-failed", reason, `Could not resume: ${error.message}`, threadId).pipe(
@@ -245,27 +283,24 @@ export const make = Effect.gen(function* () {
         ),
       );
     // Whatever happened, VZN no longer holds it: a failed or impossible resume is the person's.
-    yield* Ref.update(stateRef, (state) => {
-      const pausedThreads = new Map(state.pausedThreads);
-      pausedThreads.delete(threadId);
-      return { ...state, pausedThreads };
-    });
-    if (outcome === "needs-you") {
-      yield* record(
-        "resume-needs-you",
-        reason,
-        "This agent cannot go on by itself. Open it and send a message.",
-        threadId,
-      );
-    } else if (outcome !== "failed") {
-      yield* record(
-        "resumed",
-        reason,
-        outcome === "queue-released" ? "Waiting messages released" : "Went on",
-        threadId,
-      );
+    yield* forget(threadId);
+    switch (outcome) {
+      case "needs-you":
+        yield* record(
+          "resume-needs-you",
+          reason,
+          "This agent cannot go on by itself. Open it and send a message.",
+          threadId,
+        );
+        return false;
+      case "resumed":
+        yield* record("resumed", reason, "Went on", threadId);
+        return true;
+      // A person stopped, resumed or finished it since; their choice stands.
+      case "skipped":
+      case "failed":
+        return false;
     }
-    return outcome === "resumed" || outcome === "queue-released";
   });
 
   const pauseAll = Effect.fn("AgentGuards.pauseAll")(function* (
@@ -283,6 +318,7 @@ export const make = Effect.gen(function* () {
         ),
       ),
     );
+    yield* forgetRunning(ids);
     const paused: ThreadId[] = [];
     for (const threadId of ids) {
       if (yield* pauseOne(threadId, reason, note)) paused.push(threadId);
@@ -297,7 +333,7 @@ export const make = Effect.gen(function* () {
     const targets = [...(yield* Ref.get(stateRef)).pausedThreads.values()].filter(matches);
     const resumed: ThreadId[] = [];
     for (const entry of targets) {
-      if (yield* resumeOne(entry.threadId, entry.reason, by)) resumed.push(entry.threadId);
+      if (yield* resumeOne(entry, by)) resumed.push(entry.threadId);
     }
     return resumed;
   });
@@ -356,15 +392,14 @@ export const make = Effect.gen(function* () {
 
   const check = lock.withPermits(1)(
     Effect.gen(function* () {
+      const activeIds = yield* control.activeThreadIds.pipe(
+        Effect.orElseSucceed((): ReadonlyArray<ThreadId> => []),
+      );
+      const listedBefore = (yield* Ref.get(stateRef)).pausedThreads.size;
+      yield* forgetRunning(activeIds);
       const before = yield* Ref.get(stateRef);
       const anyTripped = GUARD_REASONS.some((reason) => guardTripped(before.policy, reason));
-      const busy =
-        before.pausedThreads.size > 0 ||
-        anyTripped ||
-        (yield* control.activeThreadIds.pipe(
-          Effect.map((ids) => ids.length > 0),
-          Effect.orElseSucceed(() => false),
-        ));
+      const busy = before.pausedThreads.size > 0 || anyTripped || activeIds.length > 0;
       if (!busy) {
         // Nothing to guard: start the timers over when work comes back.
         // The nightly cap on heat resumes survives the reset.
@@ -389,7 +424,8 @@ export const make = Effect.gen(function* () {
       const changedInputs = (Object.keys(inputs) as Array<keyof AgentGuardInputs>).some(
         (key) => inputs[key] !== before.inputs[key],
       );
-      if (actions.length > 0 || changedInputs) yield* publish;
+      const forgotSome = before.pausedThreads.size !== listedBefore;
+      if (actions.length > 0 || changedInputs || forgotSome) yield* publish;
     }),
   );
 
@@ -399,7 +435,7 @@ export const make = Effect.gen(function* () {
         const threadIds =
           input.threadId === undefined
             ? yield* pauseAll("manual", REASON_LABEL.manual)
-            : (yield* pauseOne(input.threadId, "manual", REASON_LABEL.manual))
+            : (yield* pauseOne(input.threadId, "manual", REASON_LABEL.manual, false))
               ? [input.threadId]
               : [];
         if (input.threadId === undefined && threadIds.length === 0) {
@@ -424,10 +460,10 @@ export const make = Effect.gen(function* () {
           threadIds = yield* resumeWhere(() => true, "user");
           if (threadIds.length === 0) yield* record("resumed", "manual", "Resumed by you");
         } else {
+          // Only a thread VZN paused; the app's own Resume covers the rest.
           const entry = (yield* Ref.get(stateRef)).pausedThreads.get(input.threadId);
-          threadIds = (yield* resumeOne(input.threadId, entry?.reason ?? "manual", "user"))
-            ? [input.threadId]
-            : [];
+          threadIds =
+            entry !== undefined && (yield* resumeOne(entry, "user")) ? [entry.threadId] : [];
         }
         yield* publish;
         return { threadIds, snapshot: toSnapshot(yield* Ref.get(stateRef)) };
