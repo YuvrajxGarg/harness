@@ -301,3 +301,38 @@ export function decodeReleases(raw: string, webUrl: string) {
     }),
   );
 }
+
+const decodeRunRow = Schema.decodeUnknownResult(Schema.fromJsonString(RunRow));
+
+/** One run's attempt and state, read just before it is changed. */
+export function decodeRunState(raw: string) {
+  return Result.map(decodeRunRow(raw), (run) => ({
+    attempt: run.run_attempt ?? 1,
+    status: toActionsStatus(run.status, run.conclusion),
+  }));
+}
+
+const decodeRepositoryRow = Schema.decodeUnknownResult(
+  Schema.fromJsonString(
+    Schema.Struct({
+      permissions: Schema.optional(
+        Schema.NullOr(
+          Schema.Struct({
+            admin: Schema.optional(Schema.Boolean),
+            maintain: Schema.optional(Schema.Boolean),
+            push: Schema.optional(Schema.Boolean),
+          }),
+        ),
+      ),
+    }),
+  ),
+);
+
+/** Rerunning and cancelling a run needs write access; GitHub names that `push`. */
+export function decodeControlAccess(raw: string) {
+  return Result.map(decodeRepositoryRow(raw), ({ permissions }) =>
+    permissions == null
+      ? false
+      : permissions.push === true || permissions.maintain === true || permissions.admin === true,
+  );
+}

@@ -95,6 +95,8 @@ function makeRuns(over: Partial<ProviderWorkflowRuns> = {}) {
     releases: (input) => Effect.suspend(() => (calls.push("releases"), api.releases(input))),
     jobs: (input) => Effect.suspend(() => (calls.push("jobs"), api.jobs(input))),
     jobLog: (input) => Effect.suspend(() => (calls.push("log"), api.jobLog(input))),
+    ...(api.access === undefined ? {} : { access: api.access }),
+    ...(api.control === undefined ? {} : { control: api.control }),
   };
   return { api: counted, calls, switchAccount: (next: string) => (account = next) };
 }
@@ -391,6 +393,59 @@ describe("ActionsService", () => {
             match: { kind: "commit", number: 7 },
           },
         ]);
+      }),
+    );
+  });
+});
+
+describe("rerun and cancel", () => {
+  it.effect("asks for write access, and controls only workspace runs", () => {
+    const controls: Array<string> = [];
+    const runs = makeRuns({
+      access: () => Effect.succeed({ canControlRuns: true, quota: null }),
+      control: (input) =>
+        Effect.sync(() => {
+          controls.push(`${input.control} ${input.runId}/${input.attempt}`);
+        }),
+    });
+    return withService(
+      [repository("web", runs.api)],
+      Effect.gen(function* () {
+        const actions = yield* ActionsService.ActionsService;
+        expect(yield* actions.access({ host: "github.com", repository: "acme/web" })).toEqual({
+          canControlRuns: true,
+        });
+        yield* actions.control({ ...ref, control: "cancel" });
+        expect(controls).toEqual(["cancel 10/1"]);
+        const outside = yield* Effect.flip(
+          actions.control({ ...ref, repository: "acme/other", control: "rerun" }),
+        );
+        expect(outside.reason).toBe("no-access");
+        expect(controls).toHaveLength(1);
+      }),
+    );
+  });
+
+  it.effect("says no access where the host can't control runs, and passes a refusal on", () => {
+    const plain = makeRuns();
+    const refusing = makeRuns({
+      access: () => Effect.succeed({ canControlRuns: false, quota: null }),
+      control: () => Effect.fail(failure("forbidden")),
+    });
+    return withService(
+      [repository("web", plain.api), repository("app", refusing.api)],
+      Effect.gen(function* () {
+        const actions = yield* ActionsService.ActionsService;
+        expect(
+          (yield* actions.access({ host: "github.com", repository: "acme/web" })).canControlRuns,
+        ).toBe(false);
+        expect((yield* Effect.flip(actions.control({ ...ref, control: "rerun" }))).reason).toBe(
+          "failed",
+        );
+        const refused = yield* Effect.flip(
+          actions.control({ ...ref, repository: "acme/app", control: "rerun" }),
+        );
+        expect(refused.reason).toBe("no-access");
       }),
     );
   });

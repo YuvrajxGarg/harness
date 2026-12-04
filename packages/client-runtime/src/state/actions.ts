@@ -5,11 +5,14 @@ import * as Effect from "effect/Effect";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { request } from "../rpc/client.ts";
-import { createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
 
 const STALE_MS = 9_000;
 
-/** Reads of GitHub Actions. None polls by itself: the page that shows them decides when to. */
+/**
+ * Reads of GitHub Actions, and the one write: rerun or cancel. No read polls by itself: the page
+ * that shows them decides when to.
+ */
 export function createActionsEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
@@ -48,6 +51,16 @@ export function createActionsEnvironmentAtoms<R, E>(
       label: "environment-data:actions:release",
       tag: WS_METHODS.actionsRelease,
       staleTimeMs: STALE_MS,
+    }),
+    // Write access rarely changes, so it is asked once per repository while the page is open.
+    access: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:actions:access",
+      tag: WS_METHODS.actionsAccess,
+      staleTimeMs: 5 * 60_000,
+    }),
+    control: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:actions:control",
+      tag: WS_METHODS.actionsControl,
     }),
     jobLog: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:actions:job-log",

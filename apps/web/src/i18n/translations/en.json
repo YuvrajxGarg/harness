@@ -14919,5 +14919,52 @@
   "daad6f624544a7a5": "This phone is not allowed to answer requests.",
   "a854e0aaab0bd53c": "Show all of it to approve",
   "3e0926d00b2d9c2f": "OK",
-  "271e379c50c81d61": "This is only a summary. Open the chat to review all of it."
+  "271e379c50c81d61": "This is only a summary. Open the chat to review all of it.",
+  "f2a0bba047c52936": "Cancel run",
+  "9462e0c8d0dfe436": "Rerun failed jobs",
+  "d626e2f79a64275e": "Rerun all jobs",
+  "87e549fd1006cb6b": "GitHub is cancelling the run. It shows as Cancelled in a few seconds.",
+  "c7708747a5b39e61": "GitHub is starting the failed jobs again.",
+  "704a5686025c5e0f": "GitHub is starting every job again.",
+  "6449906313013675": "GitHub refused it. Check that you may write to this repository's Actions.",
+  "a149a904149ebb71": "{running} running and {waiting} waiting jobs of {where} stop. Jobs that ended keep their results.",
+  "264e6830fff2dfb9": "{count, plural, one {{count} failed or cancelled job of {where} runs again as attempt {attempt}: {names}.} other {{count} failed or cancelled jobs of {where} run again as attempt {attempt}: {names}.}}",
+  "cac5a0a22a477ea3": "{count, plural, one {{count} job of {where} runs again as attempt {attempt}.} other {All {count} jobs of {where} run again as attempt {attempt}.}}",
+  "28c9dd162825c117": "Cancel this run?",
+  "77ca74db669193d7": "Rerun the failed jobs?",
+  "3dbf108dba03e67d": "Rerun every job?",
+  "cfd3870dab1570a3": [
+    "Every running and waiting job of ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " stops."
+  ],
+  "a562773c9657591d": "The run stays Cancelled; its stopped jobs are not counted as failed.",
+  "c6dbf1b24e5dd4f4": [
+    "The failed and cancelled jobs of ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " run again as attempt",
+    " ",
+    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    "."
+  ],
+  "f2d95ce3660fb958": "GitHub also reruns the jobs that need them. Jobs that passed keep their results.",
+  "c18e344cd21d1743": [
+    "Every job of ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " runs again as attempt ",
+    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    "."
+  ],
+  "1dba31dd366fcedd": [
+    "The results of attempt ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " stay on GitHub."
+  ],
+  "e8055329991a16c3": "A release waits on this run: it builds the release apps. Cancelling stops those builds, and nothing is uploaded.",
+  "433a0457eb4fa166": "A release made from this commit waits on this run’s checks.",
+  "c192d895160db16c": "No release waits on this run.",
+  "424e0f292f70a477": "This run builds a release",
+  "04ca4dc19e5ecbea": "Running it again can build the apps again and upload new files to the release, over the ones there. A published release can change under the people who download it. Rerun it only if that is what you want.",
+  "c35a0b22c23b7d84": "I understand the release files can be built and uploaded again.",
+  "384ad17e065c87dd": "Keep it as it is"
 }

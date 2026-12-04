@@ -518,3 +518,104 @@ describe("asking GitHub", () => {
     }),
   );
 });
+
+describe("rerun and cancel", () => {
+  const writable = JSON.stringify({ permissions: { pull: true, push: true } });
+  const readOnly = JSON.stringify({ permissions: { pull: true, push: false } });
+  const runState = (over: Readonly<Record<string, unknown>> = {}) =>
+    JSON.stringify(runRow({ status: "completed", conclusion: "failure", ...over }));
+  const run = { ...repository, runId: 10, attempt: 2 };
+
+  it.effect("sees write access only where GitHub says push", () =>
+    Effect.gen(function* () {
+      const yes = yield* harness(() => ({ body: writable }));
+      expect((yield* yes.api.access!(repository)).canControlRuns).toBe(true);
+      expect(yes.requests.map(({ path, method }) => [path, method])).toEqual([
+        ["repos/acme/web", undefined],
+      ]);
+      const no = yield* harness(() => ({ body: readOnly }));
+      expect((yield* no.api.access!(repository)).canControlRuns).toBe(false);
+      const none = yield* harness(() => ({ body: "{}" }));
+      expect((yield* none.api.access!(repository)).canControlRuns).toBe(false);
+    }),
+  );
+
+  it.effect("asks as the user when the app sign-in may not write", () =>
+    Effect.gen(function* () {
+      const { api } = yield* harness(
+        () =>
+          Effect.gen(function* () {
+            const pinned = yield* GitHubRequestPolicy.PinnedGitHubCredential;
+            return {
+              body: pinned?.credentialFingerprint === "app" ? readOnly : writable,
+            };
+          }),
+        "app",
+      );
+      expect((yield* api.access!(repository)).canControlRuns).toBe(true);
+    }),
+  );
+
+  it.effect("posts the one control asked for, as the account that may write", () =>
+    Effect.gen(function* () {
+      const posted: Array<string | undefined> = [];
+      const { api, requests } = yield* harness((input) =>
+        Effect.gen(function* () {
+          if (input.method === "POST") {
+            posted.push((yield* GitHubRequestPolicy.PinnedGitHubCredential)?.credentialFingerprint);
+            return { status: 201 };
+          }
+          return { body: input.path === "repos/acme/web" ? writable : runState() };
+        }),
+      );
+      yield* api.control!({ ...run, control: "rerun-failed" });
+      yield* api.control!({ ...run, control: "rerun" });
+      expect(requests.filter(({ method }) => method === "POST").map(({ path }) => path)).toEqual([
+        "repos/acme/web/actions/runs/10/rerun-failed-jobs",
+        "repos/acme/web/actions/runs/10/rerun",
+      ]);
+      expect(posted).toEqual(["one", "one"]);
+    }),
+  );
+
+  it.effect("changes nothing without write access", () =>
+    Effect.gen(function* () {
+      const { api, requests } = yield* harness(() => ({ body: readOnly }));
+      const error = yield* Effect.flip(api.control!({ ...run, control: "cancel" }));
+      expect(error.reason).toBe("forbidden");
+      expect(requests.some(({ method }) => method === "POST")).toBe(false);
+    }),
+  );
+
+  it.effect("changes nothing when the run moved on since the person looked", () =>
+    Effect.gen(function* () {
+      for (const [over, control] of [
+        [{ run_attempt: 3 }, "rerun"],
+        [{}, "cancel"],
+        [{ status: "in_progress", conclusion: null }, "rerun"],
+        [{ conclusion: "success" }, "rerun-failed"],
+      ] as const) {
+        const { api, requests } = yield* harness((input) => ({
+          body: input.path === "repos/acme/web" ? writable : runState(over),
+        }));
+        const error = yield* Effect.flip(api.control!({ ...run, control }));
+        expect(error.detail).toContain("Nothing was changed.");
+        expect(requests.some(({ method }) => method === "POST")).toBe(false);
+      }
+    }),
+  );
+
+  it("fits each control only to the states it belongs to", () => {
+    const fits = (control: "rerun" | "rerun-failed" | "cancel", status: string) =>
+      GitHubActions.controlRefusal({ attempt: 1, control }, { attempt: 1, status }) === null;
+    expect(fits("cancel", "running")).toBe(true);
+    expect(fits("cancel", "waiting")).toBe(true);
+    expect(fits("cancel", "failed")).toBe(false);
+    expect(fits("rerun", "passed")).toBe(true);
+    expect(fits("rerun", "cancelled")).toBe(true);
+    expect(fits("rerun", "running")).toBe(false);
+    expect(fits("rerun-failed", "failed")).toBe(true);
+    expect(fits("rerun-failed", "cancelled")).toBe(true);
+    expect(fits("rerun-failed", "passed")).toBe(false);
+  });
+});

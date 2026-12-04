@@ -1,5 +1,7 @@
 import {
   ActionsReadError,
+  type ActionsAccessResult,
+  type ActionsControlInput,
   type ActionsJobLogInput,
   type ActionsJobLogResult,
   type ActionsJobsResult,
@@ -9,6 +11,7 @@ import {
   type ActionsRelease,
   type ActionsReleaseInput,
   type ActionsReleaseResult,
+  type ActionsRepositoryRef,
   type ActionsRunError,
   type ActionsRunRef,
 } from "@t3tools/contracts";
@@ -33,7 +36,7 @@ const REPOSITORIES_TTL_MS = 10_000;
 const MAX_HELD_RUNS = 100;
 const MAX_HELD_COMMITS = 50;
 
-/** Reads only. Nothing here changes a run, a branch or a setting on the host. */
+/** Reads, and `control`: the one call that changes a run on the host, never a branch or setting. */
 export class ActionsService extends Context.Service<
   ActionsService,
   {
@@ -47,6 +50,12 @@ export class ActionsService extends Context.Service<
     readonly release: (
       input: ActionsReleaseInput,
     ) => Effect.Effect<ActionsReleaseResult, ActionsReadError>;
+    /** Whether the account may rerun and cancel the repository's runs. */
+    readonly access: (
+      input: ActionsRepositoryRef,
+    ) => Effect.Effect<ActionsAccessResult, ActionsReadError>;
+    /** Reruns or cancels one run, after the person confirmed it. */
+    readonly control: (input: ActionsControlInput) => Effect.Effect<void, ActionsReadError>;
   }
 >()("t3/actions/ActionsService") {}
 
@@ -321,7 +330,7 @@ const make = Effect.gen(function* () {
   // Only a repository of the workspace is read, whatever the client asks for.
   const requireRepository = Effect.fn("ActionsService.requireRepository")(function* (
     operation: string,
-    input: ActionsRunRef,
+    input: ActionsRepositoryRef,
   ) {
     const found = findRepository(yield* readRepositories, input.host, input.repository);
     if (found === undefined) {
@@ -462,7 +471,44 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return ActionsService.of({ list, jobs, jobLog, release });
+  const notServed = (operation: string) =>
+    new ActionsReadError({
+      operation,
+      reason: "failed",
+      detail: "VZN can't rerun or cancel runs on this host.",
+    });
+
+  // Asked once when a run is opened; the host keeps an unchanged answer free.
+  const access: ActionsService["Service"]["access"] = Effect.fn("ActionsService.access")(
+    function* (input) {
+      const operation = "access";
+      const repository = yield* requireRepository(operation, input);
+      if (repository.runsApi.access === undefined) return { canControlRuns: false };
+      const account = yield* accountOf(repository).pipe(Effect.mapError(readError(operation)));
+      const read = yield* repository.runsApi
+        .access(refOf(repository))
+        .pipe(Effect.mapError(readError(operation)));
+      remember(account, read.quota);
+      return { canControlRuns: read.canControlRuns };
+    },
+  );
+
+  const control: ActionsService["Service"]["control"] = Effect.fn("ActionsService.control")(
+    function* (input) {
+      const operation = "control";
+      const repository = yield* requireRepository(operation, input);
+      const act = repository.runsApi.control;
+      if (act === undefined) return yield* notServed(operation);
+      yield* act({
+        ...refOf(repository),
+        runId: input.runId,
+        attempt: input.attempt,
+        control: input.control,
+      }).pipe(Effect.mapError(readError(operation)));
+    },
+  );
+
+  return ActionsService.of({ list, jobs, jobLog, release, access, control });
 });
 
 export const layer = Layer.effect(ActionsService, make);

@@ -14916,5 +14916,51 @@
   "daad6f624544a7a5": "This phone is not allowed to answer requests.",
   "a854e0aaab0bd53c": "Show all of it to approve",
   "3e0926d00b2d9c2f": "OK",
-  "271e379c50c81d61": "This is only a summary. Open the chat to review all of it."
+  "271e379c50c81d61": "This is only a summary. Open the chat to review all of it.",
+  "f2a0bba047c52936": "Avbryt körningen",
+  "9462e0c8d0dfe436": "Kör misslyckade jobb igen",
+  "d626e2f79a64275e": "Kör alla jobb igen",
+  "87e549fd1006cb6b": "GitHub avbryter körningen. Om några sekunder visas den som Avbruten.",
+  "c7708747a5b39e61": "GitHub startar de misslyckade jobben igen.",
+  "704a5686025c5e0f": "GitHub startar alla jobb igen.",
+  "6449906313013675": "GitHub nekade. Kontrollera att du får skriva till det här repots Actions.",
+  "a149a904149ebb71": "{running} pågående och {waiting} väntande jobb i {where} stoppas. Jobb som är klara behåller sina resultat.",
+  "264e6830fff2dfb9": "{count, plural, one {{count} misslyckat eller avbrutet jobb i {where} körs igen som försök {attempt}: {names}.} other {{count} misslyckade eller avbrutna jobb i {where} körs igen som försök {attempt}: {names}.}}",
+  "cac5a0a22a477ea3": "{count, plural, one {{count} jobb i {where} körs igen som försök {attempt}.} other {Alla {count} jobb i {where} körs igen som försök {attempt}.}}",
+  "28c9dd162825c117": "Avbryta den här körningen?",
+  "77ca74db669193d7": "Köra de misslyckade jobben igen?",
+  "3dbf108dba03e67d": "Köra alla jobb igen?",
+  "cfd3870dab1570a3": [
+    "Alla pågående och väntande jobb i ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " stoppas."
+  ],
+  "a562773c9657591d": "Körningen förblir Avbruten; dess stoppade jobb räknas inte som misslyckade.",
+  "c6dbf1b24e5dd4f4": [
+    "De misslyckade och avbrutna jobben i ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " körs igen som försök ",
+    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    "."
+  ],
+  "f2d95ce3660fb958": "GitHub kör även om jobben som behöver dem. Jobb som gick igenom behåller sina resultat.",
+  "c18e344cd21d1743": [
+    "Alla jobb i ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " körs igen som försök ",
+    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    "."
+  ],
+  "1dba31dd366fcedd": [
+    "Resultaten från försök ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " finns kvar på GitHub."
+  ],
+  "e8055329991a16c3": "En release väntar på den här körningen: den bygger releasens appar. Att avbryta stoppar de byggena, och inget laddas upp.",
+  "433a0457eb4fa166": "En release från den här committen väntar på den här körningens kontroller.",
+  "c192d895160db16c": "Ingen release väntar på den här körningen.",
+  "424e0f292f70a477": "Den här körningen bygger en release",
+  "04ca4dc19e5ecbea": "Att köra den igen kan bygga apparna på nytt och ladda upp nya filer till releasen, över de som finns där. En publicerad release kan då ändras för dem som laddar ner den. Kör den igen bara om det är vad du vill.",
+  "c35a0b22c23b7d84": "Jag förstår att releasens filer kan byggas och laddas upp igen.",
+  "384ad17e065c87dd": "Låt det vara"
 }

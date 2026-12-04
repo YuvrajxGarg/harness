@@ -22,9 +22,11 @@ import {
 import { RELEASE_BUILD_OS } from "@t3tools/shared/leadCards";
 import { ActionsJobMap } from "./ActionsJobMap";
 import { ActionsStatusIcon, statusLabel } from "./actionsPresentation";
+import { ActionsRunControls } from "./ActionsRunControls";
 import { ActionsRunThreads } from "./ActionsThreadLink";
 import { BuildColumns, type BuildColumn } from "./BuildColumns";
 import { buildJobs, buildStateOf, buildTime, isReleaseRun } from "./builds.logic";
+import { jobsAsShown } from "./runControl.logic";
 
 const MAX_FAILED_JOBS = 5;
 
@@ -146,7 +148,7 @@ function FailedJob({
 
 export function ActionsRunDetail({
   run,
-  jobs,
+  jobs: readJobs,
   truncated,
   jobsError,
   onRetryJobs,
@@ -169,6 +171,7 @@ export function ActionsRunDetail({
 }) {
   const gt = useGT();
   const resolve = useMessages();
+  const jobs = readJobs === null ? null : jobsAsShown(run, readJobs);
   const failedId = useId();
   const jobsId = useId();
   const buildsId = useId();
@@ -249,6 +252,8 @@ export function ActionsRunDetail({
           </Button>
         )}
       </header>
+
+      <ActionsRunControls run={run} jobs={readJobs} />
 
       <ActionsRunThreads run={run} />
 

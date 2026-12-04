@@ -14904,5 +14904,51 @@
   "daad6f624544a7a5": "This phone is not allowed to answer requests.",
   "a854e0aaab0bd53c": "Show all of it to approve",
   "3e0926d00b2d9c2f": "OK",
-  "271e379c50c81d61": "This is only a summary. Open the chat to review all of it."
+  "271e379c50c81d61": "This is only a summary. Open the chat to review all of it.",
+  "f2a0bba047c52936": "Cancelar ejecución",
+  "9462e0c8d0dfe436": "Volver a ejecutar los trabajos fallidos",
+  "d626e2f79a64275e": "Volver a ejecutar todos los trabajos",
+  "87e549fd1006cb6b": "GitHub está cancelando la ejecución. En unos segundos aparecerá como Cancelada.",
+  "c7708747a5b39e61": "GitHub está iniciando de nuevo los trabajos fallidos.",
+  "704a5686025c5e0f": "GitHub está iniciando de nuevo todos los trabajos.",
+  "6449906313013675": "GitHub lo rechazó. Comprueba que puedes escribir en las Actions de este repositorio.",
+  "a149a904149ebb71": "Se detienen {running} trabajos en curso y {waiting} en espera de {where}. Los trabajos terminados conservan sus resultados.",
+  "264e6830fff2dfb9": "{count, plural, one {{count} trabajo fallido o cancelado de {where} se ejecuta de nuevo como intento {attempt}: {names}.} other {{count} trabajos fallidos o cancelados de {where} se ejecutan de nuevo como intento {attempt}: {names}.}}",
+  "cac5a0a22a477ea3": "{count, plural, one {{count} trabajo de {where} se ejecuta de nuevo como intento {attempt}.} other {Los {count} trabajos de {where} se ejecutan de nuevo como intento {attempt}.}}",
+  "28c9dd162825c117": "¿Cancelar esta ejecución?",
+  "77ca74db669193d7": "¿Volver a ejecutar los trabajos fallidos?",
+  "3dbf108dba03e67d": "¿Volver a ejecutar todos los trabajos?",
+  "cfd3870dab1570a3": [
+    "Se detienen todos los trabajos en curso y en espera de ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    "."
+  ],
+  "a562773c9657591d": "La ejecución queda como Cancelada; sus trabajos detenidos no cuentan como fallidos.",
+  "c6dbf1b24e5dd4f4": [
+    "Los trabajos fallidos y cancelados de ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " se ejecutan de nuevo como intento ",
+    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    "."
+  ],
+  "f2d95ce3660fb958": "GitHub también vuelve a ejecutar los trabajos que dependen de ellos. Los trabajos que pasaron conservan sus resultados.",
+  "c18e344cd21d1743": [
+    "Todos los trabajos de ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " se ejecutan de nuevo como intento ",
+    { "i": 2, "k": "_gt_value_2", "v": "v" },
+    "."
+  ],
+  "1dba31dd366fcedd": [
+    "Los resultados del intento ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " se quedan en GitHub."
+  ],
+  "e8055329991a16c3": "Una versión espera esta ejecución: compila las apps de la versión. Cancelar detiene esas compilaciones y no se sube nada.",
+  "433a0457eb4fa166": "Una versión hecha desde este commit espera las comprobaciones de esta ejecución.",
+  "c192d895160db16c": "Ninguna versión espera esta ejecución.",
+  "424e0f292f70a477": "Esta ejecución compila una versión",
+  "04ca4dc19e5ecbea": "Volver a ejecutarla puede compilar de nuevo las apps y subir archivos nuevos a la versión, encima de los que hay. Una versión publicada puede cambiar para quienes la descargan. Vuelve a ejecutarla solo si es lo que quieres.",
+  "c35a0b22c23b7d84": "Entiendo que los archivos de la versión pueden compilarse y subirse de nuevo.",
+  "384ad17e065c87dd": "Dejarlo como está"
 }

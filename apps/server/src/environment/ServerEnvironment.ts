@@ -229,6 +229,7 @@ export const make = Effect.gen(function* () {
       pullRequests: true,
       actions: true,
       actionsRelease: true,
+      actionsControl: true,
       pullRequestChecks: true,
       issues: true,
       linkedThreadRefreshes: true,
