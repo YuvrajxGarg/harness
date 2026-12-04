@@ -3,6 +3,7 @@ import { type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
+import { PixelOverlayContext } from "../vzn/pixel/pixelOverlay";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const MESSAGE_HEADING_LEVEL = 3;
@@ -55,7 +56,7 @@ export function ActivityShimmerOverlay({
     >
       <span className="live-activity-focus-counter block">
         <span className={cn("live-activity-focus-aligned block text-foreground", className)}>
-          {children}
+          <PixelOverlayContext value>{children}</PixelOverlayContext>
         </span>
       </span>
     </span>

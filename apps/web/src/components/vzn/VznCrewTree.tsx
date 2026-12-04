@@ -27,6 +27,8 @@ import {
 import type { CrewTreeNode } from "./crewTree";
 import type { SidekickLook } from "./sidekicks/sidekicks";
 import { useTaskLive } from "./useTaskLive";
+import { ActivityPixel } from "./pixel/PixelIcon";
+import { VERB_ACTIVITY } from "./pixel/pixelToolActivity";
 
 const STATE_TONE: Record<TaskState, string> = {
   running: AGENT_STATE_TONE.working,
@@ -277,6 +279,13 @@ function LiveFacts({ node }: { readonly node: CrewTreeNode }) {
         <span className="shrink-0 tabular-nums">
           {gt("{tokens} tok", { tokens: formatTokens(live.tokens) })}
         </span>
+      ) : null}
+      {live && node.state === "running" ? (
+        <ActivityPixel
+          activity={VERB_ACTIVITY[live.verb]}
+          seed={`${node.thread.id}:${live.detail}`}
+          moving
+        />
       ) : null}
       {live ? (
         <span className="min-w-0 flex-1 truncate text-foreground/70">

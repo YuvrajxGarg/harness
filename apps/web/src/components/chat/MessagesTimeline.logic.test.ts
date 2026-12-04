@@ -5279,6 +5279,7 @@ describe("parent run waiting on foreground subagents", () => {
     kind: "thinking",
     id: "live-activity-row",
     createdAt: DateTime.formatIso(at(0)),
+    stepId: expect.any(String),
   };
 
   it("names the running children while the open run has done nothing since launching them", () => {

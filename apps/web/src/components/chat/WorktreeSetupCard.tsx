@@ -22,6 +22,8 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { cn } from "~/lib/utils";
 import { useNowSecond } from "~/hooks/useNowSecond";
+import { ActivityPixel } from "../vzn/pixel/PixelIcon";
+import { SETUP_STAGE_ACTIVITY } from "../vzn/pixel/pixelToolActivity";
 import { WorkLogRow } from "./WorkLog";
 
 interface WorktreeSetupCardProps {
@@ -80,6 +82,21 @@ function StageIcon({ status }: { status: WorktreeSetupStage["status"] }) {
     case "pending":
       return <CircleIcon aria-hidden className={className} />;
   }
+}
+
+function RunningStageIcon({ stage }: { stage: WorktreeSetupStage }) {
+  const gt = useGT();
+  return (
+    <ActivityPixel
+      activity={SETUP_STAGE_ACTIVITY[stage.id]}
+      seed={stage.id}
+      moving
+      label={gt("Loading")}
+      className="text-sm"
+    >
+      <StageIcon status="running" />
+    </ActivityPixel>
+  );
 }
 
 function stageRowClassName(status: WorktreeSetupStage["status"]): string {
@@ -190,7 +207,11 @@ function StageRow({
       data-worktree-setup-status={stage.status}
       icon={
         <span className={cn("text-icon-muted", stage.status === "pending" && "opacity-40")}>
-          <StageIcon status={stage.status} />
+          {running && setupRunning ? (
+            <RunningStageIcon stage={stage} />
+          ) : (
+            <StageIcon status={stage.status} />
+          )}
         </span>
       }
       label={
