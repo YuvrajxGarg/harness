@@ -8,6 +8,7 @@
 // @effect-diagnostics nodeBuiltinImport:off
 // @effect-diagnostics globalTimers:off
 // @effect-diagnostics globalRandom:off
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -17,6 +18,7 @@ import {
   TEST_EVENTS_ROTATE_BYTES,
   TEST_EVENTS_VERSION,
   defaultTestEventsDirectory,
+  isTestThreadId,
   testEventsFileName,
   testHash,
 } from "@t3tools/shared/testEvents";
@@ -42,8 +44,49 @@ export interface VznTestReporterOptions {
   readonly now?: () => number;
 }
 
+/** The events file of the shell's thread, or null outside a VZN thread and in CI. */
+function eventsFileName(env: NodeJS.ProcessEnv): string | null {
+  const threadId = env.T3CODE_THREAD_ID?.trim() ?? "";
+  if (env.CI || !isTestThreadId(threadId)) return null;
+  return testEventsFileName(NodeCrypto.createHash("sha256").update(threadId).digest("hex"));
+}
+
+/**
+ * Opens the events file for appending, never through a link: the folder is shared, and a link
+ * there must not make a test run write into, or empty, the file it points to.
+ */
+function openEventsFile(path: string): number | null {
+  const noFollow = NodeFS.constants.O_NOFOLLOW;
+  // Windows has no O_NOFOLLOW; a link is refused before opening instead.
+  if (noFollow === undefined && NodeFS.lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
+    return null;
+  const fd = NodeFS.openSync(
+    path,
+    NodeFS.constants.O_WRONLY |
+      NodeFS.constants.O_APPEND |
+      NodeFS.constants.O_CREAT |
+      (noFollow ?? 0),
+    0o600,
+  );
+  if (NodeFS.fstatSync(fd).isFile()) return fd;
+  NodeFS.closeSync(fd);
+  return null;
+}
+
+/** Writes through the opened handle only, so what is emptied or added to is the file checked. */
+function withEventsFile(path: string, use: (fd: number) => void) {
+  const fd = openEventsFile(path);
+  if (fd === null) return;
+  try {
+    use(fd);
+  } finally {
+    NodeFS.closeSync(fd);
+  }
+}
+
 export class VznTestReporter {
   private readonly path: string | null;
+  private readonly threadId: string;
   private readonly now: () => number;
   private root = process.cwd();
   private run = "";
@@ -51,13 +94,16 @@ export class VznTestReporter {
   private written = 0;
   private capped = false;
   private failed = false;
+  /** The folder is a link: nothing is written this run. */
+  private blocked = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly files = new Map<string, number>();
 
   constructor(options: VznTestReporterOptions = {}) {
     const env = options.env ?? process.env;
     this.now = options.now ?? Date.now;
-    const name = env.CI ? null : testEventsFileName(env.T3CODE_THREAD_ID?.trim() ?? "");
+    const name = eventsFileName(env);
+    this.threadId = env.T3CODE_THREAD_ID?.trim() ?? "";
     this.path =
       name === null ? null : NodePath.join(defaultTestEventsDirectory(env, NodeOS.homedir()), name);
   }
@@ -72,14 +118,30 @@ export class VznTestReporter {
     this.files.clear();
     this.capped = false;
     this.failed = false;
+    this.written = 0;
+    this.blocked = false;
     this.guard(() => {
-      NodeFS.mkdirSync(NodePath.dirname(this.path!), { recursive: true, mode: 0o700 });
-      const size = NodeFS.statSync(this.path!, { throwIfNoEntry: false })?.size ?? 0;
-      // Earlier runs are kept only while they are small; VZN shows the last two.
-      if (size > TEST_EVENTS_ROTATE_BYTES) NodeFS.writeFileSync(this.path!, "", { mode: 0o600 });
-      this.written = size > TEST_EVENTS_ROTATE_BYTES ? 0 : size;
+      const directory = NodePath.dirname(this.path!);
+      NodeFS.mkdirSync(directory, { recursive: true, mode: 0o700 });
+      if (NodeFS.lstatSync(directory).isSymbolicLink()) {
+        this.blocked = true;
+        return;
+      }
+      withEventsFile(this.path!, (fd) => {
+        const size = NodeFS.fstatSync(fd).size;
+        // Earlier runs are kept only while they are small; VZN shows the last two.
+        if (size > TEST_EVENTS_ROTATE_BYTES) NodeFS.ftruncateSync(fd, 0);
+        this.written = size > TEST_EVENTS_ROTATE_BYTES ? 0 : size;
+      });
     });
-    this.emit({ v: TEST_EVENTS_VERSION, k: "start", r: this.run, at: this.now() });
+    // The thread id lets VZN list the file; its name is only the id's hash.
+    this.emit({
+      v: TEST_EVENTS_VERSION,
+      k: "start",
+      r: this.run,
+      at: this.now(),
+      th: this.threadId,
+    });
   }
 
   onTestModuleCollected(module: ReportedModule) {
@@ -149,7 +211,7 @@ export class VznTestReporter {
   }
 
   private emit(event: object, always = false) {
-    if (this.capped) return;
+    if (this.capped || this.blocked) return;
     const line = `${JSON.stringify(event)}\n`;
     if (!always && this.written + this.buffer.length + line.length > TEST_EVENTS_MAX_FILE_BYTES) {
       this.capped = true;
@@ -171,10 +233,12 @@ export class VznTestReporter {
     if (this.buffer === "" || this.path === null) return;
     const chunk = this.buffer;
     this.buffer = "";
-    this.guard(() => {
-      NodeFS.appendFileSync(this.path!, chunk, { mode: 0o600 });
-      this.written += Buffer.byteLength(chunk);
-    });
+    this.guard(() =>
+      withEventsFile(this.path!, (fd) => {
+        NodeFS.writeSync(fd, chunk);
+        this.written += Buffer.byteLength(chunk);
+      }),
+    );
   }
 
   /** A full disk or a missing folder must never fail the tests. */
@@ -192,7 +256,7 @@ export function vznTestReporters<T>(
   defaults: ReadonlyArray<T>,
   env: NodeJS.ProcessEnv = process.env,
 ): Array<T | VznTestReporter> {
-  if (env.CI || testEventsFileName(env.T3CODE_THREAD_ID?.trim() ?? "") === null) {
+  if (eventsFileName(env) === null) {
     return [...defaults];
   }
   return [...defaults, new VznTestReporter({ env })];

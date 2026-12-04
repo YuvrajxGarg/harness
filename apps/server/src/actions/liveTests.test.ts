@@ -1,6 +1,7 @@
 // Real files on disk are what is under test.
 // @effect-diagnostics nodeBuiltinImport:off
 // @effect-diagnostics globalDate:off
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -37,14 +38,20 @@ const write = (path: string, text: string) => {
   NodeFS.utimesSync(path, NOW / 1_000, NOW / 1_000);
 };
 const line = (event: object) => `${JSON.stringify(event)}\n`;
-const started = (run: string, at = NOW) => line({ v: 1, k: "start", r: run, at });
+const started = (run: string, at = NOW, th = "thread-1") =>
+  line({ v: 1, k: "start", r: run, at, th });
+/** The reporter names a thread's file after the SHA-256 of its id. */
+const fileOf = (threadId: string) =>
+  `${NodeCrypto.createHash("sha256").update(threadId).digest("hex").slice(0, 40)}.ndjson`;
+const DELEGATED =
+  "thread:delegated-task:command%3Amcp%3At3-code%3Adelegate_task%3A0123456789abcdef";
 const passed = (run: string, name: string, at = NOW + 500) =>
   line({ k: "test", r: run, i: 0, s: "p", h: name, at });
 
 describe("LiveTestFollowers", () => {
   it("reads only what was added since the last ask", async () => {
     const directory = folder();
-    const path = NodePath.join(directory, "thread-1.ndjson");
+    const path = NodePath.join(directory, fileOf("thread-1"));
     NodeFS.writeFileSync(
       path,
       started("a") + line({ k: "file", r: "a", i: 0, f: "src/a.test.ts", n: 2 }),
@@ -62,7 +69,7 @@ describe("LiveTestFollowers", () => {
 
   it("starts again when the reporter starts the file again", async () => {
     const directory = folder();
-    const path = NodePath.join(directory, "thread-1.ndjson");
+    const path = NodePath.join(directory, fileOf("thread-1"));
     NodeFS.writeFileSync(path, started("a") + passed("a", "x") + passed("a", "y"));
     const followers = new LiveTestFollowers(directory);
     expect((await followers.read("thread-1", NOW))?.runs.map((run) => run.id)).toEqual(["a"]);
@@ -72,7 +79,7 @@ describe("LiveTestFollowers", () => {
 
   it("takes in a huge file a chunk per ask, and skips garbage", async () => {
     const directory = folder();
-    const path = NodePath.join(directory, "thread-1.ndjson");
+    const path = NodePath.join(directory, fileOf("thread-1"));
     const garbage = `${"{not json".repeat(1_000)}\n`.repeat(200);
     NodeFS.writeFileSync(path, started("a") + garbage + passed("a", "x"));
     const followers = new LiveTestFollowers(directory);
@@ -89,30 +96,39 @@ describe("LiveTestFollowers", () => {
     const directory = folder();
     const elsewhere = NodePath.join(folder(), "secret.ndjson");
     NodeFS.writeFileSync(elsewhere, started("a"));
-    NodeFS.symlinkSync(elsewhere, NodePath.join(directory, "thread-1.ndjson"));
+    NodeFS.symlinkSync(elsewhere, NodePath.join(directory, fileOf("thread-1")));
     const followers = new LiveTestFollowers(directory);
     expect(await followers.read("thread-1", NOW)).toBe(null);
     expect(await followers.read("../thread-1", NOW)).toBe(null);
     expect(await followers.recentThreadIds(NOW, 10)).toEqual([]);
   });
 
-  it("lists threads with recent tests, newest first", async () => {
+  it("lists threads with recent tests, newest first, crew threads too", async () => {
     const directory = folder();
-    for (const [name, age] of [
+    for (const [threadId, age] of [
       ["old", 2 * 24 * 60 * 60],
-      ["new", 10],
+      [DELEGATED, 10],
       ["newer", 1],
     ] as const) {
-      const path = NodePath.join(directory, `${name}.ndjson`);
-      NodeFS.writeFileSync(path, "");
+      const path = NodePath.join(directory, fileOf(threadId));
+      NodeFS.writeFileSync(path, started("a", NOW, threadId));
       const at = new Date(NOW - age * 1_000);
       NodeFS.utimesSync(path, at, at);
     }
+    // A file whose first line claims a thread its name is not the hash of is not listed.
+    write(NodePath.join(directory, fileOf("liar")), started("a", NOW, "newer"));
     NodeFS.writeFileSync(NodePath.join(directory, "notes.txt"), "");
     expect(await new LiveTestFollowers(directory).recentThreadIds(NOW, 10)).toEqual([
       "newer",
-      "new",
+      DELEGATED,
     ]);
+  });
+
+  it("reads a crew thread, whose id is no file name", async () => {
+    const directory = folder();
+    write(NodePath.join(directory, fileOf(DELEGATED)), started("a", NOW, DELEGATED));
+    const read = await new LiveTestFollowers(directory).read(DELEGATED, NOW);
+    expect(read?.runs.map((run) => run.id)).toEqual(["a"]);
   });
 });
 
@@ -148,8 +164,8 @@ describe("ActionsService.tests", () => {
 
   it.effect("shows only this install's threads, and skips what the client holds", () => {
     const directory = folder();
-    write(NodePath.join(directory, "mine.ndjson"), started("a") + passed("a", "x"));
-    write(NodePath.join(directory, "theirs.ndjson"), started("b"));
+    write(NodePath.join(directory, fileOf("mine")), started("a", NOW, "mine") + passed("a", "x"));
+    write(NodePath.join(directory, fileOf("theirs")), started("b", NOW, "theirs"));
     return withTests(
       directory,
       Effect.gen(function* () {
@@ -175,7 +191,7 @@ describe("ActionsService.tests", () => {
 
   it.effect("calls a run that went quiet interrupted, as a change", () => {
     const directory = folder();
-    write(NodePath.join(directory, "mine.ndjson"), started("a") + passed("a", "x"));
+    write(NodePath.join(directory, fileOf("mine")), started("a", NOW, "mine") + passed("a", "x"));
     return withTests(
       directory,
       Effect.gen(function* () {

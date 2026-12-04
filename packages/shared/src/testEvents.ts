@@ -1,5 +1,5 @@
 /**
- * Live test events: the reporter appends one JSON line per event to `<dir>/<threadId>.ndjson`,
+ * Live test events: the reporter appends one JSON line per event to `<dir>/<hash>.ndjson`,
  * and the server follows the file. Any process of the account can write it, so it is parsed as
  * untrusted: bounded lines and counts, no paths outside the run's root, no text but test names.
  */
@@ -20,7 +20,9 @@ const RUNS_KEPT = 2;
 /** A run with no event for this long lost its reporter. */
 export const TEST_RUN_STALE_MS = 2 * 60_000;
 
-const THREAD_FILE = /^([A-Za-z0-9_-]{1,80})\.ndjson$/;
+/** Files are named after the thread id's SHA-256, so any id makes a safe name. */
+const THREAD_FILE = /^([0-9a-f]{40})\.ndjson$/;
+const MAX_THREAD_ID_LENGTH = 512;
 const RUN_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const HASH = /^[0-9a-z]{1,13}$/;
 
@@ -34,13 +36,35 @@ export function defaultTestEventsDirectory(env: NodeJS.ProcessEnv, home: string)
   return `${home.replace(/[\\/]+$/, "")}/.cache/vzn/test-events`;
 }
 
-export function testEventsFileName(threadId: string): string | null {
-  const name = `${threadId}.ndjson`;
+/** Takes the hex SHA-256 of the thread id; Node hashes it, so this file needs no Node. */
+export function testEventsFileName(threadIdSha256: string): string | null {
+  const name = `${threadIdSha256.slice(0, 40)}.ndjson`;
   return THREAD_FILE.test(name) ? name : null;
 }
 
-export function threadIdOfTestEventsFile(fileName: string): string | null {
-  return THREAD_FILE.exec(fileName)?.[1] ?? null;
+export function isTestEventsFileName(fileName: string): boolean {
+  return THREAD_FILE.test(fileName);
+}
+
+export function isTestThreadId(threadId: string): boolean {
+  return (
+    threadId.length > 0 &&
+    threadId.length <= MAX_THREAD_ID_LENGTH &&
+    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(threadId)
+  );
+}
+
+/** The thread id a file's first line claims. The reader checks it against the file's name. */
+export function threadIdOfStartLine(line: string): string | null {
+  if (line.length > TEST_EVENTS_MAX_LINE_BYTES) return null;
+  try {
+    const event: unknown = JSON.parse(line);
+    if (typeof event !== "object" || event === null) return null;
+    const { k, th } = event as { k?: unknown; th?: unknown };
+    return k === "start" && typeof th === "string" && isTestThreadId(th) ? th : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A short stable id for a test, so two runs can be compared without keeping names. */

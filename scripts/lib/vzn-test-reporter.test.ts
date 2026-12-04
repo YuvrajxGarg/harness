@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -18,6 +19,10 @@ afterEach(() => {
     NodeFS.rmSync(directory, { recursive: true, force: true });
 });
 
+/** The file is named after the SHA-256 of the thread id. */
+const fileOf = (threadId: string) =>
+  `${NodeCrypto.createHash("sha256").update(threadId).digest("hex").slice(0, 40)}.ndjson`;
+
 function setup(env: NodeJS.ProcessEnv = {}) {
   const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "vzn-reporter-"));
   directories.push(directory);
@@ -27,7 +32,7 @@ function setup(env: NodeJS.ProcessEnv = {}) {
     now: () => (clock += 10),
   });
   reporter.onInit({ config: { root: "/repo" } });
-  const path = NodePath.join(directory, "thread-1.ndjson");
+  const path = NodePath.join(directory, fileOf(env.T3CODE_THREAD_ID ?? "thread-1"));
   const events = () =>
     (NodeFS.existsSync(path) ? NodeFS.readFileSync(path, "utf8") : "")
       .split("\n")
@@ -84,12 +89,48 @@ describe("VznTestReporter", () => {
     expect(vznTestReporters(["default"], { CI: "true", T3CODE_THREAD_ID: "t" })).toEqual([
       "default",
     ]);
-    expect(vznTestReporters(["default"], { T3CODE_THREAD_ID: "../x" })).toEqual(["default"]);
+    expect(vznTestReporters(["default"], { T3CODE_THREAD_ID: "a\nb" })).toEqual(["default"]);
     expect(vznTestReporters(["default"], { T3CODE_THREAD_ID: "t" })).toHaveLength(2);
     const { reporter, events } = setup({ T3CODE_THREAD_ID: "" });
     reporter.onTestRunStart();
     reporter.onTestRunEnd([], [], "passed");
     expect(events()).toEqual([]);
+  });
+
+  it("follows a crew thread, whose id is no file name", () => {
+    const threadId =
+      "thread:delegated-task:command%3Amcp%3At3-code%3Adelegate_task%3A0123456789abcdef";
+    const { reporter, events } = setup({ T3CODE_THREAD_ID: threadId });
+    reporter.onTestRunStart();
+    reporter.onTestRunEnd([], [], "passed");
+    expect(events().map((event) => event?.k)).toEqual(["start", "end"]);
+  });
+
+  it("never writes into, or empties, a file a link in its place points to", () => {
+    const { reporter, path, directory } = setup();
+    const target = NodePath.join(directory, "target.txt");
+    for (const size of [10, TEST_EVENTS_ROTATE_BYTES + 1]) {
+      const content = "k".repeat(size);
+      NodeFS.writeFileSync(target, content);
+      NodeFS.rmSync(path, { force: true });
+      NodeFS.symlinkSync(target, path);
+      reporter.onTestRunStart();
+      reporter.onTestCaseResult(testCase("x", "passed", module("/repo/a.test.ts", 1)));
+      reporter.onTestRunEnd([], [], "passed");
+      expect(NodeFS.readFileSync(target, "utf8")).toBe(content);
+    }
+  });
+
+  it("writes nothing when its folder is a link", () => {
+    const { directory } = setup();
+    const linked = NodePath.join(directory, "linked");
+    NodeFS.symlinkSync(directory, linked);
+    const reporter = new VznTestReporter({
+      env: { T3CODE_THREAD_ID: "thread-1", VZN_TEST_EVENTS_DIR: linked },
+    });
+    reporter.onTestRunStart();
+    reporter.onTestRunEnd([], [], "passed");
+    expect(NodeFS.existsSync(NodePath.join(directory, fileOf("thread-1")))).toBe(false);
   });
 
   it("starts a large file again at the next run", () => {

@@ -9,9 +9,10 @@ import {
   emptyTestRunsState,
   parseTestEvent,
   snapshotTestRun,
+  isTestEventsFileName,
   testEventsFileName,
   testHash,
-  threadIdOfTestEventsFile,
+  threadIdOfStartLine,
   type TestEvent,
 } from "./testEvents.ts";
 
@@ -59,12 +60,25 @@ describe("parseTestEvent", () => {
 });
 
 describe("file names", () => {
-  it("takes only thread ids that are safe file names", () => {
-    expect(testEventsFileName("thread-1")).toBe("thread-1.ndjson");
+  it("names a file after the thread id's hash, and nothing else", () => {
+    const digest = "a".repeat(64);
+    expect(testEventsFileName(digest)).toBe(`${"a".repeat(40)}.ndjson`);
     expect(testEventsFileName("../etc/passwd")).toBe(null);
     expect(testEventsFileName("")).toBe(null);
-    expect(threadIdOfTestEventsFile("thread-1.ndjson")).toBe("thread-1");
-    expect(threadIdOfTestEventsFile("thread-1.ndjson.tmp")).toBe(null);
+    expect(isTestEventsFileName(`${"0".repeat(40)}.ndjson`)).toBe(true);
+    expect(isTestEventsFileName("thread-1.ndjson")).toBe(false);
+    expect(isTestEventsFileName(`${"0".repeat(40)}.ndjson.tmp`)).toBe(false);
+  });
+
+  it("reads the thread id a file's first line claims", () => {
+    const delegated = "thread:delegated-task:command%3Amcp%3Ax";
+    expect(threadIdOfStartLine(JSON.stringify({ k: "start", r: "a", at: 1, th: delegated }))).toBe(
+      delegated,
+    );
+    expect(threadIdOfStartLine(JSON.stringify({ k: "test", th: "x" }))).toBe(null);
+    expect(threadIdOfStartLine(JSON.stringify({ k: "start", th: "a\u202eb" }))).toBe(null);
+    expect(threadIdOfStartLine(JSON.stringify({ k: "start", th: "x".repeat(513) }))).toBe(null);
+    expect(threadIdOfStartLine("{not json")).toBe(null);
   });
 
   it("never shows a folder outside the run's root", () => {
