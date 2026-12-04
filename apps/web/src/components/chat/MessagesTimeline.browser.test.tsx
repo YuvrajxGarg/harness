@@ -2841,11 +2841,13 @@ it("shows VZN's push hooks approval as its own question and another server's as 
   ).toEqual([
     ["Branch", "feature/greeting"],
     ["Hook file", ".husky/pre-push"],
+    // The hook's name and its command are separate boxes, each shown as it is.
     ["Configured hook", "checkspnpm run checks"],
   ]);
   expect([...details.querySelectorAll("code")].map((code) => code.textContent)).toEqual([
     "feature/greeting",
     ".husky/pre-push",
+    "checks",
     "pnpm run checks",
   ]);
   await own.getByRole("button", { name: "Approve", exact: true }).click();
