@@ -58,36 +58,29 @@ function session(stop = { at: 0 }, permission_mode = "default") {
 }
 
 const ASK = '"permissionDecision":"ask"';
-const ALLOW = '"permissionDecision":"allow"';
 const NO_DECISION = "{}";
+const ALLOW = '"permissionDecision":"allow"';
 const STOP = '"continue":false';
 
 describe("Claude computer use approval", () => {
   it("still asks before the first click after a look", async () => {
     const hooks = session();
-    assert.equal(await hooks.before("shot", LOOK), NO_DECISION);
+    assert.include(await hooks.before("shot", LOOK), ALLOW);
     await hooks.ran("shot", LOOK);
     assert.include(await hooks.before("click", CLICK), ASK);
   });
 
   it("asks before opening an app but not before listing windows", async () => {
     const hooks = session();
-    assert.equal(await hooks.before("list", { action: "list" }, APPS), NO_DECISION);
+    assert.include(await hooks.before("list", { action: "list" }, APPS), ALLOW);
     assert.include(await hooks.before("open", { action: "open", name: "Notes" }, APPS), ASK);
   });
 
-  it("runs later steps without asking once the user approved one", async () => {
+  it("runs later actions without asking once the user approved one", async () => {
     const hooks = session();
     assert.include(await hooks.before("click-1", CLICK), ASK);
     await hooks.ran("click-1", CLICK);
     assert.include(await hooks.before("click-2", CLICK), ALLOW);
-    assert.include(await hooks.before("shot", LOOK), ALLOW);
-  });
-
-  it("never asks in full access", async () => {
-    const hooks = session({ at: 0 }, "bypassPermissions");
-    assert.equal(await hooks.before("click-1", CLICK), NO_DECISION);
-    assert.equal(await hooks.before("open", { action: "open", name: "Notes" }, APPS), NO_DECISION);
   });
 
   it("keeps asking while no asked action has run", async () => {
@@ -134,11 +127,17 @@ describe("Claude computer use approval", () => {
     assert.equal(await hooks.otherTool("bash"), NO_DECISION);
   });
 
-  it("does not allow anything before the user approved an action", async () => {
+  it("never asks in full access", async () => {
+    const hooks = session({ at: 0 }, "bypassPermissions");
+    assert.equal(await hooks.before("click-1", CLICK), NO_DECISION);
+    assert.equal(await hooks.before("open", { action: "open", name: "Notes" }, APPS), NO_DECISION);
+  });
+
+  it("never allows a tool that is not computer use", async () => {
     const hooks = session();
-    for (const answer of [await hooks.before("shot", LOOK), await hooks.before("click", CLICK)]) {
-      assert.notInclude(answer, '"allow"');
-    }
+    await hooks.before("click", CLICK);
+    await hooks.ran("click", CLICK);
+    assert.equal(await hooks.otherTool("bash"), NO_DECISION);
   });
 
   it("is left out of plan and read-only threads", () => {
