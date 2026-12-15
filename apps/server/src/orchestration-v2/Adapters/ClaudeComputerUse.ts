@@ -75,9 +75,9 @@ function acts(toolName: string, input: unknown) {
 }
 
 /**
- * The first action in a session asks, whatever the permission mode, and so does the first after
- * the user takes the mouse back. The hook never answers allow: looking, and every action after the
- * user's approval, go through the thread's own permission mode. Stop ends the turn at the next
+ * Full access never asks. In other modes the first action in a session asks, and so does the
+ * first after the user takes the mouse back; once the user approved one, the computer tools run
+ * without asking each step, so a task does not stop at every click. Stop ends the turn at the next
  * tool call, whichever tool it is.
  */
 function sessionHooks(readStopAt: () => number) {
@@ -99,7 +99,17 @@ function sessionHooks(readStopAt: () => number) {
   const before: HookCallback = (hookInput) => {
     if (hookInput.hook_event_name !== "PreToolUse") return Promise.resolve({});
     usedComputer = true;
-    if (granted || !acts(hookInput.tool_name, hookInput.tool_input)) return Promise.resolve({});
+    if (hookInput.permission_mode === "bypassPermissions") return Promise.resolve({});
+    if (granted) {
+      return Promise.resolve({
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse" as const,
+          permissionDecision: "allow" as const,
+          permissionDecisionReason: "You let Claude control the computer in this session.",
+        },
+      });
+    }
+    if (!acts(hookInput.tool_name, hookInput.tool_input)) return Promise.resolve({});
     asked.add(hookInput.tool_use_id);
     return Promise.resolve({
       hookSpecificOutput: {

@@ -14,7 +14,7 @@ const APPS = "mcp__vzn-computer__apps";
 const LOOK = { steps: [] };
 const CLICK = { steps: [{ action: "click", coordinate: [10, 10] }] };
 
-function session(stop = { at: 0 }) {
+function session(stop = { at: 0 }, permission_mode = "default") {
   const { hooks } = claudeComputerUse(
     { type: "stdio", command: "node", args: ["main.js"] },
     () => stop.at,
@@ -22,7 +22,7 @@ function session(stop = { at: 0 }) {
   const anyTool = hooks.PreToolUse[0]!.hooks[0]! as HookCallback;
   const pre = hooks.PreToolUse[1]!.hooks[0]! as HookCallback;
   const post = hooks.PostToolUse[0]!.hooks[0]! as HookCallback;
-  const base = { session_id: "s", transcript_path: "/t.jsonl", cwd: "/w" };
+  const base = { session_id: "s", transcript_path: "/t.jsonl", cwd: "/w", permission_mode };
   const options = { signal: new AbortController().signal };
   const preInput = (id: string, tool_name: string, tool_input: unknown) => ({
     ...base,
@@ -58,6 +58,7 @@ function session(stop = { at: 0 }) {
 }
 
 const ASK = '"permissionDecision":"ask"';
+const ALLOW = '"permissionDecision":"allow"';
 const NO_DECISION = "{}";
 const STOP = '"continue":false';
 
@@ -75,11 +76,18 @@ describe("Claude computer use approval", () => {
     assert.include(await hooks.before("open", { action: "open", name: "Notes" }, APPS), ASK);
   });
 
-  it("leaves later actions to the thread's permission mode once the user approved one", async () => {
+  it("runs later steps without asking once the user approved one", async () => {
     const hooks = session();
     assert.include(await hooks.before("click-1", CLICK), ASK);
     await hooks.ran("click-1", CLICK);
-    assert.equal(await hooks.before("click-2", CLICK), NO_DECISION);
+    assert.include(await hooks.before("click-2", CLICK), ALLOW);
+    assert.include(await hooks.before("shot", LOOK), ALLOW);
+  });
+
+  it("never asks in full access", async () => {
+    const hooks = session({ at: 0 }, "bypassPermissions");
+    assert.equal(await hooks.before("click-1", CLICK), NO_DECISION);
+    assert.equal(await hooks.before("open", { action: "open", name: "Notes" }, APPS), NO_DECISION);
   });
 
   it("keeps asking while no asked action has run", async () => {
@@ -126,12 +134,11 @@ describe("Claude computer use approval", () => {
     assert.equal(await hooks.otherTool("bash"), NO_DECISION);
   });
 
-  it("never answers allow, which would override the thread's permission mode", async () => {
+  it("does not allow anything before the user approved an action", async () => {
     const hooks = session();
-    const answers = [await hooks.before("shot", LOOK), await hooks.before("click", CLICK)];
-    await hooks.ran("click", CLICK);
-    answers.push(await hooks.before("key", { steps: [{ action: "key", text: "Return" }] }));
-    for (const answer of answers) assert.notInclude(answer, '"allow"');
+    for (const answer of [await hooks.before("shot", LOOK), await hooks.before("click", CLICK)]) {
+      assert.notInclude(answer, '"allow"');
+    }
   });
 
   it("is left out of plan and read-only threads", () => {

@@ -10,7 +10,7 @@ Turn on **Settings → Devices → Computer use**. On macOS, allow **Screen Reco
 
 - **In the background first.** Where it can, Claude uses scripts and app command lines (AppleScript, an app's own scripting, `ffmpeg`, PowerShell), so you can keep using the computer.
 - **Full control when it must.** For steps that have no scripted way, Claude takes the mouse and keyboard. It plans several clicks and keystrokes at a time and checks the screen after each batch.
-- **It asks first.** Each chat asks before its first click or keystroke. Claude also stops to ask before it pays for anything, sends a message, email or file, deletes anything, or changes account settings, even when your request already named that step.
+- **It asks once.** In Full access it doesn't ask. In other modes each chat asks before its first click or keystroke, then runs the rest of the task without asking at each step, until you take the mouse back or press Stop. Claude's scripts and shell commands still follow the chat's mode, so pick **Full access** for a task you want to run hands-free. Claude also stops to ask before it pays for anything, sends a message, email or file, deletes anything, or changes account settings, even when your request already named that step.
 
 ## Watch, take over or stop
 
