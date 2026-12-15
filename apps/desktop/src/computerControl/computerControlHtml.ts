@@ -17,7 +17,7 @@ body{box-sizing:border-box;border:3px solid rgba(167,139,250,.9);box-shadow:inse
 
 export function computerControlStopHtml(stopUrl: string) {
   const working = escape(m(msg("Claude is using your computer")));
-  const takeOver = escape(m(msg("Move the mouse to take over")));
+  const takeOver = escape(m(msg("Press Esc to take over")));
   const stop = escape(
     m(msg("Stop", { $context: "button, stops the agent controlling the computer" })),
   );

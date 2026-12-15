@@ -9,7 +9,7 @@ import {
   COMPUTER_CONTROL_DIR_ENV,
   COMPUTER_CONTROL_DIR_NAME,
   COMPUTER_CONTROL_STOP_FILE,
-  COMPUTER_CONTROL_TOUCH_FILE,
+  COMPUTER_CONTROL_TAKEOVER_FILE,
   parseComputerControlStop,
 } from "@t3tools/shared/computerControl";
 
@@ -44,7 +44,7 @@ export function makeControlFiles(dir: string = computerControlDir()): ControlCha
   }
   return {
     stopAt: () => readComputerControlStop(dir),
-    touchedAt: () => readTime(dir, COMPUTER_CONTROL_TOUCH_FILE),
+    takeoverAt: () => readTime(dir, COMPUTER_CONTROL_TAKEOVER_FILE),
     activity: (acting) => {
       try {
         NodeFS.mkdirSync(dir, { recursive: true });

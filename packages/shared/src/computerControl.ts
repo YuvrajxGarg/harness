@@ -8,10 +8,10 @@ export const COMPUTER_CONTROL_DIR_ENV = "VZN_COMPUTER_CONTROL_DIR";
 export const COMPUTER_CONTROL_STOP_FILE = "stop";
 export const COMPUTER_CONTROL_ACTIVE_PREFIX = "active-";
 /**
- * The desktop app writes the time (milliseconds) here when the user clicks the on-screen bar, so
- * moving the mouse to it to answer an approval is not taken as taking over.
+ * The desktop app writes the time (milliseconds) here when the user presses Esc while an agent
+ * drives the computer. Only that counts as taking over: the mouse moving does not.
  */
-export const COMPUTER_CONTROL_TOUCH_FILE = "touch";
+export const COMPUTER_CONTROL_TAKEOVER_FILE = "takeover";
 
 /** The glow stays while Claude thinks between steps, and fades this long after the last one. */
 const COMPUTER_CONTROL_LINGER_MS = 15_000;

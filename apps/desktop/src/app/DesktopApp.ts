@@ -335,7 +335,7 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
   const electronWindow = yield* ElectronWindow.ElectronWindow;
   const runSyncWithServices = Effect.runSyncWith(yield* Effect.context<never>());
   yield* Effect.sync(() =>
-    computerControlOverlay.install(() =>
+    computerControlOverlay.install(environment.platform, () =>
       Option.getOrNull(runSyncWithServices(electronWindow.main)),
     ),
   ).pipe(Effect.ignoreCause);

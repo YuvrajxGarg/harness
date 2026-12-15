@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 
 import { fitForModel, makeComputerTools, type DesktopDriver, type Point } from "./computerTools.ts";
 import { parseKeyCombo } from "./keys.ts";
@@ -50,18 +51,18 @@ function fakeDesktop(screen = { width: 2560, height: 1440 }) {
     sleep: async () => undefined,
   };
   const activity: Array<boolean> = [];
-  const touch = { at: 0 };
+  const takeover = { at: 0 };
   const tools = makeComputerTools(driver, {
     stopAt: () => stop.at,
     activity: (acting) => activity.push(acting),
-    touchedAt: () => touch.at,
+    takeoverAt: () => takeover.at,
   });
   return {
     tools,
     log,
     stop,
     activity,
-    touch,
+    takeover,
     userMoves: (to: Point) => {
       cursor = to;
     },
@@ -103,32 +104,46 @@ describe("computer tool", () => {
     assert.deepEqual(desktop.activity, [false]);
   });
 
-  it("does not take a click on VZN's on-screen bar as a takeover", async () => {
-    const desktop = fakeDesktop();
-    await desktop.tools.call("computer", { steps: [{ action: "move", coordinate: [10, 10] }] });
-    desktop.userMoves({ x: 700, y: 8 });
-    // Later than any time the tools read, as a click on the bar after the last step is.
-    desktop.touch.at = Number.MAX_SAFE_INTEGER;
-    const result = await desktop.tools.call("computer", {
-      steps: [{ action: "click", coordinate: [20, 20] }],
-    });
-    assert.notInclude(textOf(result), "[vzn-computer:paused]");
-    assert.include(desktop.log.join("\n"), "click");
-  });
-
-  it("pauses when the user moves the mouse between calls", async () => {
+  it("keeps going when the user only moves the mouse", async () => {
     const desktop = fakeDesktop();
     await desktop.tools.call("computer", { steps: [{ action: "move", coordinate: [10, 10] }] });
     desktop.userMoves({ x: 900, y: 600 });
     const result = await desktop.tools.call("computer", {
       steps: [{ action: "click", coordinate: [20, 20] }],
     });
+    assert.notInclude(textOf(result), "[vzn-computer:paused]");
+    assert.include(desktop.log.join("\n"), "click left x1");
+  });
+
+  it("pauses when the user presses Esc between calls", async () => {
+    const desktop = fakeDesktop();
+    await desktop.tools.call("computer", { steps: [{ action: "move", coordinate: [10, 10] }] });
+    desktop.takeover.at = 5;
+    const result = await desktop.tools.call("computer", {
+      steps: [{ action: "click", coordinate: [20, 20] }],
+    });
     assert.include(textOf(result), "[vzn-computer:paused]");
     assert.include(textOf(result), "Did 0 of 1 steps.");
     assert.notInclude(desktop.log.join("\n"), "click");
-    // Once paused, the next call (after the user's go-ahead) runs.
+    // One press pauses once: the next call (after the user's go-ahead) runs.
     await desktop.tools.call("computer", { steps: [{ action: "click", coordinate: [20, 20] }] });
     assert.include(desktop.log.join("\n"), "click left x1");
+  });
+
+  it("does not take Claude's own Escape press as the user's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_000_000 });
+    try {
+      const desktop = fakeDesktop();
+      await desktop.tools.call("computer", { steps: [{ action: "key", text: "Escape" }] });
+      // The watcher saw that press; its time falls inside Claude's own press.
+      desktop.takeover.at = 1_000_100;
+      const result = await desktop.tools.call("computer", {
+        steps: [{ action: "key", text: "a" }],
+      });
+      assert.notInclude(textOf(result), "[vzn-computer:paused]");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stops at the next step after Stop is pressed, once per press", async () => {

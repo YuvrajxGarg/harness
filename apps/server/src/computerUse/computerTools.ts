@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - Compared with the time the desktop app writes when the user clicks its on-screen bar.
+// @effect-diagnostics globalDate:off - Compared with the time the desktop app writes when the user presses Esc.
 import {
   COMPUTER_CONTROL_PAUSED_MARKER,
   COMPUTER_CONTROL_STOPPED_MARKER,
@@ -50,8 +50,8 @@ export interface DesktopDriver {
 export interface ControlChannel {
   readonly stopAt: () => number;
   readonly activity: (acting: boolean) => void;
-  /** When the user last clicked VZN's on-screen bar, such as to answer an approval. */
-  readonly touchedAt?: () => number;
+  /** When the user last pressed Esc to take over, in milliseconds. */
+  readonly takeoverAt?: () => number;
 }
 
 // Claude downsamples past ~1.15 megapixels or 1568 px on the long edge; send that size so the
@@ -61,8 +61,8 @@ const MAX_PIXELS = 1.15 * 1024 * 1024;
 const MAX_STEPS = 40;
 const DEFAULT_SETTLE_MS = 400;
 const MAX_WAIT_MS = 10_000;
-/** The cursor moving further than this between steps means the user took the mouse. */
-const TAKEOVER_DISTANCE = 4;
+/** An Esc seen this soon around Claude's own Escape key press is Claude's, not the user's. */
+const OWN_ESCAPE_MS = 600;
 
 export function fitForModel(width: number, height: number) {
   const scale = Math.min(
@@ -96,7 +96,7 @@ Steps:
 - key: a key or combination, such as "Return", "cmd+c", "ctrl+shift+t".
 - wait: ms, for an app or page to load.
 
-If the user moves the mouse or presses Stop, the call ends early and says so: stop and ask them before you act again.`,
+If the user presses Esc or Stop, the call ends early and says so: stop and ask them before you act again.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -202,16 +202,12 @@ function stringArg(args: Readonly<Record<string, unknown>>, key: string) {
   return typeof value === "string" ? value : undefined;
 }
 
-/** One computer-use session: remembers where it left the cursor and which Stop it has seen. */
+/** One computer-use session: remembers which Stop and which Esc it has seen. */
 export function makeComputerTools(driver: DesktopDriver, control: ControlChannel) {
-  let lastCursor: Point | undefined;
-  /** When lastCursor was read: a click on the on-screen bar after it is not a takeover. */
-  let lastCursorAt = 0;
-  const rememberCursor = async () => {
-    lastCursor = await driver.cursor().catch(() => undefined);
-    lastCursorAt = Date.now();
-  };
   let seenStop = control.stopAt();
+  let seenTakeover = control.takeoverAt?.() ?? 0;
+  /** When Claude itself last pressed Escape, so that press is not taken as the user's. */
+  let ownEscape: { readonly from: number; readonly until: number } | undefined;
   let imageSize: { width: number; height: number } | undefined;
 
   const screenScale = async () => {
@@ -241,21 +237,23 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
     const stopAt = control.stopAt();
     if (stopAt > seenStop) {
       seenStop = stopAt;
-      lastCursor = undefined;
       return `${COMPUTER_CONTROL_STOPPED_MARKER} The user pressed Stop. Do not touch the computer again; end your turn and tell them where you stopped.`;
     }
-    if (lastCursor === undefined) return undefined;
-    const now = await driver.cursor();
-    if ((control.touchedAt?.() ?? 0) > lastCursorAt) {
-      lastCursor = now;
-      lastCursorAt = Date.now();
+    const takeoverAt = control.takeoverAt?.() ?? 0;
+    if (takeoverAt <= seenTakeover) return undefined;
+    seenTakeover = takeoverAt;
+    if (ownEscape && takeoverAt >= ownEscape.from && takeoverAt <= ownEscape.until) {
       return undefined;
     }
-    if (Math.hypot(now.x - lastCursor.x, now.y - lastCursor.y) <= TAKEOVER_DISTANCE) {
-      return undefined;
-    }
-    lastCursor = undefined;
-    return `${COMPUTER_CONTROL_PAUSED_MARKER} The user moved the mouse and took over. Stop, tell them where you got to, and ask before you use the mouse or keyboard again.`;
+    return `${COMPUTER_CONTROL_PAUSED_MARKER} The user pressed Esc and took over. Stop, tell them where you got to, and ask before you use the mouse or keyboard again.`;
+  };
+
+  const pressKey = async (combo: string) => {
+    if (!/\besc(ape)?\b/i.test(combo)) return driver.key(combo);
+    const from = Date.now();
+    ownEscape = { from, until: from + OWN_ESCAPE_MS };
+    await driver.key(combo);
+    ownEscape = { from, until: Date.now() + OWN_ESCAPE_MS };
   };
 
   const runStep = async (step: Step) => {
@@ -295,7 +293,7 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
           ? driver.type(step.text)
           : step.action === "paste"
             ? driver.paste(step.text)
-            : driver.key(step.text);
+            : pressKey(step.text);
       case "wait":
         return driver.sleep(Math.min(MAX_WAIT_MS, Math.max(0, step.ms ?? 1000)));
       default:
@@ -340,7 +338,6 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
             );
             break;
           }
-          await rememberCursor();
         }
       } finally {
         control.activity(false);
@@ -406,7 +403,6 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
       throw new Error(`Unknown apps action "${action}".`);
     } finally {
       control.activity(false);
-      await rememberCursor();
     }
   };
 

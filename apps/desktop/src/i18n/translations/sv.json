@@ -26,7 +26,7 @@
   "ef5a54a1bcfe45cc": "Another VZN server (for example `vzn serve`, or one started over SSH) is using this VZN home (PID {pid}, port {port}, version {version}). If a VZN app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen VZN. You can also set a separate T3CODE_HOME and pair with the running server.",
   "09df709be5261f7b": "Another VZN server (for example `vzn serve`, or one started over SSH) is using this VZN home (PID {pid}, port {port}). If a VZN app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen VZN. You can also set a separate T3CODE_HOME and pair with the running server.",
   "1a01550a569b11ce": "Claude använder din dator",
-  "2530fb86ea25e5f4": "Rör musen för att ta över",
+  "8b8f5a5db6cc0ab2": "Tryck på Esc för att ta över",
   "e03076df352d2756": "Stoppa",
   "b2c5cf46e76b2b10": "Claude behöver ditt OK",
   "7f4a6a529435b2ab": "Tillåt",

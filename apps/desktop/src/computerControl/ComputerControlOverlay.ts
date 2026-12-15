@@ -1,6 +1,7 @@
 // @effect-diagnostics globalDate:off -- Activity times come from another process's wall clock.
 // @effect-diagnostics globalTimers:off -- The watcher runs outside any Effect fiber, like the voice popup.
 // @effect-diagnostics nodeBuiltinImport:off -- Reads the shared folder the computer-use server writes.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -11,7 +12,7 @@ import {
   COMPUTER_CONTROL_ACTIVE_PREFIX,
   COMPUTER_CONTROL_DIR_NAME,
   COMPUTER_CONTROL_STOP_FILE,
-  COMPUTER_CONTROL_TOUCH_FILE,
+  COMPUTER_CONTROL_TAKEOVER_FILE,
   computerControlShowing,
   parseComputerControlActivity,
   type ComputerControlActivity,
@@ -35,6 +36,25 @@ const PILL_WIDTH = 380;
 const PILL_HEIGHT = 44;
 const CARD_WIDTH = 460;
 const CARD_HEIGHT = 140;
+
+// Reads the hardware key state, which Claude's own synthetic key presses do not change, and
+// prints "esc" when Esc goes down. Background-only so it gets no Dock tile; ends with VZN.
+const ESC_POLLER_SCRIPT = `
+ObjC.import("AppKit");
+$.NSApplication.sharedApplication.setActivationPolicy($.NSApplicationActivationPolicyProhibited);
+ObjC.import("CoreGraphics");
+ObjC.import("unistd");
+function run() {
+  const ESCAPE = 53;
+  let down = false;
+  while ($.getppid() !== 1) {
+    const now = $.CGEventSourceKeyState(1, ESCAPE);
+    if (now && !down) console.log("esc");
+    down = now;
+    delay(0.03);
+  }
+  return "orphaned";
+}`;
 
 /** An approval the main window published for the menu bar, as far as the bar needs it. */
 export interface ShownApproval extends ComputerControlApproval {
@@ -153,10 +173,13 @@ class ComputerControlOverlay {
   private approval: ShownApproval | null = null;
   /** What the bar window last loaded, so it reloads only when that changes. */
   private shownPage = "";
+  private escWatcher: NodeChildProcess.ChildProcess | null = null;
+  private platform: NodeJS.Platform | null = null;
 
   /** `main` is the window that publishes approvals and answers them. */
-  install(main: () => Electron.BrowserWindow | null = () => null) {
+  install(platform: NodeJS.Platform, main: () => Electron.BrowserWindow | null = () => null) {
     if (this.timer) return;
+    this.platform = platform;
     this.main = main;
     this.timer = setInterval(() => this.poll(), POLL_MS);
     Electron.ipcMain.on(MENU_BAR_PUBLISH_CHANNEL, this.onPublish);
@@ -175,22 +198,51 @@ class ComputerControlOverlay {
     if (main && !main.isDestroyed()) main.webContents.send(MENU_BAR_EVENT_CHANNEL, event);
   }
 
-  /** A click on the bar: the agent's tools must not take the mouse moving there as a takeover. */
-  private touch() {
+  /** Esc pressed on the keyboard: the one way to take over besides Stop. */
+  private takeOver() {
     try {
       NodeFS.mkdirSync(this.dir, { recursive: true });
       NodeFS.writeFileSync(
-        NodePath.join(this.dir, COMPUTER_CONTROL_TOUCH_FILE),
+        NodePath.join(this.dir, COMPUTER_CONTROL_TAKEOVER_FILE),
         String(Date.now()),
       );
     } catch {
-      // Without it the agent pauses and asks again, which is safe.
+      // Stop still works.
     }
+  }
+
+  private startEscWatcher() {
+    if (this.escWatcher || this.platform !== "darwin") return;
+    const child = NodeChildProcess.spawn(
+      "/usr/bin/osascript",
+      ["-l", "JavaScript", "-e", ESC_POLLER_SCRIPT],
+      {
+        // JXA console.log writes to stderr.
+        stdio: ["ignore", "ignore", "pipe"],
+      },
+    );
+    let buffered = "";
+    child.stderr?.setEncoding("utf8");
+    child.stderr?.on("data", (chunk: string) => {
+      buffered += chunk;
+      const lines = buffered.split("\n");
+      buffered = lines.pop() ?? "";
+      if (lines.some((line) => line.trim() === "esc")) this.takeOver();
+    });
+    child.on("error", () => undefined);
+    child.once("exit", () => {
+      if (this.escWatcher === child) this.escWatcher = null;
+    });
+    this.escWatcher = child;
+  }
+
+  private stopEscWatcher() {
+    this.escWatcher?.kill();
+    this.escWatcher = null;
   }
 
   private answer(decision: "accept" | "decline") {
     const approval = this.approval;
-    this.touch();
     if (!approval || approval.sending) return;
     this.toMain({ type: "action", action: { type: "answer", key: approval.key, decision } });
   }
@@ -252,6 +304,7 @@ class ComputerControlOverlay {
       this.shownPage = "";
     }
     this.toMain({ type: "overlay", visible: true });
+    this.startEscWatcher();
     this.layout();
     this.glow.showInactive();
     this.pill.showInactive();
@@ -290,6 +343,7 @@ class ComputerControlOverlay {
     this.showing = false;
     this.approval = null;
     this.toMain({ type: "overlay", visible: false });
+    this.stopEscWatcher();
     this.glow?.hide();
     this.pill?.hide();
   }
@@ -298,6 +352,7 @@ class ComputerControlOverlay {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     Electron.ipcMain.removeListener(MENU_BAR_PUBLISH_CHANNEL, this.onPublish);
+    this.stopEscWatcher();
     for (const window of [this.glow, this.pill]) {
       if (window && !window.isDestroyed()) window.destroy();
     }

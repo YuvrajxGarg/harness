@@ -28,7 +28,7 @@ Work in the background first, so the user can keep using the computer:
 When you drive the screen:
 - Look first: call \`${COMPUTER}\` with no steps. Then give every step you can already plan in one call (click, type, key, wait), and check the screenshot that comes back. Prefer keyboard shortcuts to clicks.
 - Use \`${APPS}\` to open an app or bring a window to the front, and \`${PREFIX}zoom\` to read small text.
-- If a call says the user moved the mouse or pressed Stop, stop at once: tell them where you got to and wait for them.
+- If a call says the user pressed Esc or Stop, stop at once: tell them where you got to and wait for them.
 
 Before a step that pays, buys or spends money, sends or posts a message, email or file, deletes or overwrites data, or changes account, password or security settings, stop and ask the user with AskUserQuestion, naming exactly what will happen (for example: send render.mp4 to the WhatsApp group "Team" as a document). Ask each time, even when their request already named the step.
 
@@ -76,7 +76,7 @@ function acts(toolName: string, input: unknown) {
 
 /**
  * Full access never asks. Otherwise looking is allowed, the first action in a session asks, and so
- * does the first after the user takes the mouse back or presses Stop; once approved, the rest of
+ * does the first after the user presses Esc to take over or presses Stop; once approved, the rest of
  * the session's computer actions run without asking. Stop ends the turn at the next tool call,
  * whichever tool it is.
  */
