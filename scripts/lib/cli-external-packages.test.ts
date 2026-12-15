@@ -12,6 +12,7 @@ import { findEsmImportsOfExternalPackages } from "./cli-executable-imports.ts";
 import {
   isRuntimeExternalCliDependency,
   findInlinedExternalPackages,
+  isCliStagedProcessDependency,
   selectCliRuntimeExternalDependencies,
   shouldBundleCliDependency,
 } from "./cli-external-packages.ts";
@@ -171,12 +172,12 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
 });
 
 describe("selectCliRuntimeExternalDependencies", () => {
-  it("stages the computer-use server, which runs as its own process", () => {
+  it("stages the computer-use server's native input package", () => {
     assert.deepStrictEqual(
-      selectCliRuntimeExternalDependencies({ "computer-use-mcp": "1.8.0", diff: "8.0.3" }),
-      { "computer-use-mcp": "1.8.0" },
+      selectCliRuntimeExternalDependencies({ "@nut-tree-fork/nut-js": "4.2.6", diff: "8.0.3" }),
+      { "@nut-tree-fork/nut-js": "4.2.6" },
     );
-    assert.isTrue(shouldBundleCliDependency("computer-use-mcp"));
+    assert.isTrue(isCliStagedProcessDependency("@nut-tree-fork/nut-js"));
   });
 });
 

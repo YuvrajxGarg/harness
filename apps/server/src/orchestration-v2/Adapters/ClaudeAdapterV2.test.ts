@@ -1231,7 +1231,8 @@ describe("ClaudeAdapterV2 crew handoff guard", () => {
     const preToolUse = options({ crew: true, computerUse: true }).hooks?.PreToolUse ?? [];
     assert.deepEqual(
       preToolUse.map((matcher) => matcher.matcher),
-      ["^Bash$", "^(Agent|Task)$", "mcp__vzn-computer__computer"],
+      // Computer use's Stop hook watches every tool, so it has no matcher.
+      ["^Bash$", "^(Agent|Task)$", undefined, "^mcp__vzn-computer__"],
     );
     const decision = await preToolUse[1]!.hooks[0]!(
       {

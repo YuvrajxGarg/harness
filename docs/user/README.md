@@ -60,6 +60,7 @@ VZN is an open-source control plane for coding agents. It gives the coding agent
 - [Built-in browser](./browser.md) — Preview tabs, profiles, viewports, element picker, annotations, recordings, and agent browser access.
 - [Import browser sessions](./browser-import.md) — Copying cookies from Chrome, Safari, Firefox, Zen, or Helium into the desktop preview browser.
 - [Use VZN as your default browser](./default-browser.md) — Opening links and HTML files in VZN on macOS.
+- [Computer use](./computer-use.md) — Let Claude work your desktop apps: in the background where it can, with full control where it must, and how to take over or stop.
 - [Devices](./devices.md) — Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.
 - [Visual replies and MCP apps](./html-renders.md) — Inline HTML charts/diagrams/mockups and interactive MCP Apps.
 - [SnapShots](./snap-shot.md) — Desktop window capture with accessibility text attached to drafts.

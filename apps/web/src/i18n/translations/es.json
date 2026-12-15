@@ -8471,7 +8471,7 @@
   "c07fc2cd79fb94c4": "Grabación de pantalla",
   "242de8a185659569": "Lets agents take screenshots to see what is on screen.",
   "1aa90199bc06064a": "Lets agents move the mouse, click and type.",
-  "d3967de4a62b72db": "Claude agents can see this computer's screen and use its mouse and keyboard. Each chat asks before its first click or keystroke, and agents stop to ask before paying, sending messages or deleting anything. Applies when an agent session next starts.",
+  "ee634fcadcf098e1": "Claude puede usar las apps de este ordenador por ti: en segundo plano con scripts cuando puede, y con el ratón y el teclado cuando debe. El borde de la pantalla brilla mientras controla; mueve el ratón o pulsa Detener para tomar el control. Cada chat pregunta antes del primer clic, y Claude se detiene a preguntar antes de pagar, enviar o borrar algo. Se aplica la próxima vez que se inicie una sesión de agente.",
   "79a353dc952fd74e": "macOS needs both before an agent can see the screen and click. Allow opens System Settings: switch VZN on there, then come back.",
   "4f3ccd10aacb6221": "Dispositivos de VZN Connect",
   "2a2675972bd6818a": "¿Revocar {name}?",

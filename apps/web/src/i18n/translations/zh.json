@@ -8488,7 +8488,7 @@
   "c07fc2cd79fb94c4": "屏幕录制",
   "242de8a185659569": "Lets agents take screenshots to see what is on screen.",
   "1aa90199bc06064a": "Lets agents move the mouse, click and type.",
-  "d3967de4a62b72db": "Claude agents can see this computer's screen and use its mouse and keyboard. Each chat asks before its first click or keystroke, and agents stop to ask before paying, sending messages or deleting anything. Applies when an agent session next starts.",
+  "ee634fcadcf098e1": "Claude 可以替你使用这台电脑上的应用：能用脚本时在后台完成，必须时才用鼠标和键盘。Claude 操作时屏幕边缘会发光；移动鼠标或按“停止”即可接管。每个对话在第一次点击前会先询问，Claude 在付款、发送或删除任何内容前也会停下来询问。下次启动智能体会话时生效。",
   "79a353dc952fd74e": "macOS needs both before an agent can see the screen and click. Allow opens System Settings: switch VZN on there, then come back.",
   "4f3ccd10aacb6221": "VZN Connect 设备",
   "2a2675972bd6818a": "撤销 {name}？",

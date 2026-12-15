@@ -67,7 +67,7 @@ export function ComputerUseSettings() {
         settingKeys={["enableAgentComputerUse"]}
         {...setting("agent-computer-use")}
         description={gt(
-          "Claude agents can see this computer's screen and use its mouse and keyboard. Each chat asks before its first click or keystroke, and agents stop to ask before paying, sending messages or deleting anything. Applies when an agent session next starts.",
+          "Claude can use this computer's apps for you: in the background with scripts where it can, and with the mouse and keyboard where it must. The screen edge glows while it drives; move the mouse or press Stop to take over. Each chat asks before its first click, and Claude stops to ask before paying, sending or deleting anything. Applies when an agent session next starts.",
         )}
         control={
           <ScopedSwitch
