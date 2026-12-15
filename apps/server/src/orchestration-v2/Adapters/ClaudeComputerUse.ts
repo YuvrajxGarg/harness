@@ -75,10 +75,10 @@ function acts(toolName: string, input: unknown) {
 }
 
 /**
- * The first action in a session asks, whatever the permission mode, and so does the first after
- * the user takes the mouse back. The hook never answers allow: looking, and every action after the
- * user's approval, go through the thread's own permission mode. Stop ends the turn at the next
- * tool call, whichever tool it is.
+ * Looking is allowed. The first action in a session asks, whatever the permission mode, and so
+ * does the first after the user takes the mouse back or presses Stop; once approved, the rest of
+ * the session's computer actions run without asking. Stop ends the turn at the next tool call,
+ * whichever tool it is.
  */
 function sessionHooks(readStopAt: () => number) {
   let granted = false;
@@ -87,6 +87,13 @@ function sessionHooks(readStopAt: () => number) {
   // Only a call this hook asked about can grant: a PostToolUse for one means the user approved it.
   const asked = new Set<string>();
   const stopped = () => ({ continue: false, stopReason: STOP_REASON });
+  const decide = (permissionDecision: "allow" | "ask", reason: string) => ({
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse" as const,
+      permissionDecision,
+      permissionDecisionReason: reason,
+    },
+  });
 
   const anyTool: HookCallback = (hookInput) => {
     if (hookInput.hook_event_name !== "PreToolUse" || !usedComputer) return Promise.resolve({});
@@ -99,16 +106,16 @@ function sessionHooks(readStopAt: () => number) {
   const before: HookCallback = (hookInput) => {
     if (hookInput.hook_event_name !== "PreToolUse") return Promise.resolve({});
     usedComputer = true;
-    if (granted || !acts(hookInput.tool_name, hookInput.tool_input)) return Promise.resolve({});
+    if (!acts(hookInput.tool_name, hookInput.tool_input)) {
+      return Promise.resolve(decide("allow", "Computer use is on: looking needs no approval."));
+    }
+    if (granted) {
+      return Promise.resolve(decide("allow", "Approved earlier in this session."));
+    }
     asked.add(hookInput.tool_use_id);
-    return Promise.resolve({
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse" as const,
-        permissionDecision: "ask" as const,
-        permissionDecisionReason:
-          "Claude wants to control your mouse and keyboard in this session.",
-      },
-    });
+    return Promise.resolve(
+      decide("ask", "Claude wants to control your mouse and keyboard in this session."),
+    );
   };
   const after: HookCallback = (hookInput) => {
     if (hookInput.hook_event_name !== "PostToolUse") return Promise.resolve({});
