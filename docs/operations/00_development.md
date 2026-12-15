@@ -48,6 +48,17 @@ openssl rand -hex 32
 
 Restart `vp run dev --share` and open its printed pairing URL once per browser profile. Never commit or publish the token or startup URLs. Desktop and non-dev servers ignore it; see [environment auth](../internals/04_environment-auth.md#reusable-dev-credential).
 
+### Lid-closed preview
+
+The unfinished lid-closed work is hidden: battery, heat and Wi-Fi guards, pause and resume, the Mac
+menu bar popover and the phone's computer controls. Releases have no setting for it. Start VZN with
+`VZN_LID_CLOSED_PREVIEW=1` to turn all of it on, for example `VZN_LID_CLOSED_PREVIEW=1 vp run
+dev:desktop`. A packaged test build gets it with
+`open -n --env VZN_LID_CLOSED_PREVIEW=1 "<path to the .app>"` after quitting it. It is read once at
+start by the server and the desktop shell; web and phone follow the connected server. When the
+feature ships, delete [the switch](../../packages/shared/src/lidClosedPreview.ts) and add the "Menu
+bar and phone controls" section of `docs/user/diagnostics.md` back from #119.
+
 ## Checks
 
 - `vp run check:changed` — CI's fast checks for your branch (format, lint, knip, affected typechecks, nearby tests, and React Compiler coverage).

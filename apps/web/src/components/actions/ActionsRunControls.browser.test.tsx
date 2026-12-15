@@ -122,6 +122,8 @@ const liveJobs = [
 describe("rerun and cancel", () => {
   it("asks first, says what stops and that a release waits on main, then cancels once", async () => {
     setup(running, liveJobs);
+    // Read later than any clock: the clicks' focus must not read again, only the cancel.
+    state.answers = [answer([running], { updatedAt: Number.MAX_SAFE_INTEGER })];
     await using screen = await show();
     await screen.getByRole("button", { name: "Cancel run" }).click();
     expect(state.sent).toEqual([]);

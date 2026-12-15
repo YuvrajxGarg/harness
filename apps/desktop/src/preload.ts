@@ -303,6 +303,19 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.removeListener(IpcChannels.MENU_ACTION_CHANNEL, wrappedListener);
     };
   },
+  menuBar: {
+    publish: (state) => ipcRenderer.send(IpcChannels.MENU_BAR_PUBLISH_CHANNEL, state),
+    onEvent: (listener) => {
+      const wrappedListener = (_event: Electron.IpcRendererEvent, event: unknown) => {
+        if (typeof event !== "object" || event === null || !("type" in event)) return;
+        listener(event as Parameters<typeof listener>[0]);
+      };
+      ipcRenderer.on(IpcChannels.MENU_BAR_EVENT_CHANNEL, wrappedListener);
+      return () => {
+        ipcRenderer.removeListener(IpcChannels.MENU_BAR_EVENT_CHANNEL, wrappedListener);
+      };
+    },
+  },
   voicePopup: {
     update: (state) => ipcRenderer.send(IpcChannels.VOICE_POPUP_UPDATE_CHANNEL, state),
     levels: (levels) => ipcRenderer.send(IpcChannels.VOICE_POPUP_LEVELS_UPDATE_CHANNEL, levels),

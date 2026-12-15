@@ -133,6 +133,17 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverSignalProcess]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverReportClientActivity]: AuthOrchestrationReadScope,
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentGuardsSubscribe]: AuthOrchestrationReadScope,
+  // Stopping and continuing agents is what the app's Stop and Resume do. Neither call can change
+  // a guard limit or a lid setting: those are fixed in the server and set on the Mac only.
+  [WS_METHODS.agentGuardsPause]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentGuardsResume]: AuthOrchestrationOperateScope,
+  [WS_METHODS.hostControlSubscribe]: AuthOrchestrationReadScope,
+  // What a paired phone may do to the computer itself: ask it to stay awake or to sleep.
+  [WS_METHODS.hostControlStayAwake]: AuthOrchestrationOperateScope,
+  [WS_METHODS.hostControlSleepNow]: AuthOrchestrationOperateScope,
+  // The master switch. The handler also refuses every session but the computer's own app.
+  [WS_METHODS.hostControlSetKeepAwake]: AuthSettingsWriteScope,
   [WS_METHODS.workflowsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsCounts]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsGet]: AuthOrchestrationReadScope,

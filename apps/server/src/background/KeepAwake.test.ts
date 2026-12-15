@@ -43,3 +43,12 @@ describe("KeepAwake.inhibitorCommand", () => {
     ).toBe(String.raw`D:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`);
   });
 });
+
+describe("KeepAwake.wantsHold", () => {
+  it("holds for working agents or a person's stay awake, and never with the switch off", () => {
+    expect(KeepAwake.wantsHold({ enabled: true, manual: false }, true)).toBe(true);
+    expect(KeepAwake.wantsHold({ enabled: true, manual: true }, false)).toBe(true);
+    expect(KeepAwake.wantsHold({ enabled: true, manual: false }, false)).toBe(false);
+    expect(KeepAwake.wantsHold({ enabled: false, manual: true }, true)).toBe(false);
+  });
+});

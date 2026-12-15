@@ -1502,6 +1502,45 @@ ${associatedDomains}
 `;
 }
 
+/**
+ * Entitlements for a self-signed Mac build. electron-builder's defaults leave out the microphone
+ * and camera, and the hardened runtime then denies both with no prompt, so voice input and every
+ * terminal or agent command that records gets silence.
+ */
+export function renderMacSelfSignEntitlements(): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+    <key>com.apple.security.automation.apple-events</key>
+    <true/>
+    <key>com.apple.security.device.camera</key>
+    <true/>
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+  </dict>
+</plist>
+`;
+}
+
+function withMacSelfSignEntitlements<T extends Record<string, unknown>>(
+  buildConfig: T,
+  entitlementsPath: string | undefined,
+): T {
+  if (entitlementsPath === undefined) return buildConfig;
+  const mac = (buildConfig.mac ?? {}) as Record<string, unknown>;
+  return {
+    ...buildConfig,
+    mac: { ...mac, entitlements: entitlementsPath, entitlementsInherit: entitlementsPath },
+  };
+}
+
 export function resolveFffNativeDependencies(
   platform: typeof BuildPlatform.Type,
   arch: typeof BuildArch.Type,
@@ -4143,6 +4182,14 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     );
   }
 
+  const macSelfSignEntitlementsPath =
+    options.platform === "mac" && options.signed && macSelfSignIdentity !== undefined
+      ? path.join(stageAppDir, "entitlements.self-sign.mac.plist")
+      : undefined;
+  if (macSelfSignEntitlementsPath) {
+    yield* fs.writeFileString(macSelfSignEntitlementsPath, renderMacSelfSignEntitlements());
+  }
+
   const stageDependencies =
     options.platform === "win"
       ? { ...resolvedDesktopRuntimeDependencies }
@@ -4179,22 +4226,25 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     homepage: "https://github.com/YuvrajxGarg/vzn",
     author: "PXLVZN",
     main: "apps/desktop/dist-electron/boot.cjs",
-    build: yield* createBuildConfig(
-      options.platform,
-      options.target,
-      appVersion,
-      options.signed,
-      options.mockUpdates,
-      options.mockUpdateServerPort,
-      macPasskeySigning && macEntitlementsPath
-        ? {
-            entitlementsPath: macEntitlementsPath,
-            provisioningProfilePath: macPasskeySigning.provisioningProfilePath,
-          }
-        : undefined,
-      bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime }),
-      options.arch,
-      options.testBuild,
+    build: withMacSelfSignEntitlements(
+      yield* createBuildConfig(
+        options.platform,
+        options.target,
+        appVersion,
+        options.signed,
+        options.mockUpdates,
+        options.mockUpdateServerPort,
+        macPasskeySigning && macEntitlementsPath
+          ? {
+              entitlementsPath: macEntitlementsPath,
+              provisioningProfilePath: macPasskeySigning.provisioningProfilePath,
+            }
+          : undefined,
+        bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime }),
+        options.arch,
+        options.testBuild,
+      ),
+      macSelfSignEntitlementsPath,
     ),
     dependencies: stageDependencies,
     devDependencies: {

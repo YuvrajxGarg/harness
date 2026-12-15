@@ -327,6 +327,23 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
     }),
   );
 
+  it.effect("tells clients about the lid-closed preview only when it is switched on", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped();
+      const advertised = (env: NodeJS.ProcessEnv) =>
+        ServerEnvironment.ServerEnvironment.pipe(
+          Effect.flatMap((environment) => environment.getDescriptor),
+          Effect.map((descriptor) => descriptor.capabilities.lidClosedPreview),
+          Effect.provide(Layer.fresh(layerServerEnvironment(baseDir))),
+          Effect.provideService(HostProcess.Environment, env),
+        );
+
+      expect(yield* advertised({})).toBeUndefined();
+      expect(yield* advertised({ VZN_LID_CLOSED_PREVIEW: "1" })).toBe(true);
+    }),
+  );
+
   it.effect("reports agent activity publishing from the current secret state", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

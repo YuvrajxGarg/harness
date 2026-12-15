@@ -47,6 +47,9 @@ import {
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerProvider,
+  type AgentGuardSnapshot,
+  type HostControlStatus,
+  AuthStandardClientScopes,
 } from "@t3tools/contracts";
 import { SOCKET_FRAME_PARTS_QUERY_PARAM } from "@t3tools/shared/socketFrameParts";
 import * as Deferred from "effect/Deferred";
@@ -140,6 +143,9 @@ import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolve
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
+import * as AgentGuards from "./background/AgentGuards.ts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostControl from "./background/HostControl.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -904,6 +910,8 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
   Layer.mock(ReviewService.ReviewService)({}),
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
+  Layer.mock(AgentGuards.AgentGuards)({}),
+  Layer.mock(HostControl.HostControl)({}),
   Workflows.layerDisabled,
   Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
@@ -3195,6 +3203,206 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
     assert.deepEqual(
       refused.map((error) => error._tag),
       Array.from({ length: 3 }, () => "EnvironmentAuthorizationError"),
+    );
+    assert.deepEqual(calls, []);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+const hostControlTags = [
+  WS_METHODS.agentGuardsSubscribe,
+  WS_METHODS.agentGuardsPause,
+  WS_METHODS.agentGuardsResume,
+  WS_METHODS.hostControlSubscribe,
+  WS_METHODS.hostControlStayAwake,
+  WS_METHODS.hostControlSetKeepAwake,
+  WS_METHODS.hostControlSleepNow,
+] as const;
+const hostControlRpcs = WsRpcGroup.omit(
+  ...[...WsRpcGroup.requests.keys()].filter(
+    (
+      tag,
+    ): tag is Exclude<
+      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      (typeof hostControlTags)[number]
+    > => !(hostControlTags as ReadonlyArray<string>).includes(tag),
+  ),
+);
+
+/** A client for the host controls signed in as `subject`; `calls` records what got through. */
+const makeHostControlClient = Effect.fn("test.makeHostControlClient")(function* (
+  subject: string,
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+  calls: Array<string>,
+  /** The environment the server starts with. */
+  env: NodeJS.ProcessEnv = { ...process.env, VZN_LID_CLOSED_PREVIEW: "1" },
+) {
+  const status: HostControlStatus = {
+    inputs: {
+      batteryPercent: 80,
+      onBattery: "false",
+      lidClosed: "false",
+      thermalState: "nominal",
+      online: "true",
+    },
+    keepAwakeEnabled: true,
+    holdsWhileAgentsWork: true,
+    stayAwakeUntil: null,
+    stayAwakeBlockedBy: null,
+    canSleepNow: true,
+    sleepFailed: false,
+  };
+  const guardSnapshot: AgentGuardSnapshot = {
+    inputs: status.inputs,
+    activeGuards: [],
+    pausedAllReasons: [],
+    pausedThreads: [],
+    events: [],
+  };
+  const services = Layer.mergeAll(
+    layerUnusedConfigRpcServices,
+    Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+    Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+    Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+    Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+    Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+    Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+    Layer.mock(ScratchThreadPromotion.ScratchThreadPromotion)({}),
+    Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+    Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+    Layer.mock(HostControl.HostControl)({
+      stayAwake: ({ minutes }) =>
+        Effect.sync(() => calls.push(`stayAwake ${minutes}`)).pipe(Effect.as(status)),
+      setKeepAwake: ({ enabled }) =>
+        Effect.sync(() => calls.push(`setKeepAwake ${enabled}`)).pipe(Effect.as(status)),
+      sleepNow: Effect.sync(() => calls.push("sleepNow")).pipe(
+        Effect.as({ accepted: true, pausedThreadIds: [] }),
+      ),
+      changes: Stream.make(status),
+    }),
+    Layer.mock(AgentGuards.AgentGuards)({
+      snapshot: Effect.sync(() => calls.push("guard snapshot")).pipe(Effect.as(guardSnapshot)),
+      changes: Stream.empty,
+      pause: () =>
+        Effect.sync(() => calls.push("pause")).pipe(
+          Effect.as({ threadIds: [], snapshot: guardSnapshot }),
+        ),
+      resume: () =>
+        Effect.sync(() => calls.push("resume")).pipe(
+          Effect.as({ threadIds: [], snapshot: guardSnapshot }),
+        ),
+    }),
+  );
+  return yield* RpcTest.makeClient(hostControlRpcs).pipe(
+    Effect.provide(
+      layerWsRpc(
+        {
+          sessionId: AuthSessionId.make("host-control-test"),
+          subject,
+          method: "bearer-access-token",
+          scopes: [...scopes],
+        },
+        {},
+        yield* ServerBrowser.ServerBrowser,
+        () => Effect.void,
+        { secretReferences: true },
+      ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+    ),
+    Effect.provideService(HostProcess.Environment, env),
+  );
+});
+
+it.effect("every lid-closed call refuses while the preview is off", () =>
+  Effect.gen(function* () {
+    const calls: Array<string> = [];
+    const { VZN_LID_CLOSED_PREVIEW: _unset, ...env } = process.env;
+    // Even the computer's own app, with every scope.
+    const app = yield* makeHostControlClient(
+      HostControl.THIS_COMPUTER_SUBJECT,
+      AuthStandardClientScopes,
+      calls,
+      env,
+    );
+    const refused = yield* Effect.all([
+      app[WS_METHODS.agentGuardsSubscribe]({}).pipe(Stream.runDrain, Effect.flip),
+      app[WS_METHODS.agentGuardsPause]({}).pipe(Effect.flip),
+      app[WS_METHODS.agentGuardsResume]({}).pipe(Effect.flip),
+      app[WS_METHODS.hostControlSubscribe]({}).pipe(Stream.runDrain, Effect.flip),
+      app[WS_METHODS.hostControlStayAwake]({ minutes: 60 }).pipe(Effect.flip),
+      app[WS_METHODS.hostControlSetKeepAwake]({ enabled: false }).pipe(Effect.flip),
+      app[WS_METHODS.hostControlSleepNow]({}).pipe(Effect.flip),
+    ]);
+    assert.deepEqual(
+      refused.map((error) => error._tag),
+      Array(7).fill("EnvironmentAuthorizationError"),
+    );
+    assert.deepEqual(calls, []);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("pause, resume and the live status answer with the preview on", () =>
+  Effect.gen(function* () {
+    const calls: Array<string> = [];
+    const app = yield* makeHostControlClient(
+      HostControl.THIS_COMPUTER_SUBJECT,
+      AuthStandardClientScopes,
+      calls,
+    );
+    yield* app[WS_METHODS.agentGuardsSubscribe]({}).pipe(Stream.take(1), Stream.runDrain);
+    yield* app[WS_METHODS.agentGuardsPause]({});
+    yield* app[WS_METHODS.agentGuardsResume]({});
+    yield* app[WS_METHODS.hostControlSubscribe]({}).pipe(Stream.take(1), Stream.runDrain);
+    assert.deepEqual(calls, ["guard snapshot", "pause", "resume"]);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("a paired phone can ask the computer to stay awake or sleep, but not the switch", () =>
+  Effect.gen(function* () {
+    const calls: Array<string> = [];
+    // Even with every scope a paired client gets by default.
+    const phone = yield* makeHostControlClient("one-time-token", AuthStandardClientScopes, calls);
+
+    yield* phone[WS_METHODS.hostControlStayAwake]({ minutes: 45 });
+    yield* phone[WS_METHODS.hostControlStayAwake]({ minutes: null });
+    yield* phone[WS_METHODS.hostControlSleepNow]({});
+    for (const enabled of [false, true]) {
+      const refused = yield* phone[WS_METHODS.hostControlSetKeepAwake]({ enabled }).pipe(
+        Effect.flip,
+      );
+      assert.equal(refused._tag, "EnvironmentAuthorizationError");
+    }
+    assert.deepEqual(calls, ["stayAwake 45", "stayAwake null", "sleepNow"]);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("only the computer's own app flips the keep-awake switch", () =>
+  Effect.gen(function* () {
+    const calls: Array<string> = [];
+    const app = yield* makeHostControlClient(
+      HostControl.THIS_COMPUTER_SUBJECT,
+      AuthStandardClientScopes,
+      calls,
+    );
+    yield* app[WS_METHODS.hostControlSetKeepAwake]({ enabled: false });
+    assert.deepEqual(calls, ["setKeepAwake false"]);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("a session that can only read can neither keep the computer awake nor sleep it", () =>
+  Effect.gen(function* () {
+    const calls: Array<string> = [];
+    const reader = yield* makeHostControlClient(
+      "one-time-token",
+      [AuthOrchestrationReadScope],
+      calls,
+    );
+    const refused = yield* Effect.all([
+      reader[WS_METHODS.hostControlStayAwake]({ minutes: 60 }).pipe(Effect.flip),
+      reader[WS_METHODS.hostControlSleepNow]({}).pipe(Effect.flip),
+      reader[WS_METHODS.hostControlSetKeepAwake]({ enabled: false }).pipe(Effect.flip),
+    ]);
+    assert.deepEqual(
+      refused.map((error) => error._tag),
+      Array(3).fill("EnvironmentAuthorizationError"),
     );
     assert.deepEqual(calls, []);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),

@@ -7,6 +7,7 @@ import type {
   DesktopTrayThread,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { lidClosedPreview } from "@t3tools/shared/lidClosedPreview";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -19,10 +20,12 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as DesktopState from "../app/DesktopState.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
+import { getDesktopUrl } from "../electron/ElectronProtocol.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { m } from "../i18n/messages.ts";
 import * as DesktopIpc from "../ipc/DesktopIpc.ts";
 import * as IpcChannels from "../ipc/channels.ts";
+import { makeMenuBarPopover } from "../menuBar/MenuBarPopover.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
 import {
@@ -353,14 +356,32 @@ export const installDesktopTray = Effect.fn("desktop.tray.install")(function* ()
     return Electron.Menu.buildFromTemplate(template);
   };
 
+  // A click shows or hides the window. In the lid-closed preview, a Mac click opens the popover.
+  const popover =
+    platform === "darwin" && (yield* lidClosedPreview)
+      ? makeMenuBarPopover({
+          createWindow: (options) =>
+            runSync(electronWindow.create(options, { auxiliary: true }).pipe(Effect.orDie)),
+          iconBounds: () => tray.getBounds(),
+          preloadPath: environment.path.join(environment.dirname, "menubar-preload.cjs"),
+          url: `${getDesktopUrl(environment)}menubar.html`,
+          main: () => Option.getOrNull(runSync(electronWindow.main)),
+          open: ({ thread }) =>
+            thread ? openThread(thread) : run(desktopWindow.activate.pipe(Effect.ignoreCause)),
+        })
+      : null;
+
   // Linux trays rarely report clicks, so they keep a standing menu instead.
   const refreshLinuxMenu = () => {
     if (platform === "linux" && !tray.isDestroyed()) tray.setContextMenu(buildMenu());
   };
   if (platform === "linux") refreshLinuxMenu();
   else {
-    tray.on("click", toggleWindow);
-    tray.on("right-click", () => tray.popUpContextMenu(buildMenu()));
+    tray.on("click", popover ? popover.toggle : toggleWindow);
+    tray.on("right-click", () => {
+      popover?.hide();
+      tray.popUpContextMenu(buildMenu());
+    });
   }
   render();
 
@@ -450,6 +471,7 @@ export const installDesktopTray = Effect.fn("desktop.tray.install")(function* ()
     Ref.set(state.trayAvailable, false).pipe(
       Effect.andThen(
         Effect.sync(() => {
+          popover?.dispose();
           clearTimeout(timer);
           if (!tray.isDestroyed()) tray.destroy();
         }),
