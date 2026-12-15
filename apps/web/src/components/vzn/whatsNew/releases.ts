@@ -66,6 +66,44 @@ export interface WhatsNewRelease {
  */
 export const WHATS_NEW_RELEASES: ReadonlyArray<WhatsNewRelease> = [
   {
+    version: "0.5.19",
+    steps: [
+      {
+        id: "computer-use-any-app",
+        icon: MonitorIcon,
+        title: msg("Claude can work any app on your computer"),
+        body: msg(
+          "Ask for a desktop task, such as rendering a timeline in Premiere Pro and sending the video to a WhatsApp group. Claude works in the background first, with scripts and app command lines, and takes the mouse and keyboard only for steps that need them. Turn it on in Settings > Devices > Computer use.",
+        ),
+      },
+      {
+        id: "computer-use-glow-bar",
+        icon: ShieldCheckIcon,
+        title: msg("See when Claude drives, and take over with Esc"),
+        body: msg(
+          "While Claude uses the mouse and keyboard, the screen edge glows and a bar with a Stop button sits at the top. Press Esc to take over, or Stop to end the task. Moving the mouse doesn't interrupt Claude.",
+        ),
+      },
+      {
+        id: "computer-use-approvals-on-screen",
+        icon: BellIcon,
+        title: msg("Answer approvals without opening VZN"),
+        body: msg(
+          "When Claude needs your OK, a card at the top of the screen shows what it wants to do, with Allow and Deny. Each chat asks once before Claude's first click, then works on its own until you press Esc or Stop. Before Claude sends, pays for or deletes anything, the card asks you every time.",
+        ),
+      },
+      {
+        id: "mac-mic-fix",
+        icon: MicIcon,
+        title: msg("Voice input works again on Mac"),
+        body: msg(
+          "The Mac app now asks macOS for the microphone, so voice input and commands that record work. The first time you use voice, allow VZN in the macOS prompt.",
+        ),
+        settingsPage: "/settings/voice",
+      },
+    ],
+  },
+  {
     version: "0.5.18",
     steps: [
       {
