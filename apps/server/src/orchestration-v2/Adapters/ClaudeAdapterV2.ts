@@ -9,6 +9,7 @@ import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts"
 import { claudeTaskOutputRoot, tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
 import {
   CLAUDE_COMPUTER_USE_INSTRUCTIONS,
+  CLAUDE_COMPUTER_CONFIRM_TOOL,
   claudeComputerUse,
   computerUseAllowedInPermissionMode,
   computerUseServerConfig,
@@ -14100,7 +14101,15 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           const requestKind = providerRequestKindFromClaudeTool(toolName);
           // The user approves the command itself; Claude's title and description only summarize it.
           const command = inputRecordValue(nativeToolInput, "command");
+          // A computer-use confirm names the step itself; the bar and the card show just that.
+          const confirmAction =
+            toolName === CLAUDE_COMPUTER_CONFIRM_TOOL
+              ? inputRecordValue(nativeToolInput, "action")
+              : undefined;
           const prompt =
+            (typeof confirmAction === "string" && confirmAction.trim() !== ""
+              ? confirmAction
+              : undefined) ??
             (typeof command === "string" && command.trim() !== "" ? command : undefined) ??
             callbackOptions.title ??
             callbackOptions.description ??

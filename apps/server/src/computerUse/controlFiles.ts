@@ -31,6 +31,22 @@ export function readComputerControlStop(dir: string) {
   return readTime(dir, COMPUTER_CONTROL_STOP_FILE);
 }
 
+/**
+ * Notes this process's activity for the desktop app's glow and bar. A denied write only loses
+ * the glow, never the action.
+ */
+export function writeComputerControlActivity(dir: string, acting: boolean) {
+  try {
+    NodeFS.mkdirSync(dir, { recursive: true });
+    NodeFS.writeFileSync(
+      NodePath.join(dir, `${COMPUTER_CONTROL_ACTIVE_PREFIX}${process.pid}.json`),
+      JSON.stringify({ at: Date.now(), acting }),
+    );
+  } catch {
+    // The glow is a courtesy.
+  }
+}
+
 /** Tells the desktop app this process is acting, and removes the note when the process ends. */
 export function makeControlFiles(dir: string = computerControlDir()): ControlChannel {
   const active = NodePath.join(dir, `${COMPUTER_CONTROL_ACTIVE_PREFIX}${process.pid}.json`);

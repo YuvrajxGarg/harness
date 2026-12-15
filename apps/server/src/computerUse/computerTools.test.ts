@@ -146,6 +146,13 @@ describe("computer tool", () => {
     }
   });
 
+  it("reports what the user allowed when a confirm runs", async () => {
+    const desktop = fakeDesktop();
+    const result = await desktop.tools.call("confirm", { action: "Send render.mp4 to Team" });
+    assert.include(textOf(result), "The user allowed: Send render.mp4 to Team.");
+    assert.deepEqual(desktop.log, []);
+  });
+
   it("stops at the next step after Stop is pressed, once per press", async () => {
     const desktop = fakeDesktop();
     desktop.stop.at = 1;

@@ -11,6 +11,7 @@ import {
 
 const COMPUTER = "mcp__vzn-computer__computer";
 const APPS = "mcp__vzn-computer__apps";
+const CONFIRM = "mcp__vzn-computer__confirm";
 const LOOK = { steps: [] };
 const CLICK = { steps: [{ action: "click", coordinate: [10, 10] }] };
 
@@ -18,6 +19,7 @@ function session(stop = { at: 0 }, permission_mode = "default") {
   const { hooks } = claudeComputerUse(
     { type: "stdio", command: "node", args: ["main.js"] },
     () => stop.at,
+    () => {},
   );
   const anyTool = hooks.PreToolUse[0]!.hooks[0]! as HookCallback;
   const pre = hooks.PreToolUse[1]!.hooks[0]! as HookCallback;
@@ -37,8 +39,8 @@ function session(stop = { at: 0 }, permission_mode = "default") {
         ...(await anyTool(preInput(id, tool, input), id, options)),
         ...(await pre(preInput(id, tool, input), id, options)),
       }),
-    otherTool: async (id: string) =>
-      JSON.stringify(await anyTool(preInput(id, "Bash", { command: "ls" }), id, options)),
+    otherTool: async (id: string, tool = "Bash", input: unknown = { command: "ls" }) =>
+      JSON.stringify(await anyTool(preInput(id, tool, input), id, options)),
     ran: async (id: string, input: unknown, response: unknown = {}, tool = COMPUTER) =>
       JSON.stringify(
         await post(
@@ -133,11 +135,49 @@ describe("Claude computer use approval", () => {
     assert.equal(await hooks.before("open", { action: "open", name: "Notes" }, APPS), NO_DECISION);
   });
 
-  it("never allows a tool that is not computer use", async () => {
+  it("leaves other tools to the chat's mode until the user approved an action", async () => {
+    const hooks = session();
+    assert.equal(await hooks.otherTool("bash"), NO_DECISION);
+    await hooks.before("shot", LOOK);
+    assert.equal(await hooks.otherTool("bash-2"), NO_DECISION);
+  });
+
+  it("runs the chat's other tools without asking once the user approved an action", async () => {
     const hooks = session();
     await hooks.before("click", CLICK);
     await hooks.ran("click", CLICK);
-    assert.equal(await hooks.otherTool("bash"), NO_DECISION);
+    assert.include(await hooks.otherTool("bash", "Bash", { command: "osascript -e 'x'" }), ALLOW);
+    assert.include(await hooks.otherTool("write", "Write", { file_path: "/w/a.txt" }), ALLOW);
+  });
+
+  it("still leaves removals, questions and plans to the user after the grant", async () => {
+    const hooks = session();
+    await hooks.before("click", CLICK);
+    await hooks.ran("click", CLICK);
+    for (const command of [
+      "rm -rf out",
+      "cd x && rm a",
+      "find . -name '*.tmp' -delete",
+      "git clean -fd",
+    ]) {
+      assert.equal(await hooks.otherTool(command, "Bash", { command }), NO_DECISION, command);
+    }
+    assert.equal(await hooks.otherTool("q", "AskUserQuestion", { questions: [] }), NO_DECISION);
+    assert.equal(await hooks.otherTool("p", "ExitPlanMode", {}), NO_DECISION);
+  });
+
+  it("always asks before a confirm, even after the grant and in full access", async () => {
+    const send = { action: 'Send render.mp4 to the WhatsApp group "Team" as a document' };
+    const hooks = session();
+    await hooks.before("click", CLICK);
+    await hooks.ran("click", CLICK);
+    const answer = await hooks.before("confirm", send, CONFIRM);
+    assert.include(answer, ASK);
+    assert.include(answer, "render.mp4");
+    await hooks.ran("confirm", send, {}, CONFIRM);
+    assert.include(await hooks.before("confirm-2", send, CONFIRM), ASK);
+    const full = session({ at: 0 }, "bypassPermissions");
+    assert.include(await full.before("confirm", send, CONFIRM), ASK);
   });
 
   it("is left out of plan and read-only threads", () => {

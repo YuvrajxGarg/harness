@@ -161,6 +161,22 @@ If the user presses Esc or Stop, the call ends early and says so: stop and ask t
     },
   },
   {
+    name: "confirm",
+    description:
+      'Ask the user before a step that pays, buys or spends money, sends or posts a message, email or file, deletes or overwrites data, or changes account, password or security settings. They answer on the bar at the top of their screen. Name exactly what will happen, such as: Send render.mp4 to the WhatsApp group "Team" as a document. Do that step only if this returns that they allowed it.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          description: "Exactly what will happen, in a short sentence the user can approve.",
+        },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "apps",
     description:
       'List open windows, open an app by name (such as "Adobe Premiere Pro 2025" or "WhatsApp"), or bring a window to the front by part of its title.',
@@ -415,6 +431,18 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
           return zoom(args);
         case "apps":
           return apps(args);
+        case "confirm": {
+          // VZN's hooks ask the user before this runs; running means they allowed it.
+          const action = stringArg(args, "action")?.trim();
+          if (!action) return Promise.reject(new Error("confirm needs an action."));
+          return Promise.resolve({
+            content: [
+              text(
+                `The user allowed: ${action}. Do exactly that, and confirm again before any other send, payment or delete.`,
+              ),
+            ],
+          });
+        }
         default:
           return Promise.reject(new Error(`Unknown tool ${name}.`));
       }
