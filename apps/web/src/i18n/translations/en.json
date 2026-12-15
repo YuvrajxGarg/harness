@@ -8480,7 +8480,7 @@
   "c07fc2cd79fb94c4": "Screen Recording",
   "242de8a185659569": "Lets agents take screenshots to see what is on screen.",
   "1aa90199bc06064a": "Lets agents move the mouse, click and type.",
-  "d3967de4a62b72db": "Claude agents can see this computer's screen and use its mouse and keyboard. Each chat asks before its first click or keystroke, and agents stop to ask before paying, sending messages or deleting anything. Applies when an agent session next starts.",
+  "ee634fcadcf098e1": "Claude can use this computer's apps for you: in the background with scripts where it can, and with the mouse and keyboard where it must. The screen edge glows while it drives; move the mouse or press Stop to take over. Each chat asks before its first click, and Claude stops to ask before paying, sending or deleting anything. Applies when an agent session next starts.",
   "79a353dc952fd74e": "macOS needs both before an agent can see the screen and click. Allow opens System Settings: switch VZN on there, then come back.",
   "4f3ccd10aacb6221": "VZN Connect devices",
   "2a2675972bd6818a": "Revoke {name}?",

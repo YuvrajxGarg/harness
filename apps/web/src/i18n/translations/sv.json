@@ -8477,7 +8477,7 @@
   "c07fc2cd79fb94c4": "Skärminspelning",
   "242de8a185659569": "Lets agents take screenshots to see what is on screen.",
   "1aa90199bc06064a": "Lets agents move the mouse, click and type.",
-  "d3967de4a62b72db": "Claude agents can see this computer's screen and use its mouse and keyboard. Each chat asks before its first click or keystroke, and agents stop to ask before paying, sending messages or deleting anything. Applies when an agent session next starts.",
+  "ee634fcadcf098e1": "Claude kan använda den här datorns appar åt dig: i bakgrunden med skript när det går, och med mus och tangentbord när det måste. Skärmkanten lyser medan Claude styr; rör musen eller tryck på Stoppa för att ta över. Varje chatt frågar före första klicket, och Claude stannar och frågar innan något betalas, skickas eller raderas. Gäller när en agentsession startar nästa gång.",
   "79a353dc952fd74e": "macOS needs both before an agent can see the screen and click. Allow opens System Settings: switch VZN on there, then come back.",
   "4f3ccd10aacb6221": "VZN Connect-enheter",
   "2a2675972bd6818a": "Återkalla {name}?",

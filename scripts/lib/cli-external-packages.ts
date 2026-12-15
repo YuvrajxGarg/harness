@@ -51,8 +51,13 @@ export function shouldBundleCliDependency(id: string): boolean {
   return !isExternalCliDependency(id);
 }
 
-// Run as their own processes from node_modules and never imported, so only staging sees them.
-const CLI_STAGED_PROCESS_PACKAGES: ReadonlyArray<string> = ["computer-use-mcp"];
+// Imported only by the computer-use server, which runs as its own process: kept out of the bundle
+// and staged with its whole dependency tree, which the server bundle never resolves.
+const CLI_STAGED_PROCESS_PACKAGES: ReadonlyArray<string> = ["@nut-tree-fork/nut-js"];
+
+export function isCliStagedProcessDependency(id: string): boolean {
+  return CLI_STAGED_PROCESS_PACKAGES.some((name) => id === name || id.startsWith(`${name}/`));
+}
 
 export function selectCliRuntimeExternalDependencies(
   dependencies: Readonly<Record<string, string>>,

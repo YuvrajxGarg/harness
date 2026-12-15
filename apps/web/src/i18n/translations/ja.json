@@ -8440,7 +8440,7 @@
   "c07fc2cd79fb94c4": "画面収録",
   "242de8a185659569": "Lets agents take screenshots to see what is on screen.",
   "1aa90199bc06064a": "Lets agents move the mouse, click and type.",
-  "d3967de4a62b72db": "Claude agents can see this computer's screen and use its mouse and keyboard. Each chat asks before its first click or keystroke, and agents stop to ask before paying, sending messages or deleting anything. Applies when an agent session next starts.",
+  "ee634fcadcf098e1": "Claude がこのコンピュータのアプリを代わりに操作します。できる時はスクリプトでバックグラウンドで、必要な時はマウスとキーボードで操作します。操作中は画面の縁が光ります。マウスを動かすか「停止」を押すと操作を引き継げます。各チャットは最初のクリックの前に確認し、Claude は支払い、送信、削除の前に必ず確認します。次にエージェントのセッションを開始した時から適用されます。",
   "79a353dc952fd74e": "macOS needs both before an agent can see the screen and click. Allow opens System Settings: switch VZN on there, then come back.",
   "4f3ccd10aacb6221": "VZN Connect のデバイス",
   "2a2675972bd6818a": "{name} を取り消しますか？",

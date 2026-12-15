@@ -9,78 +9,128 @@ import {
   computerUseServerConfig,
 } from "./ClaudeComputerUse.ts";
 
-const TOOL = "mcp__vzn-computer__computer";
+const COMPUTER = "mcp__vzn-computer__computer";
+const APPS = "mcp__vzn-computer__apps";
+const LOOK = { steps: [] };
+const CLICK = { steps: [{ action: "click", coordinate: [10, 10] }] };
 
-function session() {
-  const { hooks } = claudeComputerUse({ type: "stdio", command: "node", args: ["main.js"] });
-  const pre = hooks.PreToolUse[0]!.hooks[0]! as HookCallback;
+function session(stop = { at: 0 }) {
+  const { hooks } = claudeComputerUse(
+    { type: "stdio", command: "node", args: ["main.js"] },
+    () => stop.at,
+  );
+  const anyTool = hooks.PreToolUse[0]!.hooks[0]! as HookCallback;
+  const pre = hooks.PreToolUse[1]!.hooks[0]! as HookCallback;
   const post = hooks.PostToolUse[0]!.hooks[0]! as HookCallback;
   const base = { session_id: "s", transcript_path: "/t.jsonl", cwd: "/w" };
   const options = { signal: new AbortController().signal };
+  const preInput = (id: string, tool_name: string, tool_input: unknown) => ({
+    ...base,
+    hook_event_name: "PreToolUse" as const,
+    tool_name,
+    tool_input,
+    tool_use_id: id,
+  });
   return {
-    before: async (id: string, action: string) =>
+    before: async (id: string, input: unknown, tool = COMPUTER) =>
+      JSON.stringify({
+        ...(await anyTool(preInput(id, tool, input), id, options)),
+        ...(await pre(preInput(id, tool, input), id, options)),
+      }),
+    otherTool: async (id: string) =>
+      JSON.stringify(await anyTool(preInput(id, "Bash", { command: "ls" }), id, options)),
+    ran: async (id: string, input: unknown, response: unknown = {}, tool = COMPUTER) =>
       JSON.stringify(
-        await pre(
+        await post(
           {
             ...base,
-            hook_event_name: "PreToolUse",
-            tool_name: TOOL,
-            tool_input: { action },
+            hook_event_name: "PostToolUse",
+            tool_name: tool,
+            tool_input: input,
+            tool_response: response,
             tool_use_id: id,
           },
           id,
           options,
         ),
       ),
-    ran: (id: string, action: string) =>
-      post(
-        {
-          ...base,
-          hook_event_name: "PostToolUse",
-          tool_name: TOOL,
-          tool_input: { action },
-          tool_response: {},
-          tool_use_id: id,
-        },
-        id,
-        options,
-      ),
   };
 }
 
 const ASK = '"permissionDecision":"ask"';
 const NO_DECISION = "{}";
+const STOP = '"continue":false';
 
 describe("Claude computer use approval", () => {
-  it("still asks before the first click after a screenshot ran", async () => {
+  it("still asks before the first click after a look", async () => {
     const hooks = session();
-    assert.equal(await hooks.before("shot", "get_screenshot"), NO_DECISION);
-    await hooks.ran("shot", "get_screenshot");
-    assert.include(await hooks.before("click", "left_click"), ASK);
+    assert.equal(await hooks.before("shot", LOOK), NO_DECISION);
+    await hooks.ran("shot", LOOK);
+    assert.include(await hooks.before("click", CLICK), ASK);
+  });
+
+  it("asks before opening an app but not before listing windows", async () => {
+    const hooks = session();
+    assert.equal(await hooks.before("list", { action: "list" }, APPS), NO_DECISION);
+    assert.include(await hooks.before("open", { action: "open", name: "Notes" }, APPS), ASK);
   });
 
   it("leaves later actions to the thread's permission mode once the user approved one", async () => {
     const hooks = session();
-    assert.include(await hooks.before("click-1", "left_click"), ASK);
-    await hooks.ran("click-1", "left_click");
-    assert.equal(await hooks.before("click-2", "type"), NO_DECISION);
+    assert.include(await hooks.before("click-1", CLICK), ASK);
+    await hooks.ran("click-1", CLICK);
+    assert.equal(await hooks.before("click-2", CLICK), NO_DECISION);
   });
 
   it("keeps asking while no asked action has run", async () => {
     const hooks = session();
-    assert.include(await hooks.before("click-1", "left_click"), ASK);
+    assert.include(await hooks.before("click-1", CLICK), ASK);
     // Denied: Claude never runs it, so no PostToolUse arrives.
-    assert.include(await hooks.before("click-2", "left_click"), ASK);
+    assert.include(await hooks.before("click-2", CLICK), ASK);
+  });
+
+  it("asks again after the user took the mouse back", async () => {
+    const hooks = session();
+    await hooks.before("click-1", CLICK);
+    await hooks.ran("click-1", CLICK);
+    await hooks.ran("click-2", CLICK, {
+      content: [{ type: "text", text: "[vzn-computer:paused] The user moved the mouse" }],
+    });
+    assert.include(await hooks.before("click-3", CLICK), ASK);
+  });
+
+  it("ends the turn at the next tool call, any tool, after Stop", async () => {
+    const stop = { at: 0 };
+    const hooks = session(stop);
+    assert.equal(await hooks.otherTool("before-use"), NO_DECISION);
+    await hooks.before("click-1", CLICK);
+    await hooks.ran("click-1", CLICK);
+    stop.at = 5;
+    assert.include(await hooks.otherTool("bash"), STOP);
+    // One press stops once.
+    assert.equal(await hooks.otherTool("bash-2"), NO_DECISION);
+    assert.include(await hooks.before("click-2", CLICK), ASK);
+  });
+
+  it("ends the turn when the computer tool reports Stop", async () => {
+    const stop = { at: 0 };
+    const hooks = session(stop);
+    await hooks.before("click-1", CLICK);
+    stop.at = 7;
+    assert.include(
+      await hooks.ran("click-1", CLICK, {
+        content: [{ type: "text", text: "[vzn-computer:stopped]" }],
+      }),
+      STOP,
+    );
+    assert.equal(await hooks.otherTool("bash"), NO_DECISION);
   });
 
   it("never answers allow, which would override the thread's permission mode", async () => {
     const hooks = session();
-    const answers = [
-      await hooks.before("shot", "get_screenshot"),
-      await hooks.before("click", "left_click"),
-    ];
-    await hooks.ran("click", "left_click");
-    answers.push(await hooks.before("key", "key"));
+    const answers = [await hooks.before("shot", LOOK), await hooks.before("click", CLICK)];
+    await hooks.ran("click", CLICK);
+    answers.push(await hooks.before("key", { steps: [{ action: "key", text: "Return" }] }));
     for (const answer of answers) assert.notInclude(answer, '"allow"');
   });
 
@@ -117,34 +167,31 @@ describe("Claude computer use approval", () => {
 });
 
 describe("Claude computer use server", () => {
-  it("runs the locked package with VZN's own Node, never npx", () => {
+  it("runs the built server with VZN's own Node, never npx", () => {
     const server = computerUseServerConfig(
       "/Applications/VZN.app/Contents/MacOS/VZN",
-      (specifier) => {
-        assert.equal(specifier, "computer-use-mcp/package.json");
-        return "/app/node_modules/computer-use-mcp/package.json";
-      },
+      "file:///app/dist/bin.mjs",
+      (path) => path === "/app/dist/computer-use-server.mjs",
     );
-    assert.deepEqual(server, {
+    assert.deepInclude(server, {
       type: "stdio",
       command: "/Applications/VZN.app/Contents/MacOS/VZN",
-      args: ["/app/node_modules/computer-use-mcp/dist/main.js"],
-      env: { ELECTRON_RUN_AS_NODE: "1" },
+      args: ["/app/dist/computer-use-server.mjs"],
     });
+    assert.include(JSON.stringify(server), '"ELECTRON_RUN_AS_NODE":"1"');
+    assert.include(JSON.stringify(server), "VZN_COMPUTER_CONTROL_DIR");
   });
 
-  it("finds the package this build installed", () => {
+  it("finds the source server when VZN runs from source", () => {
     const server = computerUseServerConfig(process.execPath);
     assert.isDefined(server);
-    assert.include(JSON.stringify(server), "computer-use-mcp");
+    assert.include(JSON.stringify(server), "computer-use-server.ts");
     assert.notInclude(JSON.stringify(server), "npx");
   });
 
-  it("is absent when the build lacks the package", () => {
+  it("is absent when the build lacks the server", () => {
     assert.isUndefined(
-      computerUseServerConfig(process.execPath, () => {
-        throw new Error("Cannot find module 'computer-use-mcp/package.json'");
-      }),
+      computerUseServerConfig(process.execPath, "file:///app/dist/bin.mjs", () => false),
     );
   });
 });

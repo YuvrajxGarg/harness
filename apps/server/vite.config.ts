@@ -13,6 +13,7 @@ import shardWeights from "./src/testUtils/shardWeights.json" with { type: "json"
 
 // NSIS install time tracks file count, not bytes.
 import {
+  isCliStagedProcessDependency,
   isExternalCliDependency,
   shouldBundleCliDependency,
 } from "../../scripts/lib/cli-external-packages.ts";
@@ -116,7 +117,12 @@ export default mergeConfig(
         ? ["src/bin.ts"]
         : packExecutable
           ? ["src/binMain.ts"]
-          : ["src/bin.ts", "src/claude-history-worker.ts", "src/process-launcher.ts"],
+          : [
+              "src/bin.ts",
+              "src/claude-history-worker.ts",
+              "src/process-launcher.ts",
+              "src/computer-use-server.ts",
+            ],
       outDir: packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
       sourcemap: !packExecutable,
       clean: true,
@@ -144,7 +150,9 @@ export default mergeConfig(
         // alwaysBundle=false has no opinion; neverBundle must retain transitive native acceleration.
         alwaysBundle: shouldBundleCliDependency,
         neverBundle: (id: string) =>
-          (packBootstrap && id === "./binMain.ts") || isExternalCliDependency(id),
+          (packBootstrap && id === "./binMain.ts") ||
+          isExternalCliDependency(id) ||
+          isCliStagedProcessDependency(id),
         onlyBundle: false,
       },
       banner: {
