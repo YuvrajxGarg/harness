@@ -156,7 +156,8 @@ describe("the page without runs", () => {
 
   it("reads again on Retry, past what the server holds", async () => {
     setup();
-    state.answers = [answer([], { data: null, error: "no" })];
+    // Read later than any clock: the click's focus must not read again, only Retry.
+    state.answers = [answer([], { data: null, error: "no", updatedAt: Number.MAX_SAFE_INTEGER })];
     await using screen = await show();
     await screen.getByRole("button", { name: "Retry" }).click();
     expect(state.refreshes).toEqual([true]);
