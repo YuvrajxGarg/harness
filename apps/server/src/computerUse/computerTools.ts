@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off - Compared with the time the desktop app writes when the user clicks its on-screen bar.
 import {
   COMPUTER_CONTROL_PAUSED_MARKER,
   COMPUTER_CONTROL_STOPPED_MARKER,
@@ -49,6 +50,8 @@ export interface DesktopDriver {
 export interface ControlChannel {
   readonly stopAt: () => number;
   readonly activity: (acting: boolean) => void;
+  /** When the user last clicked VZN's on-screen bar, such as to answer an approval. */
+  readonly touchedAt?: () => number;
 }
 
 // Claude downsamples past ~1.15 megapixels or 1568 px on the long edge; send that size so the
@@ -202,6 +205,12 @@ function stringArg(args: Readonly<Record<string, unknown>>, key: string) {
 /** One computer-use session: remembers where it left the cursor and which Stop it has seen. */
 export function makeComputerTools(driver: DesktopDriver, control: ControlChannel) {
   let lastCursor: Point | undefined;
+  /** When lastCursor was read: a click on the on-screen bar after it is not a takeover. */
+  let lastCursorAt = 0;
+  const rememberCursor = async () => {
+    lastCursor = await driver.cursor().catch(() => undefined);
+    lastCursorAt = Date.now();
+  };
   let seenStop = control.stopAt();
   let imageSize: { width: number; height: number } | undefined;
 
@@ -237,6 +246,11 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
     }
     if (lastCursor === undefined) return undefined;
     const now = await driver.cursor();
+    if ((control.touchedAt?.() ?? 0) > lastCursorAt) {
+      lastCursor = now;
+      lastCursorAt = Date.now();
+      return undefined;
+    }
     if (Math.hypot(now.x - lastCursor.x, now.y - lastCursor.y) <= TAKEOVER_DISTANCE) {
       return undefined;
     }
@@ -308,6 +322,8 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
     const steps = Array.isArray(args.steps) ? (args.steps as ReadonlyArray<Step>) : [];
     if (steps.length > MAX_STEPS) throw new Error(`At most ${MAX_STEPS} steps in one call.`);
     const lines: Array<string> = [];
+    // Looking shows the bar too, so the approval for the first click can be answered on it.
+    if (steps.length === 0) control.activity(false);
     if (steps.length > 0) {
       control.activity(true);
       try {
@@ -324,7 +340,7 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
             );
             break;
           }
-          lastCursor = await driver.cursor();
+          await rememberCursor();
         }
       } finally {
         control.activity(false);
@@ -390,7 +406,7 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
       throw new Error(`Unknown apps action "${action}".`);
     } finally {
       control.activity(false);
-      lastCursor = await driver.cursor().catch(() => undefined);
+      await rememberCursor();
     }
   };
 

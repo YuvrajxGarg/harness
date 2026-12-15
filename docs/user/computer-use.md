@@ -18,6 +18,7 @@ While Claude drives, the edge of the screen glows and a **Stop** button sits at 
 
 - **Move the mouse** to take over. Claude pauses, tells you where it got to, and asks before it touches the mouse or keyboard again.
 - **Press Stop** to end the task. Claude stops at its next step.
+- **Answer on the bar.** When Claude needs your OK while it works, such as for its first click or a script, the bar at the top shows what it wants to do with **Allow** and **Deny**, so you don't have to open VZN. Clicking the bar doesn't count as taking over.
 
 The glow and Stop button show on the main display of the computer Claude is driving, in the VZN desktop app. When you drive another computer in Remote mode, they show on that computer.
 

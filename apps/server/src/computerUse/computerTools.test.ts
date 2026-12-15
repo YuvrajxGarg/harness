@@ -50,15 +50,18 @@ function fakeDesktop(screen = { width: 2560, height: 1440 }) {
     sleep: async () => undefined,
   };
   const activity: Array<boolean> = [];
+  const touch = { at: 0 };
   const tools = makeComputerTools(driver, {
     stopAt: () => stop.at,
     activity: (acting) => activity.push(acting),
+    touchedAt: () => touch.at,
   });
   return {
     tools,
     log,
     stop,
     activity,
+    touch,
     userMoves: (to: Point) => {
       cursor = to;
     },
@@ -96,7 +99,21 @@ describe("computer tool", () => {
     const desktop = fakeDesktop();
     await desktop.tools.call("computer", {});
     assert.deepEqual(desktop.log, ["capture 1464x823"]);
-    assert.deepEqual(desktop.activity, []);
+    // Looking shows the bar, so an approval can be answered on it, but not as acting.
+    assert.deepEqual(desktop.activity, [false]);
+  });
+
+  it("does not take a click on VZN's on-screen bar as a takeover", async () => {
+    const desktop = fakeDesktop();
+    await desktop.tools.call("computer", { steps: [{ action: "move", coordinate: [10, 10] }] });
+    desktop.userMoves({ x: 700, y: 8 });
+    // Later than any time the tools read, as a click on the bar after the last step is.
+    desktop.touch.at = Number.MAX_SAFE_INTEGER;
+    const result = await desktop.tools.call("computer", {
+      steps: [{ action: "click", coordinate: [20, 20] }],
+    });
+    assert.notInclude(textOf(result), "[vzn-computer:paused]");
+    assert.include(desktop.log.join("\n"), "click");
   });
 
   it("pauses when the user moves the mouse between calls", async () => {

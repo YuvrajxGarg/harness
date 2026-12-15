@@ -1166,6 +1166,8 @@ export type DesktopMenuBarAction =
 
 export type DesktopMenuBarEvent =
   | { readonly type: "visibility"; readonly visible: boolean }
+  /** The on-screen bar shown while an agent drives the computer wants approvals to show. */
+  | { readonly type: "overlay"; readonly visible: boolean }
   | { readonly type: "action"; readonly action: DesktopMenuBarAction };
 
 export type DesktopVoicePopupEvent =

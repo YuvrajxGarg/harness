@@ -45,6 +45,7 @@ import * as DesktopSnapShot from "../snapShot/DesktopSnapShot.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import { voicePopup } from "../voicePopup/VoicePopup.ts";
 import { computerControlOverlay } from "../computerControl/ComputerControlOverlay.ts";
+import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopWslBackend from "../wsl/DesktopWslBackend.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -330,7 +331,14 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
 
   yield* snapShot.initialize;
   // The glow and Stop button for an agent using the mouse and keyboard; optional like the popup.
-  yield* Effect.sync(() => computerControlOverlay.install()).pipe(Effect.ignoreCause);
+  // Approvals show on it too, published and answered by the main window.
+  const electronWindow = yield* ElectronWindow.ElectronWindow;
+  const runSyncWithServices = Effect.runSyncWith(yield* Effect.context<never>());
+  yield* Effect.sync(() =>
+    computerControlOverlay.install(() =>
+      Option.getOrNull(runSyncWithServices(electronWindow.main)),
+    ),
+  ).pipe(Effect.ignoreCause);
   // The system-wide voice shortcut is optional; a failure here must never block startup.
   yield* Effect.gen(function* () {
     const runWithServices = Effect.runPromiseWith(yield* Effect.context<never>());

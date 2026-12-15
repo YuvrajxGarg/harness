@@ -11,17 +11,63 @@ import {
   COMPUTER_CONTROL_ACTIVE_PREFIX,
   COMPUTER_CONTROL_DIR_NAME,
   COMPUTER_CONTROL_STOP_FILE,
+  COMPUTER_CONTROL_TOUCH_FILE,
   computerControlShowing,
   parseComputerControlActivity,
   type ComputerControlActivity,
 } from "@t3tools/shared/computerControl";
 
-import { computerControlGlowHtml, computerControlStopHtml } from "./computerControlHtml.ts";
+import type { DesktopMenuBarEvent } from "@t3tools/contracts";
+
+import { MENU_BAR_EVENT_CHANNEL, MENU_BAR_PUBLISH_CHANNEL } from "../ipc/channels.ts";
+import {
+  computerControlApprovalHtml,
+  computerControlGlowHtml,
+  computerControlStopHtml,
+  type ComputerControlApproval,
+} from "./computerControlHtml.ts";
 
 const POLL_MS = 1000;
 const STOP_URL = "vzn-computer:stop";
+const ALLOW_URL = "vzn-computer:allow";
+const DENY_URL = "vzn-computer:deny";
 const PILL_WIDTH = 380;
 const PILL_HEIGHT = 44;
+const CARD_WIDTH = 460;
+const CARD_HEIGHT = 140;
+
+/** An approval the main window published for the menu bar, as far as the bar needs it. */
+export interface ShownApproval extends ComputerControlApproval {
+  readonly key: string;
+  readonly sending: boolean;
+}
+
+/** Reads the approval out of the menu bar state the main window publishes. */
+export function shownApproval(state: unknown): ShownApproval | null {
+  if (typeof state !== "object" || state === null) return null;
+  const approval = (state as { approval?: unknown }).approval;
+  if (typeof approval !== "object" || approval === null) return null;
+  const value = approval as Record<string, unknown>;
+  const request = value.request as Record<string, unknown> | null | undefined;
+  if (
+    typeof value.key !== "string" ||
+    value.question === true ||
+    value.outcome !== null ||
+    typeof request !== "object" ||
+    request === null
+  ) {
+    return null;
+  }
+  const text = (field: unknown) => (typeof field === "string" ? field.trim() : "");
+  const detail =
+    text(request.detail) || text(request.reason) || text(request.requestKind) || "approval";
+  return {
+    key: value.key,
+    task: text(value.task),
+    detail,
+    sending: value.sending === true,
+  };
+}
 
 function isAlive(pid: number) {
   try {
@@ -91,7 +137,9 @@ function overlayWindow(options: Electron.BrowserWindowConstructorOptions) {
 
 /**
  * While an agent drives the mouse and keyboard, the screen edge glows and a Stop button sits at
- * the top. Stop writes the shared stop file; the agent's tools and hooks end its turn.
+ * the top. Stop writes the shared stop file; the agent's tools and hooks end its turn. An approval
+ * the agent waits on shows in the bar with Allow and Deny, answered through the main window as the
+ * menu bar popover answers it, so the user need not open VZN.
  */
 class ComputerControlOverlay {
   private glow: Electron.BrowserWindow | null = null;
@@ -101,11 +149,50 @@ class ComputerControlOverlay {
   /** After Stop, only a step that starts later brings the glow back. */
   private stoppedAt: number | null = null;
   private readonly dir = NodePath.join(NodeOS.tmpdir(), COMPUTER_CONTROL_DIR_NAME);
+  private main: () => Electron.BrowserWindow | null = () => null;
+  private approval: ShownApproval | null = null;
+  /** What the bar window last loaded, so it reloads only when that changes. */
+  private shownPage = "";
 
-  install() {
+  /** `main` is the window that publishes approvals and answers them. */
+  install(main: () => Electron.BrowserWindow | null = () => null) {
     if (this.timer) return;
+    this.main = main;
     this.timer = setInterval(() => this.poll(), POLL_MS);
+    Electron.ipcMain.on(MENU_BAR_PUBLISH_CHANNEL, this.onPublish);
     Electron.app.once("will-quit", () => this.dispose());
+  }
+
+  private readonly onPublish = (event: Electron.IpcMainEvent, state: unknown) => {
+    const main = this.main();
+    if (!main || main.isDestroyed() || event.sender !== main.webContents) return;
+    this.approval = this.showing ? shownApproval(state) : null;
+    if (this.showing) this.layout();
+  };
+
+  private toMain(event: DesktopMenuBarEvent) {
+    const main = this.main();
+    if (main && !main.isDestroyed()) main.webContents.send(MENU_BAR_EVENT_CHANNEL, event);
+  }
+
+  /** A click on the bar: the agent's tools must not take the mouse moving there as a takeover. */
+  private touch() {
+    try {
+      NodeFS.mkdirSync(this.dir, { recursive: true });
+      NodeFS.writeFileSync(
+        NodePath.join(this.dir, COMPUTER_CONTROL_TOUCH_FILE),
+        String(Date.now()),
+      );
+    } catch {
+      // Without it the agent pauses and asks again, which is safe.
+    }
+  }
+
+  private answer(decision: "accept" | "decline") {
+    const approval = this.approval;
+    this.touch();
+    if (!approval || approval.sending) return;
+    this.toMain({ type: "action", action: { type: "answer", key: approval.key, decision } });
   }
 
   private poll() {
@@ -115,7 +202,10 @@ class ComputerControlOverlay {
       activities = activities.filter((activity) => activity.acting && activity.at > stoppedAt);
       if (activities.length > 0) this.stoppedAt = null;
     }
-    const showing = computerControlShowing(activities, Date.now());
+    // An approval Claude waits on keeps the bar up after the glow would fade.
+    const showing =
+      computerControlShowing(activities, Date.now()) ||
+      (this.showing && this.approval !== null && this.stoppedAt === null);
     if (showing === this.showing) return;
     this.showing = showing;
     if (showing) this.show();
@@ -131,11 +221,18 @@ class ComputerControlOverlay {
       return;
     }
     this.stoppedAt = now;
+    const approval = this.approval;
+    // Stop also refuses what Claude was waiting on, so the turn can end.
+    if (approval && !approval.sending) {
+      this.toMain({
+        type: "action",
+        action: { type: "answer", key: approval.key, decision: "decline" },
+      });
+    }
     this.hide();
   }
 
   private show() {
-    const { bounds, workArea } = Electron.screen.getPrimaryDisplay();
     if (!this.glow || this.glow.isDestroyed()) {
       this.glow = overlayWindow({});
       this.glow.setIgnoreMouseEvents(true);
@@ -148,25 +245,51 @@ class ComputerControlOverlay {
       pill.webContents.on("will-navigate", (event, url) => {
         event.preventDefault();
         if (url === STOP_URL) this.stop();
+        else if (url === ALLOW_URL) this.answer("accept");
+        else if (url === DENY_URL) this.answer("decline");
       });
-      void pill.loadURL(
-        `data:text/html;charset=utf-8,${encodeURIComponent(computerControlStopHtml(STOP_URL))}`,
-      );
       this.pill = pill;
+      this.shownPage = "";
     }
-    this.glow.setBounds(bounds);
-    this.pill.setBounds({
-      x: Math.round(workArea.x + (workArea.width - PILL_WIDTH) / 2),
-      y: workArea.y + 8,
-      width: PILL_WIDTH,
-      height: PILL_HEIGHT,
-    });
+    this.toMain({ type: "overlay", visible: true });
+    this.layout();
     this.glow.showInactive();
     this.pill.showInactive();
   }
 
+  /** Sizes the bar for what it shows: the Stop pill, or an approval with Allow and Deny. */
+  private layout() {
+    const pill = this.pill;
+    const glow = this.glow;
+    if (!pill || pill.isDestroyed() || !glow || glow.isDestroyed()) return;
+    const { bounds, workArea } = Electron.screen.getPrimaryDisplay();
+    const approval = this.approval;
+    const page = approval
+      ? computerControlApprovalHtml(
+          approval,
+          { stop: STOP_URL, allow: ALLOW_URL, deny: DENY_URL },
+          approval.sending,
+        )
+      : computerControlStopHtml(STOP_URL);
+    const width = approval ? CARD_WIDTH : PILL_WIDTH;
+    const height = approval ? CARD_HEIGHT : PILL_HEIGHT;
+    glow.setBounds(bounds);
+    pill.setBounds({
+      x: Math.round(workArea.x + (workArea.width - width) / 2),
+      y: workArea.y + 8,
+      width,
+      height,
+    });
+    if (page !== this.shownPage) {
+      this.shownPage = page;
+      void pill.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
+    }
+  }
+
   private hide() {
     this.showing = false;
+    this.approval = null;
+    this.toMain({ type: "overlay", visible: false });
     this.glow?.hide();
     this.pill?.hide();
   }
@@ -174,6 +297,7 @@ class ComputerControlOverlay {
   private dispose() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    Electron.ipcMain.removeListener(MENU_BAR_PUBLISH_CHANNEL, this.onPublish);
     for (const window of [this.glow, this.pill]) {
       if (window && !window.isDestroyed()) window.destroy();
     }

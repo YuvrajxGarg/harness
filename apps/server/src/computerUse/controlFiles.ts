@@ -9,6 +9,7 @@ import {
   COMPUTER_CONTROL_DIR_ENV,
   COMPUTER_CONTROL_DIR_NAME,
   COMPUTER_CONTROL_STOP_FILE,
+  COMPUTER_CONTROL_TOUCH_FILE,
   parseComputerControlStop,
 } from "@t3tools/shared/computerControl";
 
@@ -18,14 +19,16 @@ export function computerControlDir(env: NodeJS.ProcessEnv = process.env) {
   return env[COMPUTER_CONTROL_DIR_ENV] || NodePath.join(NodeOS.tmpdir(), COMPUTER_CONTROL_DIR_NAME);
 }
 
-export function readComputerControlStop(dir: string) {
+function readTime(dir: string, file: string) {
   try {
-    return parseComputerControlStop(
-      NodeFS.readFileSync(NodePath.join(dir, COMPUTER_CONTROL_STOP_FILE), "utf8"),
-    );
+    return parseComputerControlStop(NodeFS.readFileSync(NodePath.join(dir, file), "utf8"));
   } catch {
     return 0;
   }
+}
+
+export function readComputerControlStop(dir: string) {
+  return readTime(dir, COMPUTER_CONTROL_STOP_FILE);
 }
 
 /** Tells the desktop app this process is acting, and removes the note when the process ends. */
@@ -41,6 +44,7 @@ export function makeControlFiles(dir: string = computerControlDir()): ControlCha
   }
   return {
     stopAt: () => readComputerControlStop(dir),
+    touchedAt: () => readTime(dir, COMPUTER_CONTROL_TOUCH_FILE),
     activity: (acting) => {
       try {
         NodeFS.mkdirSync(dir, { recursive: true });

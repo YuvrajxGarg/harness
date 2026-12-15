@@ -28,7 +28,7 @@ type Handler = RefObject<(action: DesktopMenuBarAction) => void>;
 
 /**
  * Feeds the Mac menu bar popover from this window's connection and does what its buttons ask.
- * Nothing is worked out while the popover is closed.
+ * Nothing is worked out while the popover and the computer-use bar are both closed.
  */
 export function MenuBarCoordinator() {
   const bridge = typeof window === "undefined" ? undefined : window.desktopBridge?.menuBar;
@@ -37,17 +37,21 @@ export function MenuBarCoordinator() {
 
 function MenuBarListener({ bridge }: { readonly bridge: MenuBarBridge }) {
   const [visible, setVisible] = useState(false);
+  const [overlayVisible, setOverlayVisible] = useState(false);
   const handlerRef = useRef<(action: DesktopMenuBarAction) => void>(() => {});
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for the desktop shell's popover events
   useEffect(
     () =>
       bridge.onEvent((event) => {
         if (event.type === "visibility") setVisible(event.visible);
+        else if (event.type === "overlay") setOverlayVisible(event.visible);
         else handlerRef.current(event.action);
       }),
     [bridge],
   );
-  return visible ? <MenuBarSource bridge={bridge} handlerRef={handlerRef} /> : null;
+  return visible || overlayVisible ? (
+    <MenuBarSource bridge={bridge} handlerRef={handlerRef} />
+  ) : null;
 }
 
 const face = (agent: VznAgent | undefined): MenuBarFace | null =>

@@ -5,7 +5,7 @@ import * as NodePath from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 
-import { readComputerControlActivities } from "./ComputerControlOverlay.ts";
+import { readComputerControlActivities, shownApproval } from "./ComputerControlOverlay.ts";
 
 describe("readComputerControlActivities", () => {
   it("reads live servers' notes and removes those whose process died", () => {
@@ -24,5 +24,36 @@ describe("readComputerControlActivities", () => {
 
   it("is empty before any agent has used the computer", () => {
     assert.deepEqual(readComputerControlActivities("/nonexistent/vzn-cc"), []);
+  });
+});
+
+describe("shownApproval", () => {
+  const approval = (overrides: Record<string, unknown> = {}) => ({
+    approval: {
+      key: "env:thread:req:1",
+      task: "Render the timeline",
+      question: false,
+      outcome: null,
+      sending: false,
+      request: { requestKind: "command", detail: "osascript -e 'tell app \"Premiere\"'" },
+      ...overrides,
+    },
+  });
+
+  it("shows the command an approval asks for", () => {
+    assert.deepEqual(shownApproval(approval()), {
+      key: "env:thread:req:1",
+      task: "Render the timeline",
+      detail: "osascript -e 'tell app \"Premiere\"'",
+      sending: false,
+    });
+  });
+
+  it("leaves questions, answered requests and unloaded requests to VZN", () => {
+    assert.isNull(shownApproval(approval({ question: true })));
+    assert.isNull(shownApproval(approval({ outcome: "answered" })));
+    assert.isNull(shownApproval(approval({ request: null })));
+    assert.isNull(shownApproval({ approval: null }));
+    assert.isNull(shownApproval("nope"));
   });
 });
