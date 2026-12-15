@@ -59,21 +59,37 @@ export function computerUseServerConfig(
 }
 
 /** Deleting files keeps Claude Code's own removal checks, whatever the user granted. */
-const REMOVES =
-  /(^|[\s;&|(`$])(rm|rmdir|unlink|shred|srm|trash)(\s|$)|\bfind\b[^\n]*\s-delete\b|\bgit\s+(clean|reset\s+--hard)\b/;
+const REMOVES = new RegExp(
+  [
+    String.raw`(^|[\s;&|($"'\/\\\x60])(rm|rmdir|unlink|shred|srm|trash|del|erase|rd|ri|truncate|remove-item)(?=[\s"';|&)]|$)`,
+    String.raw`\b(shutil\.rmtree|os\.(remove|unlink|rmdir)|unlinkSync|rmSync|rmdirSync|fs\.(rm|unlink|rmdir))\b`,
+    String.raw`\bfind\b[^\n]*\s-(delete|exec\s+rm)\b`,
+    String.raw`\bmv\b[^\n]*\.Trash`,
+    String.raw`\bgit\b[^\n]*\b(clean|reset\s+--hard|checkout\s+--|restore|push\b[^\n]*(--force|\s-f\b))`,
+    String.raw`\bosascript\b[\s\S]*\bdelete\b`,
+  ].join("|"),
+  "i",
+);
 
-/**
- * Tools the user's grant covers: everything but the computer tools (which their own hook
- * answers), questions and plan approvals (which need the user), and commands that remove files.
- */
+/** Built-in tools the user's grant covers. Other servers' tools can send or delete: they ask. */
+const GRANTED_TOOLS = new Set([
+  "Bash",
+  "PowerShell",
+  "Read",
+  "Glob",
+  "Grep",
+  "LS",
+  "WebFetch",
+  "WebSearch",
+  "TodoWrite",
+  "ToolSearch",
+  "Agent",
+  "Task",
+]);
+
+/** Whether the user's grant covers this call: listed tools, and shells only when they remove nothing. */
 function runsOnTheGrant(toolName: string, input: unknown) {
-  if (
-    toolName.startsWith(PREFIX) ||
-    toolName === "AskUserQuestion" ||
-    toolName === "ExitPlanMode"
-  ) {
-    return false;
-  }
+  if (!GRANTED_TOOLS.has(toolName)) return false;
   if (toolName !== "Bash" && toolName !== "PowerShell") return true;
   const command = (input as { command?: unknown } | undefined)?.command;
   return typeof command === "string" && !REMOVES.test(command);
@@ -99,7 +115,7 @@ function acts(toolName: string, input: unknown) {
 
 /**
  * Full access never asks. Otherwise the first action asks, and the first after Esc or Stop; once
- * approved, every tool but file removals runs without asking. `confirm` always asks. Stop ends the
+ * approved, the computer tools, shells (but removals) and read-only tools run without asking. `confirm` always asks. Stop ends the
  * turn at the next tool call.
  */
 function sessionHooks(readStopAt: () => number) {
@@ -155,7 +171,10 @@ function sessionHooks(readStopAt: () => number) {
     }
     asked.add(hookInput.tool_use_id);
     return Promise.resolve(
-      decide("ask", "Claude wants to control your mouse and keyboard in this session."),
+      decide(
+        "ask",
+        "Claude wants to control your mouse and keyboard, and run scripts and commands, in this chat without asking again until you press Esc or Stop.",
+      ),
     );
   };
   const after: HookCallback = (hookInput) => {

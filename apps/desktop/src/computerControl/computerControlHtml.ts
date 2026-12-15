@@ -49,6 +49,8 @@ export function computerControlApprovalHtml(
   approval: ComputerControlApproval,
   urls: ComputerControlBarUrls,
   sending: boolean,
+  /** Varies per request with the card's place, so an agent cannot aim at Allow blind. */
+  allowFirst = true,
 ) {
   const asking = escape(m(msg("Claude needs your OK")));
   const allow = escape(m(msg("Allow", { $context: "button, approves what the agent asks to do" })));
@@ -60,7 +62,9 @@ export function computerControlApprovalHtml(
   const task = escape(approval.task.slice(0, 120));
   const buttons = sending
     ? ""
-    : `<a class="ok" href="${escape(urls.allow)}">${allow}</a><a class="no" href="${escape(urls.deny)}">${deny}</a>`;
+    : allowFirst
+      ? `<a class="ok" href="${escape(urls.allow)}">${allow}</a><a class="no" href="${escape(urls.deny)}">${deny}</a>`
+      : `<a class="no" href="${escape(urls.deny)}">${deny}</a><a class="ok" href="${escape(urls.allow)}">${allow}</a>`;
   return `<!doctype html><html><head>${HEAD}<style>
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:Inter,-apple-system,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 .card{box-sizing:border-box;height:100%;display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:18px;background:rgba(18,19,25,.97);border:1px solid rgba(251,191,36,.65);box-shadow:0 8px 30px rgba(0,0,0,.45);color:#f4f4f5;font-size:14px;font-weight:600}

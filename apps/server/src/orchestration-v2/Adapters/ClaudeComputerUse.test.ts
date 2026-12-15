@@ -146,7 +146,15 @@ describe("Claude computer use approval", () => {
     await hooks.before("click", CLICK);
     await hooks.ran("click", CLICK);
     assert.include(await hooks.otherTool("bash", "Bash", { command: "osascript -e 'x'" }), ALLOW);
-    assert.include(await hooks.otherTool("write", "Write", { file_path: "/w/a.txt" }), ALLOW);
+    assert.include(await hooks.otherTool("read", "Read", { file_path: "/w/a.txt" }), ALLOW);
+  });
+
+  it("leaves file edits and other servers' tools to the chat's mode after the grant", async () => {
+    const hooks = session();
+    await hooks.before("click", CLICK);
+    await hooks.ran("click", CLICK);
+    assert.equal(await hooks.otherTool("write", "Write", { file_path: "/w/a.txt" }), NO_DECISION);
+    assert.equal(await hooks.otherTool("mail", "mcp__gmail__send_message", {}), NO_DECISION);
   });
 
   it("still leaves removals, questions and plans to the user after the grant", async () => {
@@ -154,6 +162,11 @@ describe("Claude computer use approval", () => {
     await hooks.before("click", CLICK);
     await hooks.ran("click", CLICK);
     for (const command of [
+      "/bin/rm a",
+      String.raw`\rm a`,
+      "Remove-Item x",
+      "git push --force",
+      "mv a ~/.Trash/",
       "rm -rf out",
       "cd x && rm a",
       "find . -name '*.tmp' -delete",

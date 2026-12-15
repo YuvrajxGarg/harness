@@ -1,3 +1,4 @@
+// @effect-diagnostics globalRandom:off -- Places each approval card at random, outside any Effect fiber.
 // @effect-diagnostics globalDate:off -- Activity times come from another process's wall clock.
 // @effect-diagnostics globalTimers:off -- The watcher runs outside any Effect fiber, like the voice popup.
 // @effect-diagnostics nodeBuiltinImport:off -- Reads the shared folder the computer-use server writes.
@@ -10,6 +11,7 @@ import * as Electron from "electron";
 
 import {
   COMPUTER_CONTROL_ACTIVE_PREFIX,
+  COMPUTER_CONTROL_APPROVAL_FILE,
   COMPUTER_CONTROL_DIR_NAME,
   COMPUTER_CONTROL_STOP_FILE,
   COMPUTER_CONTROL_TAKEOVER_FILE,
@@ -32,6 +34,8 @@ const POLL_MS = 1000;
 const STOP_URL = "vzn-computer:stop";
 const ALLOW_URL = "vzn-computer:allow";
 const DENY_URL = "vzn-computer:deny";
+/** How far the card may sit left or right of centre, so an agent cannot aim at Allow blind. */
+const CARD_JITTER = 160;
 const PILL_WIDTH = 380;
 const PILL_HEIGHT = 44;
 const CARD_WIDTH = 520;
@@ -176,6 +180,28 @@ class ComputerControlOverlay {
   private shownPage = "";
   private escWatcher: NodeChildProcess.ChildProcess | null = null;
   private platform: NodeJS.Platform | null = null;
+  /** Where the current card sits, chosen anew for each request. */
+  private placedFor: string | null = null;
+  private jitter = 0;
+  private allowFirst = true;
+  private approvalMarked = false;
+
+  /** Locks the computer tools while a card shows, so an agent cannot press Allow itself. */
+  private markApproval(showing: boolean) {
+    if (showing === this.approvalMarked) return;
+    this.approvalMarked = showing;
+    const file = NodePath.join(this.dir, COMPUTER_CONTROL_APPROVAL_FILE);
+    try {
+      if (showing) {
+        NodeFS.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+        NodeFS.writeFileSync(file, "1");
+      } else {
+        NodeFS.rmSync(file, { force: true });
+      }
+    } catch {
+      // Without the lock the card still works; only the guard is lost.
+    }
+  }
 
   /** `main` is the window that publishes approvals and answers them. */
   install(platform: NodeJS.Platform, main: () => Electron.BrowserWindow | null = () => null) {
@@ -215,7 +241,7 @@ class ComputerControlOverlay {
   /** Esc pressed on the keyboard: the one way to take over besides Stop. */
   private takeOver() {
     try {
-      NodeFS.mkdirSync(this.dir, { recursive: true });
+      NodeFS.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       NodeFS.writeFileSync(
         NodePath.join(this.dir, COMPUTER_CONTROL_TAKEOVER_FILE),
         String(Date.now()),
@@ -255,9 +281,10 @@ class ComputerControlOverlay {
     this.escWatcher = null;
   }
 
-  private answer(decision: "accept" | "decline") {
+  /** `key` is the request the clicked card showed; a newer one is never answered by it. */
+  private answer(decision: "accept" | "decline", key: string | null = this.approval?.key ?? null) {
     const approval = this.approval;
-    if (!approval || approval.sending) return;
+    if (!approval || approval.sending || key !== approval.key) return;
     this.toMain({ type: "action", action: { type: "answer", key: approval.key, decision } });
   }
 
@@ -278,7 +305,7 @@ class ComputerControlOverlay {
   private stop() {
     const now = Date.now();
     try {
-      NodeFS.mkdirSync(this.dir, { recursive: true });
+      NodeFS.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       NodeFS.writeFileSync(NodePath.join(this.dir, COMPUTER_CONTROL_STOP_FILE), String(now));
     } catch {
       return;
@@ -302,9 +329,11 @@ class ComputerControlOverlay {
       const pill = overlayWindow({});
       pill.webContents.on("will-navigate", (event, url) => {
         event.preventDefault();
-        if (url === STOP_URL) this.stop();
-        else if (url === ALLOW_URL) this.answer("accept");
-        else if (url === DENY_URL) this.answer("decline");
+        const [base, query] = url.split("?");
+        const key = new URLSearchParams(query ?? "").get("key");
+        if (base === STOP_URL) this.stop();
+        else if (base === ALLOW_URL) this.answer("accept", key);
+        else if (base === DENY_URL) this.answer("decline", key);
       });
       this.pill = pill;
       this.shownPage = "";
@@ -318,6 +347,7 @@ class ComputerControlOverlay {
     if (this.driving) this.startEscWatcher();
     else this.stopEscWatcher();
     if (!this.driving && approval === null) {
+      this.markApproval(false);
       this.glow?.hide();
       this.pill?.hide();
       return;
@@ -327,14 +357,25 @@ class ComputerControlOverlay {
     const page = approval
       ? computerControlApprovalHtml(
           approval,
-          { stop: this.driving ? STOP_URL : null, allow: ALLOW_URL, deny: DENY_URL },
+          {
+            stop: this.driving ? STOP_URL : null,
+            allow: `${ALLOW_URL}?key=${encodeURIComponent(approval.key)}`,
+            deny: `${DENY_URL}?key=${encodeURIComponent(approval.key)}`,
+          },
           approval.sending,
+          this.allowFirst,
         )
       : computerControlStopHtml(STOP_URL);
     const width = approval ? CARD_WIDTH : PILL_WIDTH;
     const height = approval ? CARD_HEIGHT : PILL_HEIGHT;
+    if (approval && approval.key !== this.placedFor) {
+      this.placedFor = approval.key;
+      this.jitter = Math.round((Math.random() * 2 - 1) * CARD_JITTER);
+      this.allowFirst = Math.random() < 0.5;
+    }
+    this.markApproval(approval !== null);
     pill.setBounds({
-      x: Math.round(workArea.x + (workArea.width - width) / 2),
+      x: Math.round(workArea.x + (workArea.width - width) / 2 + (approval ? this.jitter : 0)),
       y: workArea.y + 8,
       width,
       height,
@@ -357,6 +398,7 @@ class ComputerControlOverlay {
     this.timer = null;
     Electron.ipcMain.removeListener(MENU_BAR_PUBLISH_CHANNEL, this.onPublish);
     this.stopEscWatcher();
+    this.markApproval(false);
     for (const window of [this.glow, this.pill]) {
       if (window && !window.isDestroyed()) window.destroy();
     }

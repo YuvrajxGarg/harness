@@ -52,6 +52,8 @@ export interface ControlChannel {
   readonly activity: (acting: boolean) => void;
   /** When the user last pressed Esc to take over, in milliseconds. */
   readonly takeoverAt?: () => number;
+  /** True while VZN shows an approval card, which the agent must not answer itself. */
+  readonly approvalPending?: () => boolean;
 }
 
 // Claude downsamples past ~1.15 megapixels or 1568 px on the long edge; send that size so the
@@ -254,6 +256,9 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
     if (stopAt > seenStop) {
       seenStop = stopAt;
       return `${COMPUTER_CONTROL_STOPPED_MARKER} The user pressed Stop. Do not touch the computer again; end your turn and tell them where you stopped.`;
+    }
+    if (control.approvalPending?.()) {
+      return "VZN is showing the user an approval card. The mouse and keyboard stay locked until they answer it; never try to answer it yourself. Wait, then look again.";
     }
     const takeoverAt = control.takeoverAt?.() ?? 0;
     if (takeoverAt <= seenTakeover) return undefined;

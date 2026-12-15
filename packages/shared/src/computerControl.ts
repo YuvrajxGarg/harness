@@ -12,6 +12,11 @@ export const COMPUTER_CONTROL_ACTIVE_PREFIX = "active-";
  * drives the computer. Only that counts as taking over: the mouse moving does not.
  */
 export const COMPUTER_CONTROL_TAKEOVER_FILE = "takeover";
+/**
+ * Present while the desktop app shows an approval card. The computer tools refuse to click or
+ * type then, so an agent cannot press Allow on its own request.
+ */
+export const COMPUTER_CONTROL_APPROVAL_FILE = "approval-pending";
 
 /** The glow stays while Claude thinks between steps, and fades this long after the last one. */
 const COMPUTER_CONTROL_LINGER_MS = 15_000;

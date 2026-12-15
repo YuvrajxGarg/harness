@@ -52,10 +52,12 @@ function fakeDesktop(screen = { width: 2560, height: 1440 }) {
   };
   const activity: Array<boolean> = [];
   const takeover = { at: 0 };
+  const approval = { pending: false };
   const tools = makeComputerTools(driver, {
     stopAt: () => stop.at,
     activity: (acting) => activity.push(acting),
     takeoverAt: () => takeover.at,
+    approvalPending: () => approval.pending,
   });
   return {
     tools,
@@ -63,6 +65,7 @@ function fakeDesktop(screen = { width: 2560, height: 1440 }) {
     stop,
     activity,
     takeover,
+    approval,
     userMoves: (to: Point) => {
       cursor = to;
     },
@@ -144,6 +147,16 @@ describe("computer tool", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("will not click or type while VZN shows an approval card", async () => {
+    const desktop = fakeDesktop();
+    desktop.approval.pending = true;
+    const result = await desktop.tools.call("computer", {
+      steps: [{ action: "click", coordinate: [20, 20] }],
+    });
+    assert.include(textOf(result), "approval card");
+    assert.notInclude(desktop.log.join("\n"), "click");
   });
 
   it("reports what the user allowed when a confirm runs", async () => {

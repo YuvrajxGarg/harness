@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 
 import {
   COMPUTER_CONTROL_ACTIVE_PREFIX,
+  COMPUTER_CONTROL_APPROVAL_FILE,
   COMPUTER_CONTROL_DIR_ENV,
   COMPUTER_CONTROL_DIR_NAME,
   COMPUTER_CONTROL_STOP_FILE,
@@ -45,9 +46,11 @@ export function makeControlFiles(dir: string = computerControlDir()): ControlCha
   return {
     stopAt: () => readComputerControlStop(dir),
     takeoverAt: () => readTime(dir, COMPUTER_CONTROL_TAKEOVER_FILE),
+    approvalPending: () => NodeFS.existsSync(NodePath.join(dir, COMPUTER_CONTROL_APPROVAL_FILE)),
     activity: (acting) => {
       try {
-        NodeFS.mkdirSync(dir, { recursive: true });
+        // Only this user may write the files that stop or take over the agent.
+        NodeFS.mkdirSync(dir, { recursive: true, mode: 0o700 });
         NodeFS.writeFileSync(active, JSON.stringify({ at: Date.now(), acting }));
       } catch {
         // The glow is a courtesy; acting must not fail because the temp folder is unwritable.
