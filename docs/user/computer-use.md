@@ -19,7 +19,7 @@ While Claude drives, the edge of the screen glows and a **Stop** button sits at 
 
 - **Press Esc** to take over. Claude pauses, tells you where it got to, and asks before it touches the mouse or keyboard again. Moving the mouse doesn't count, so you can reach the bar or another window without stopping Claude. (On macOS; elsewhere, use Stop.)
 - **Press Stop** to end the task. Claude stops at its next step.
-- **Answer on the bar.** When Claude needs your OK while it works, such as for its first click or a script, the bar at the top shows what it wants to do with **Allow** and **Deny**, so you don't have to open VZN.
+- **Answer on the card.** Whenever Claude needs your OK, in any chat and whether or not it's using the screen, a card at the top of your screen shows what it wants to do, with **Allow** and **Deny**, so you don't have to open VZN. Questions Claude asks you still open in VZN.
 
 The glow and Stop button show on the main display of the computer Claude is driving, in the VZN desktop app. When you drive another computer in Remote mode, they show on that computer.
 

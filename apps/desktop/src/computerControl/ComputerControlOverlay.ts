@@ -34,8 +34,8 @@ const ALLOW_URL = "vzn-computer:allow";
 const DENY_URL = "vzn-computer:deny";
 const PILL_WIDTH = 380;
 const PILL_HEIGHT = 44;
-const CARD_WIDTH = 460;
-const CARD_HEIGHT = 140;
+const CARD_WIDTH = 520;
+const CARD_HEIGHT = 178;
 
 // Reads the hardware key state, which Claude's own synthetic key presses do not change, and
 // prints "esc" when Esc goes down. Background-only so it gets no Dock tile; ends with VZN.
@@ -156,20 +156,21 @@ function overlayWindow(options: Electron.BrowserWindowConstructorOptions) {
 }
 
 /**
- * While an agent drives the mouse and keyboard, the screen edge glows and a Stop button sits at
- * the top. Stop writes the shared stop file; the agent's tools and hooks end its turn. An approval
- * the agent waits on shows in the bar with Allow and Deny, answered through the main window as the
- * menu bar popover answers it, so the user need not open VZN.
+ * The glow and Stop button while an agent drives the computer, and a card with Allow and Deny for
+ * every approval an agent waits on, answered through the main window like the menu bar popover.
  */
 class ComputerControlOverlay {
   private glow: Electron.BrowserWindow | null = null;
   private pill: Electron.BrowserWindow | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
-  private showing = false;
+  /** True while an agent drives the computer, or did a moment ago. */
+  private driving = false;
   /** After Stop, only a step that starts later brings the glow back. */
   private stoppedAt: number | null = null;
   private readonly dir = NodePath.join(NodeOS.tmpdir(), COMPUTER_CONTROL_DIR_NAME);
   private main: () => Electron.BrowserWindow | null = () => null;
+  /** The main window asked to keep publishing approvals, by its web contents id. */
+  private feeding: number | null = null;
   private approval: ShownApproval | null = null;
   /** What the bar window last loaded, so it reloads only when that changes. */
   private shownPage = "";
@@ -189,13 +190,26 @@ class ComputerControlOverlay {
   private readonly onPublish = (event: Electron.IpcMainEvent, state: unknown) => {
     const main = this.main();
     if (!main || main.isDestroyed() || event.sender !== main.webContents) return;
-    this.approval = this.showing ? shownApproval(state) : null;
-    if (this.showing) this.layout();
+    this.approval = shownApproval(state);
+    this.render();
   };
 
   private toMain(event: DesktopMenuBarEvent) {
     const main = this.main();
     if (main && !main.isDestroyed()) main.webContents.send(MENU_BAR_EVENT_CHANNEL, event);
+  }
+
+  /** Asks the main window, once per page it loads, to publish what needs the user. */
+  private feed() {
+    const main = this.main();
+    if (!main || main.isDestroyed() || main.webContents.isLoadingMainFrame()) return;
+    const id = main.webContents.id;
+    if (this.feeding === id) return;
+    this.feeding = id;
+    main.webContents.once("did-start-navigation", () => {
+      if (this.feeding === id) this.feeding = null;
+    });
+    this.toMain({ type: "overlay", visible: true });
   }
 
   /** Esc pressed on the keyboard: the one way to take over besides Stop. */
@@ -248,20 +262,17 @@ class ComputerControlOverlay {
   }
 
   private poll() {
+    this.feed();
     let activities = readComputerControlActivities(this.dir);
     const stoppedAt = this.stoppedAt;
     if (stoppedAt !== null) {
       activities = activities.filter((activity) => activity.acting && activity.at > stoppedAt);
       if (activities.length > 0) this.stoppedAt = null;
     }
-    // An approval Claude waits on keeps the bar up after the glow would fade.
-    const showing =
-      computerControlShowing(activities, Date.now()) ||
-      (this.showing && this.approval !== null && this.stoppedAt === null);
-    if (showing === this.showing) return;
-    this.showing = showing;
-    if (showing) this.show();
-    else this.hide();
+    const driving = computerControlShowing(activities, Date.now());
+    if (driving === this.driving) return;
+    this.driving = driving;
+    this.render();
   }
 
   private stop() {
@@ -273,18 +284,13 @@ class ComputerControlOverlay {
       return;
     }
     this.stoppedAt = now;
-    const approval = this.approval;
+    this.driving = false;
     // Stop also refuses what Claude was waiting on, so the turn can end.
-    if (approval && !approval.sending) {
-      this.toMain({
-        type: "action",
-        action: { type: "answer", key: approval.key, decision: "decline" },
-      });
-    }
-    this.hide();
+    this.answer("decline");
+    this.render();
   }
 
-  private show() {
+  private ensureWindows() {
     if (!this.glow || this.glow.isDestroyed()) {
       this.glow = overlayWindow({});
       this.glow.setIgnoreMouseEvents(true);
@@ -303,30 +309,30 @@ class ComputerControlOverlay {
       this.pill = pill;
       this.shownPage = "";
     }
-    this.toMain({ type: "overlay", visible: true });
-    this.startEscWatcher();
-    this.layout();
-    this.glow.showInactive();
-    this.pill.showInactive();
+    return { glow: this.glow, pill: this.pill };
   }
 
-  /** Sizes the bar for what it shows: the Stop pill, or an approval with Allow and Deny. */
-  private layout() {
-    const pill = this.pill;
-    const glow = this.glow;
-    if (!pill || pill.isDestroyed() || !glow || glow.isDestroyed()) return;
-    const { bounds, workArea } = Electron.screen.getPrimaryDisplay();
+  /** The glow while driving; the bar while driving or while an approval waits. */
+  private render() {
     const approval = this.approval;
+    if (this.driving) this.startEscWatcher();
+    else this.stopEscWatcher();
+    if (!this.driving && approval === null) {
+      this.glow?.hide();
+      this.pill?.hide();
+      return;
+    }
+    const { glow, pill } = this.ensureWindows();
+    const { bounds, workArea } = Electron.screen.getPrimaryDisplay();
     const page = approval
       ? computerControlApprovalHtml(
           approval,
-          { stop: STOP_URL, allow: ALLOW_URL, deny: DENY_URL },
+          { stop: this.driving ? STOP_URL : null, allow: ALLOW_URL, deny: DENY_URL },
           approval.sending,
         )
       : computerControlStopHtml(STOP_URL);
     const width = approval ? CARD_WIDTH : PILL_WIDTH;
     const height = approval ? CARD_HEIGHT : PILL_HEIGHT;
-    glow.setBounds(bounds);
     pill.setBounds({
       x: Math.round(workArea.x + (workArea.width - width) / 2),
       y: workArea.y + 8,
@@ -337,15 +343,13 @@ class ComputerControlOverlay {
       this.shownPage = page;
       void pill.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
     }
-  }
-
-  private hide() {
-    this.showing = false;
-    this.approval = null;
-    this.toMain({ type: "overlay", visible: false });
-    this.stopEscWatcher();
-    this.glow?.hide();
-    this.pill?.hide();
+    pill.showInactive();
+    if (this.driving) {
+      glow.setBounds(bounds);
+      glow.showInactive();
+    } else {
+      glow.hide();
+    }
   }
 
   private dispose() {

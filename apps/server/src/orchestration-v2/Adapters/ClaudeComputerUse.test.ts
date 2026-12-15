@@ -19,7 +19,6 @@ function session(stop = { at: 0 }, permission_mode = "default") {
   const { hooks } = claudeComputerUse(
     { type: "stdio", command: "node", args: ["main.js"] },
     () => stop.at,
-    () => {},
   );
   const anyTool = hooks.PreToolUse[0]!.hooks[0]! as HookCallback;
   const pre = hooks.PreToolUse[1]!.hooks[0]! as HookCallback;

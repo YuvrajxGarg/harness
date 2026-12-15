@@ -39,7 +39,8 @@ export interface ComputerControlApproval {
 }
 
 export interface ComputerControlBarUrls {
-  readonly stop: string;
+  /** Null when no agent is driving the computer: there is nothing to stop. */
+  readonly stop: string | null;
   readonly allow: string;
   readonly deny: string;
 }
@@ -62,15 +63,15 @@ export function computerControlApprovalHtml(
     : `<a class="ok" href="${escape(urls.allow)}">${allow}</a><a class="no" href="${escape(urls.deny)}">${deny}</a>`;
   return `<!doctype html><html><head>${HEAD}<style>
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:Inter,-apple-system,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-.card{box-sizing:border-box;height:100%;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:16px;background:rgba(18,19,25,.96);border:1px solid rgba(251,191,36,.6);color:#e7e7ea;font-size:13px}
+.card{box-sizing:border-box;height:100%;display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:18px;background:rgba(18,19,25,.97);border:1px solid rgba(251,191,36,.65);box-shadow:0 8px 30px rgba(0,0,0,.45);color:#f4f4f5;font-size:14px;font-weight:600}
 .top{display:flex;align-items:center;gap:8px}
 .dot{width:8px;height:8px;border-radius:50%;background:#fbbf24;box-shadow:0 0 8px #fbbf24;flex:none}
-.task{color:#8b90a0;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.detail{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:#d4d4d8;background:rgba(255,255,255,.05);border-radius:8px;padding:6px 8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word}
+.task{color:#a1a1aa;font-size:12px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:auto}
+.detail{flex:1;font:13px ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:400;color:#e4e4e7;background:rgba(255,255,255,.06);border-radius:10px;padding:8px 10px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word}
 .row{display:flex;gap:8px;justify-content:flex-end}
-a{display:inline-flex;align-items:center;height:28px;padding:0 14px;border-radius:14px;color:#fff;font-weight:600;text-decoration:none;cursor:default}
+a{display:inline-flex;align-items:center;height:32px;padding:0 18px;border-radius:16px;color:#fff;font-size:13px;font-weight:600;text-decoration:none;cursor:default}
 .ok{background:#16a34a}.ok:hover{background:#15803d}
 .no{background:#3f3f46}.no:hover{background:#52525b}
 .stop{background:#ef4444;margin-right:auto}.stop:hover{background:#dc2626}
-</style></head><body><div class="card"><div class="top"><span class="dot"></span><span>${asking}</span><span class="task">${task}</span></div><div class="detail">${detail}</div><div class="row"><a class="stop" href="${escape(urls.stop)}">${stop}</a>${buttons}</div></div></body></html>`;
+</style></head><body><div class="card"><div class="top"><span class="dot"></span><span>${asking}</span><span class="task">${task}</span></div><div class="detail">${detail}</div><div class="row">${urls.stop === null ? "" : `<a class="stop" href="${escape(urls.stop)}">${stop}</a>`}${buttons}</div></div></body></html>`;
 }

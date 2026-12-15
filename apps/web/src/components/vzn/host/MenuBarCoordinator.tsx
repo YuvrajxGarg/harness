@@ -28,7 +28,8 @@ type Handler = RefObject<(action: DesktopMenuBarAction) => void>;
 
 /**
  * Feeds the Mac menu bar popover from this window's connection and does what its buttons ask.
- * Nothing is worked out while the popover and the computer-use bar are both closed.
+ * Nothing is worked out until the popover opens or the desktop app's on-screen approval card
+ * asks for it.
  */
 export function MenuBarCoordinator() {
   const bridge = typeof window === "undefined" ? undefined : window.desktopBridge?.menuBar;

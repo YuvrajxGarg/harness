@@ -9,11 +9,7 @@ import {
   COMPUTER_CONTROL_STOPPED_MARKER,
 } from "@t3tools/shared/computerControl";
 
-import {
-  computerControlDir,
-  readComputerControlStop,
-  writeComputerControlActivity,
-} from "../../computerUse/controlFiles.ts";
+import { computerControlDir, readComputerControlStop } from "../../computerUse/controlFiles.ts";
 
 const SERVER = "vzn-computer";
 const PREFIX = `mcp__${SERVER}__`;
@@ -106,7 +102,7 @@ function acts(toolName: string, input: unknown) {
  * approved, every tool but file removals runs without asking. `confirm` always asks. Stop ends the
  * turn at the next tool call.
  */
-function sessionHooks(readStopAt: () => number, showBar: (waiting: boolean) => void) {
+function sessionHooks(readStopAt: () => number) {
   let granted = false;
   let usedComputer = false;
   let seenStop = readStopAt();
@@ -142,8 +138,6 @@ function sessionHooks(readStopAt: () => number, showBar: (waiting: boolean) => v
     if (hookInput.hook_event_name !== "PreToolUse") return Promise.resolve({});
     usedComputer = true;
     if (hookInput.tool_name === CONFIRM) {
-      // A confirm may come while Claude works in the background: bring the bar up to answer it.
-      showBar(true);
       const action = (hookInput.tool_input as { action?: unknown } | undefined)?.action;
       return Promise.resolve(
         decide(
@@ -166,7 +160,6 @@ function sessionHooks(readStopAt: () => number, showBar: (waiting: boolean) => v
   };
   const after: HookCallback = (hookInput) => {
     if (hookInput.hook_event_name !== "PostToolUse") return Promise.resolve({});
-    if (hookInput.tool_name === CONFIRM) showBar(false);
     if (asked.delete(hookInput.tool_use_id)) granted = true;
     const response = JSON.stringify(hookInput.tool_response ?? "");
     if (response.includes(COMPUTER_CONTROL_STOPPED_MARKER)) {
@@ -191,12 +184,10 @@ export function computerUseAllowedInPermissionMode(mode: PermissionMode): boolea
 export function claudeComputerUse(
   server: McpServerConfig,
   readStopAt: () => number = () => readComputerControlStop(computerControlDir()),
-  showBar: (waiting: boolean) => void = (waiting) =>
-    writeComputerControlActivity(computerControlDir(), waiting),
 ) {
   return {
     mcpServers: { [SERVER]: server },
-    hooks: sessionHooks(readStopAt, showBar),
+    hooks: sessionHooks(readStopAt),
     instructions: CLAUDE_COMPUTER_USE_INSTRUCTIONS,
   };
 }
