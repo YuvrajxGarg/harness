@@ -330,9 +330,9 @@ describe("outdated screenshots", () => {
       },
     ],
     [
-      "the user used that app",
+      "the user used that app, even when macOS dates it a little early",
       (mac) => {
-        mac.state.screen = { ...mac.state.screen, lastInputAt: Number.MAX_SAFE_INTEGER };
+        mac.state.screen = { ...mac.state.screen, lastInputAt: 999_700 };
       },
     ],
     [
@@ -340,17 +340,22 @@ describe("outdated screenshots", () => {
       (mac) => mac.tools.call("press", { view: "v1", steps: [{ control: 1 }] }),
     ],
   ])("refuse the click once %s, and show the screen", async (_, change) => {
-    const mac = fakeMac();
-    await mac.tools.call("computer", {});
-    await change(mac);
-    const result = await mac.tools.call("computer", click);
-    assert.include(textOf(result), "nothing was clicked");
-    assert.equal(result.content.at(-1)?.type, "image");
-    assert.isFalse(clicked(mac));
-    // The refusal's own screenshot is a fresh look.
-    mac.state.screen = { ...mac.state.screen, lastInputAt: 0 };
-    await mac.tools.call("computer", click);
-    assert.isTrue(clicked(mac));
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_000_000 });
+    try {
+      const mac = fakeMac();
+      await mac.tools.call("computer", {});
+      await change(mac);
+      const result = await mac.tools.call("computer", click);
+      assert.include(textOf(result), "nothing was clicked");
+      assert.equal(result.content.at(-1)?.type, "image");
+      assert.isFalse(clicked(mac));
+      // The refusal's own screenshot is a fresh look.
+      mac.state.screen = { ...mac.state.screen, lastInputAt: 0 };
+      await mac.tools.call("computer", click);
+      assert.isTrue(clicked(mac));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

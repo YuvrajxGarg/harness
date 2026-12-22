@@ -69,6 +69,10 @@ const MAX_WAIT_MS = 10_000;
 const OWN_ESCAPE_MS = 600;
 /** Coordinates read off a screenshot older than this need a new one. */
 const LOOK_TRUST_MS = 120_000;
+/** macOS dates the user's input up to half a second too early. */
+const INPUT_CLOCK_ERROR_MS = 600;
+/** Less than this between two readings is the same input. */
+const SAME_INPUT_MS = 50;
 
 export function fitForModel(width: number, height: number) {
   const scale = Math.min(
@@ -375,6 +379,9 @@ export function makeComputerTools(
     if (now === undefined) return undefined;
     if (look === undefined) return "you have not seen the screen since the last action";
     if (Date.now() - look.at > LOOK_TRUST_MS) return "your last screenshot is too old";
+    const userActed =
+      now.lastInputAt > look.at - INPUT_CLOCK_ERROR_MS &&
+      now.lastInputAt > look.screen.lastInputAt + SAME_INPUT_MS;
     for (const point of points) {
       const before = windowAt(look.screen, point);
       const after = windowAt(now, point);
@@ -387,7 +394,7 @@ export function makeComputerTools(
       ) {
         return "a different window is there now, or it moved";
       }
-      if (now.lastInputAt > look.at && after?.pid === now.frontPid) {
+      if (userActed && after?.pid === now.frontPid) {
         return "the user has used that app since your screenshot";
       }
     }
