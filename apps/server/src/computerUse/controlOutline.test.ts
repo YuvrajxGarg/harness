@@ -41,6 +41,18 @@ describe("controlOutline", () => {
     ]);
   });
 
+  it("shows what a named text says, and which button closes the window", () => {
+    const calculator: ReadonlyArray<ControlNode> = [
+      { parent: -1, role: "AXWindow", name: "Calculator" },
+      { parent: 0, role: "AXStaticText", name: "Edit field", value: "56" },
+      { parent: 0, role: "AXButton", subrole: "AXCloseButton", actions: ["press"] },
+    ];
+    assert.deepEqual(controlOutline(view(calculator)).split("\n").slice(2), [
+      '  [1] text "Edit field" = "56"',
+      "  [2] close window button",
+    ]);
+  });
+
   it("keeps the numbers and says where each match sits when given a query", () => {
     const lines = controlOutline(view(CHATS), "family mute").split("\n");
     assert.deepEqual(lines.slice(1), [

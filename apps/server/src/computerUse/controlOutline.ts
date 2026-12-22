@@ -10,6 +10,13 @@ const KINDS: Readonly<Record<string, string>> = {
   AXMenuBarItem: "menu",
   AXWebArea: "page",
 };
+/** The title bar's buttons have no name, and one of them closes the window. */
+const WINDOW_BUTTONS: Readonly<Record<string, string>> = {
+  AXCloseButton: "close window button",
+  AXMinimizeButton: "minimize window button",
+  AXZoomButton: "zoom window button",
+  AXFullScreenButton: "full screen button",
+};
 /** Shown after a control only when it can do more than its kind suggests. */
 const UNREMARKABLE = new Set(["press", "scroll_to"]);
 const TOGGLES = new Set(["AXCheckBox", "AXRadioButton"]);
@@ -19,6 +26,8 @@ const quote = (text: string) =>
 
 function kind(node: ControlNode) {
   if (node.protected) return "password field";
+  const windowButton = WINDOW_BUTTONS[node.subrole ?? ""];
+  if (windowButton !== undefined) return windowButton;
   if (node.subrole === "AXSwitch") return "switch";
   if (node.subrole === "AXSearchField") return "search field";
   return (
@@ -58,7 +67,7 @@ function line(node: ControlNode, index: number, name: string) {
   const parts = [`[${index}] ${kind(node)}${name ? ` ${quote(name)}` : ""}`];
   if (TOGGLES.has(node.role)) {
     parts.push(node.value === "1" ? "on" : node.value === "0" ? "off" : "mixed");
-  } else if (node.value && node.value !== name && node.role !== "AXStaticText") {
+  } else if (node.value && node.value !== name) {
     parts.push(`= ${quote(node.value)}`);
   }
   if (node.disabled) parts.push("disabled");
