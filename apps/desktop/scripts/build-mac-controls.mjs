@@ -48,6 +48,9 @@ if (hostPlatform !== "darwin") {
             "-swift-version",
             "5",
             "-parse-as-library",
+            // The helper needs no backported runtime, and new command line tools ship it for arm64 only.
+            "-runtime-compatibility-version",
+            "none",
             "-target",
             `${target}-apple-macos12.0`,
             source,
