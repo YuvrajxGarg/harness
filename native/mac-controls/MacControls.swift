@@ -28,6 +28,8 @@ private let readSeconds = 4.0
 private let maxText = 300
 /// A view older than this is compared with the app again before it is acted on.
 private let trustSeconds = 120.0
+/// macOS dates input up to half a second too early.
+private let inputClockError = 0.6
 private let maxViews = 8
 /// How much of a list row identifies it.
 private let contextNodes = 40
@@ -100,6 +102,10 @@ private struct Facts {
   var fingerprint: String {
     [role, subrole, identifier, name, toggles.contains(role) ? value : ""]
       .joined(separator: "\u{1F}")
+  }
+  /// What the user may have set here. Sliders and progress bars are left out: they move by themselves.
+  var choice: String {
+    (toggles.contains(role) || textInputs.contains(role) ? value : "") + (selected ? "*" : "")
   }
   var text: String { role == "AXStaticText" ? (value.isEmpty ? name : value) : name }
 }
@@ -206,7 +212,8 @@ private struct Walk {
       .map { $0.facts.text }.joined(separator: "\u{1F}")
   }
   var digest: String {
-    nodes.map { $0.facts.role + "\u{1F}" + $0.facts.text }.joined(separator: "\u{1E}")
+    nodes.map { [$0.facts.role, $0.facts.text, $0.facts.choice].joined(separator: "\u{1F}") }
+      .joined(separator: "\u{1E}")
   }
 }
 
@@ -250,7 +257,6 @@ private struct View {
   let id: String
   let app: NSRunningApplication
   let part: String
-  let window: String?
   let roots: [AXUIElement]
   let walk: Walk
   var at: Date
@@ -302,7 +308,8 @@ private final class Controls {
     case "finish":
       let view = try find(request["view"] as? String)
       views.removeAll { $0.app.processIdentifier == view.app.processIdentifier }
-      return try read(app: view.app, window: view.window, part: "window")
+      let same = view.part == "window" ? view.roots.first : nil
+      return try read(app: view.app, window: nil, part: "window", same: same)
     default:
       throw Failure(code: "usage", message: "Unknown method.")
     }
@@ -356,9 +363,20 @@ private final class Controls {
 
   // MARK: Reading
 
-  private func roots(_ app: NSRunningApplication, window: String?, part: String) throws
-    -> (roots: [AXUIElement], title: String, others: [String])
-  {
+  private func openWindows(_ app: AXUIElement) -> [AXUIElement] {
+    let listed = asElements(attribute(app, "AXWindows"))
+    guard let focused = asElement(attribute(app, "AXFocusedWindow")),
+      !listed.contains(where: { CFEqual($0, focused) })
+    else { return listed }
+    return listed + [focused]
+  }
+
+  private func isModal(_ window: AXUIElement) -> Bool { asText(attribute(window, "AXModal")) == "1" }
+
+  /// `same` is the window to stay on, unless it closed or a dialog now waits for an answer.
+  private func roots(
+    _ app: NSRunningApplication, window: String?, part: String, same: AXUIElement?
+  ) throws -> (roots: [AXUIElement], title: String, others: [String]) {
     let element = AXUIElementCreateApplication(app.processIdentifier)
     // Electron builds its accessibility tree only once this is set; other apps refuse it.
     if switchedOn[app.processIdentifier] == nil,
@@ -375,8 +393,11 @@ private final class Controls {
       // The first menu is the Apple menu: sleep, shut down, log out.
       return (Array(asElements(attribute(bar, "AXChildren")).dropFirst()), "", [])
     }
-    let windows = asElements(attribute(element, "AXWindows"))
-    func title(_ window: AXUIElement) -> String { asText(attribute(window, "AXTitle")) }
+    let windows = openWindows(element)
+    func title(_ window: AXUIElement) -> String {
+      let title = asText(attribute(window, "AXTitle"))
+      return title.isEmpty && isModal(window) ? "Untitled dialog" : title
+    }
     var chosen: AXUIElement?
     if let window, !window.isEmpty {
       chosen = windows.first { title($0).localizedCaseInsensitiveContains(window) }
@@ -387,7 +408,9 @@ private final class Controls {
       }
     } else {
       chosen =
-        asElement(attribute(element, "AXFocusedWindow"))
+        windows.first(where: isModal)
+        ?? same.flatMap { same in windows.first { CFEqual($0, same) } }
+        ?? asElement(attribute(element, "AXFocusedWindow"))
         ?? asElement(attribute(element, "AXMainWindow")) ?? windows.first
     }
     let menus = asElements(attribute(element, "AXChildren")).filter {
@@ -402,19 +425,18 @@ private final class Controls {
     return ([chosen] + menus, title(chosen), others)
   }
 
-  private func read(app: NSRunningApplication, window: String?, part: String) throws
-    -> [String: Any]
-  {
+  private func read(
+    app: NSRunningApplication, window: String?, part: String, same: AXUIElement? = nil
+  ) throws -> [String: Any] {
     guard isAllowed(app) else { throw Failure(code: "no_app", message: "That app has quit.") }
     let at = Date()
-    let target = try roots(app, window: window, part: part)
+    let target = try roots(app, window: window, part: part, same: same)
     let found = try walk(target.roots)
     guard !found.nodes.isEmpty else {
       throw Failure(code: "no_answer", message: "The app did not answer. It may be busy.")
     }
     let view = View(
-      id: "v\(nextView)", app: app, part: part, window: window, roots: target.roots, walk: found,
-      at: at)
+      id: "v\(nextView)", app: app, part: part, roots: target.roots, walk: found, at: at)
     nextView += 1
     views.removeAll {
       $0.app.processIdentifier == app.processIdentifier && $0.part == part
@@ -458,7 +480,7 @@ private final class Controls {
 
   /// True when the user clicked, scrolled or typed in this app after `since`.
   private func userTouched(_ app: NSRunningApplication, since: Date) -> Bool {
-    guard lastUserInput() > since else { return false }
+    guard lastUserInput() > since.addingTimeInterval(-inputClockError) else { return false }
     let pid = app.processIdentifier
     if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid { return true }
     return (leftFront[pid] ?? .distantPast) > since
@@ -470,6 +492,13 @@ private final class Controls {
     let nodes = view.walk.nodes
     guard let index = request["control"] as? Int, nodes.indices.contains(index) else {
       throw Failure(code: "usage", message: "View \(view.id) has no such control.")
+    }
+    // Apps keep closed windows around, and their buttons still answer.
+    if view.part == "window", let window = view.roots.first {
+      let app = AXUIElementCreateApplication(view.app.processIdentifier)
+      guard openWindows(app).contains(where: { CFEqual($0, window) }) else {
+        throw stale("Its window has closed.")
+      }
     }
     let checked = Date()
     if checked.timeIntervalSince(view.at) > trustSeconds
