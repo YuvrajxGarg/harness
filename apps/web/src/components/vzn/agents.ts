@@ -1,6 +1,11 @@
 // oxlint-disable t3code/no-untranslated-copy -- agent prompts and starter files are model-facing text written to Claude Code
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ClaudeAgentDefinition, ClaudeAgentFile, RuntimeMode } from "@t3tools/contracts";
+import {
+  CLAUDE_FAMILY_MODELS,
+  type ClaudeAgentDefinition,
+  type ClaudeAgentFile,
+  type RuntimeMode,
+} from "@t3tools/contracts";
 
 import { taskState } from "./lanes";
 
@@ -175,12 +180,13 @@ export function taskTitle(thread: Pick<EnvironmentThreadShell, "title">): string
 /** Claude Code's `model` field, as the model this thread starts with. */
 export function agentModel(agent: Pick<VznAgent, "model">): string {
   const model = agent.model?.trim();
-  if (!model || model === "inherit") return "claude-opus-5-5";
-  if (model === "opus" || model === "sonnet" || model === "haiku") return `claude-${model}-5-5`;
+  if (!model || model === "inherit") return CLAUDE_FAMILY_MODELS.opus;
+  if (model === "opus" || model === "sonnet" || model === "haiku")
+    return CLAUDE_FAMILY_MODELS[model];
   return model;
 }
 
-/** "claude-opus-5-5" reads as "Opus 5.5"; anything else is shown as written. */
+/** "claude-opus-5-6" reads as "Opus 5.6"; anything else is shown as written. */
 export function modelLabel(model: string): string {
   const match = /^claude-([a-z]+)-(\d+)-(\d+)$/.exec(model);
   if (!match) return model;
