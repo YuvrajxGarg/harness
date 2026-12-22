@@ -8,10 +8,10 @@ import {
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
 import { claudeTaskOutputRoot, tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
 import {
-  CLAUDE_COMPUTER_USE_INSTRUCTIONS,
   CLAUDE_COMPUTER_CONFIRM_TOOL,
   claudeComputerUse,
   computerUseAllowedInPermissionMode,
+  computerUseInstructions,
   computerUseServerConfig,
 } from "./ClaudeComputerUse.ts";
 import {
@@ -2739,7 +2739,10 @@ function claudeRuntimeInstructionTexts(input: ClaudeQueryOptionsInput) {
           CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
           CLAUDE_SEND_TO_USER_INSTRUCTIONS +
           (deviceInstructions ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n` : ""),
-    computer: input.computerUseServer === undefined ? undefined : CLAUDE_COMPUTER_USE_INSTRUCTIONS,
+    computer:
+      input.computerUseServer === undefined
+        ? undefined
+        : computerUseInstructions(input.computerUseServer),
   };
 }
 

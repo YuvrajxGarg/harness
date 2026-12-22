@@ -3,10 +3,11 @@ import { vi } from "vite-plus/test";
 
 import { fitForModel, makeComputerTools, type DesktopDriver, type Point } from "./computerTools.ts";
 import { parseKeyCombo } from "./keys.ts";
+import type { AppControls, ScreenState } from "./macControls.ts";
 
 const FakeKey = { LeftCmd: 0, LeftShift: 1, T: 2, Return: 3, Num1: 4, Comma: 5 };
 
-function fakeDesktop(screen = { width: 2560, height: 1440 }) {
+function fakeDesktop(screen = { width: 2560, height: 1440 }, controls?: AppControls) {
   const log: Array<string> = [];
   let cursor: Point = { x: 0, y: 0 };
   const stop = { at: 0 };
@@ -53,12 +54,16 @@ function fakeDesktop(screen = { width: 2560, height: 1440 }) {
   const activity: Array<boolean> = [];
   const takeover = { at: 0 };
   const approval = { pending: false };
-  const tools = makeComputerTools(driver, {
-    stopAt: () => stop.at,
-    activity: (acting) => activity.push(acting),
-    takeoverAt: () => takeover.at,
-    approvalPending: () => approval.pending,
-  });
+  const tools = makeComputerTools(
+    driver,
+    {
+      stopAt: () => stop.at,
+      activity: (acting) => activity.push(acting),
+      takeoverAt: () => takeover.at,
+      approvalPending: () => approval.pending,
+    },
+    controls,
+  );
   return {
     tools,
     log,
@@ -70,6 +75,42 @@ function fakeDesktop(screen = { width: 2560, height: 1440 }) {
       cursor = to;
     },
   };
+}
+
+const CHAT = { id: 1, pid: 10, x: 0, y: 0, width: 1000, height: 800 };
+
+/** A Mac whose Notes app shows a Send button; `refuse` makes the next action fail. */
+function fakeMac() {
+  const acted: Array<string> = [];
+  const state = {
+    screen: { windows: [CHAT], frontPid: 10, lastInputAt: 0 } as ScreenState,
+    refuse: undefined as string | undefined,
+    confirmed: true,
+    views: 0,
+  };
+  const view = () => ({
+    view: `v${++state.views}`,
+    app: "Notes",
+    front: false,
+    window: "All notes",
+    otherWindows: [],
+    cut: false,
+    nodes: [
+      { parent: -1, role: "AXWindow", name: "All notes" },
+      { parent: 0, role: "AXButton", name: "Send", actions: ["press"] },
+    ],
+  });
+  const controls: AppControls = {
+    read: async () => view(),
+    act: async (step) => {
+      if (state.refuse) throw new Error(state.refuse);
+      acted.push(`${step.view} ${step.action} ${step.control}${step.text ? ` ${step.text}` : ""}`);
+      return { confirmed: state.confirmed };
+    },
+    finish: async () => view(),
+    screen: async () => state.screen,
+  };
+  return { ...fakeDesktop(undefined, controls), acted, state };
 }
 
 const textOf = (result: { content: ReadonlyArray<{ type: string; text?: string }> }) =>
@@ -207,6 +248,109 @@ describe("computer tool", () => {
       textOf(await desktop.tools.call("apps", { action: "list" })),
       "Premiere Pro\nWhatsApp",
     );
+  });
+});
+
+describe("app controls", () => {
+  it("are offered only where VZN can read them", async () => {
+    const names = (tools: ReadonlyArray<{ name: string }>) => tools.map((tool) => tool.name);
+    assert.includeMembers(names(fakeMac().tools.tools), ["controls", "press"]);
+    assert.notInclude(names(fakeDesktop().tools.tools), "press");
+  });
+
+  it("press by number without the mouse, then list the app again", async () => {
+    const mac = fakeMac();
+    assert.include(textOf(await mac.tools.call("controls", {})), '[1] button "Send"');
+    const result = textOf(
+      await mac.tools.call("press", {
+        view: "v1",
+        steps: [{ control: 2, action: "set_text", text: "hi" }, { control: 1 }],
+      }),
+    );
+    assert.deepEqual(mac.acted, ["v1 set_text 2 hi", "v1 press 1"]);
+    assert.include(result, "Did 2 of 2 steps.");
+    assert.include(result, "View v2: Notes (in the background)");
+    assert.deepEqual(mac.log, []);
+    assert.deepEqual(mac.activity, [false, true, false]);
+  });
+
+  it("stop at a refused step, and at a press the app has not answered", async () => {
+    const mac = fakeMac();
+    const steps = [{ control: 1 }, { control: 1 }];
+    mac.state.confirmed = false;
+    const waiting = textOf(await mac.tools.call("press", { view: "v1", steps }));
+    assert.include(waiting, "Did 1 of 2 steps.");
+    assert.include(waiting, "has not answered");
+    mac.state.refuse = "Notes changed since you read it.";
+    const refused = textOf(await mac.tools.call("press", { view: "v1", steps }));
+    assert.include(refused, "Did 0 of 2 steps.");
+    assert.include(refused, "Notes changed since you read it.");
+    assert.include(refused, "View v2");
+  });
+
+  it("stay locked after Esc and Stop, and while an approval card shows", async () => {
+    const mac = fakeMac();
+    const press = async () =>
+      textOf(await mac.tools.call("press", { view: "v1", steps: [{ control: 1 }] }));
+    mac.approval.pending = true;
+    assert.include(await press(), "approval card");
+    mac.approval.pending = false;
+    mac.takeover.at = 5;
+    assert.include(await press(), "[vzn-computer:paused]");
+    mac.stop.at = 5;
+    assert.include(await press(), "[vzn-computer:stopped]");
+    assert.deepEqual(mac.acted, []);
+  });
+});
+
+describe("outdated screenshots", () => {
+  const click = { steps: [{ action: "click", coordinate: [20, 20] }] };
+  const clicked = (mac: ReturnType<typeof fakeMac>) => mac.log.includes("click left x1");
+
+  it("allow a click while the same window is there, whatever happens elsewhere", async () => {
+    const mac = fakeMac();
+    await mac.tools.call("computer", {});
+    const elsewhere = { id: 2, pid: 20, x: 1500, y: 0, width: 500, height: 500 };
+    mac.state.screen = { ...mac.state.screen, windows: [elsewhere, CHAT] };
+    await mac.tools.call("computer", click);
+    assert.isTrue(clicked(mac));
+  });
+
+  it.each<[string, (mac: ReturnType<typeof fakeMac>) => unknown]>([
+    [
+      "another window covers the point",
+      (mac) => {
+        mac.state.screen = { ...mac.state.screen, windows: [{ ...CHAT, id: 3, pid: 30 }, CHAT] };
+      },
+    ],
+    [
+      "the window moved",
+      (mac) => {
+        mac.state.screen = { ...mac.state.screen, windows: [{ ...CHAT, x: 10 }] };
+      },
+    ],
+    [
+      "the user used that app",
+      (mac) => {
+        mac.state.screen = { ...mac.state.screen, lastInputAt: Number.MAX_SAFE_INTEGER };
+      },
+    ],
+    [
+      "Claude acted without looking again",
+      (mac) => mac.tools.call("press", { view: "v1", steps: [{ control: 1 }] }),
+    ],
+  ])("refuse the click once %s, and show the screen", async (_, change) => {
+    const mac = fakeMac();
+    await mac.tools.call("computer", {});
+    await change(mac);
+    const result = await mac.tools.call("computer", click);
+    assert.include(textOf(result), "nothing was clicked");
+    assert.equal(result.content.at(-1)?.type, "image");
+    assert.isFalse(clicked(mac));
+    // The refusal's own screenshot is a fresh look.
+    mac.state.screen = { ...mac.state.screen, lastInputAt: 0 };
+    await mac.tools.call("computer", click);
+    assert.isTrue(clicked(mac));
   });
 });
 

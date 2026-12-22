@@ -4,6 +4,8 @@ import {
   COMPUTER_CONTROL_STOPPED_MARKER,
 } from "@t3tools/shared/computerControl";
 
+import { controlOutline } from "./controlOutline.ts";
+import type { AppControls, ScreenState } from "./macControls.ts";
 import type { McpContent, McpTool, McpToolResult } from "./mcpStdio.ts";
 
 export interface Point {
@@ -65,6 +67,8 @@ const DEFAULT_SETTLE_MS = 400;
 const MAX_WAIT_MS = 10_000;
 /** An Esc seen this soon around Claude's own Escape key press is Claude's, not the user's. */
 const OWN_ESCAPE_MS = 600;
+/** Coordinates read off a screenshot older than this need a new one. */
+const LOOK_TRUST_MS = 120_000;
 
 export function fitForModel(width: number, height: number) {
   const scale = Math.min(
@@ -83,7 +87,7 @@ const COORDINATE = {
   description: "[x, y] in the latest screenshot's pixels.",
 } as const;
 
-export const COMPUTER_TOOLS: ReadonlyArray<McpTool> = [
+const COMPUTER_TOOLS: ReadonlyArray<McpTool> = [
   {
     name: "computer",
     description: `Drive this computer's mouse and keyboard, then see the screen.
@@ -194,6 +198,95 @@ If the user presses Esc or Stop, the call ends early and says so: stop and ask t
   },
 ];
 
+/** Offered only where VZN can read an app's own controls. */
+const CONTROL_TOOLS: ReadonlyArray<McpTool> = [
+  {
+    name: "controls",
+    description: `List an app's buttons, fields, text and menu items by name, without a screenshot and without bringing it to the front. Each has a number to use with press, and the list has a view id.
+
+Use part "menus" for the app's menu bar. In a big app, pass a query to list only matching controls.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        app: { type: "string", description: "App name. Default: the app in front." },
+        window: {
+          type: "string",
+          description: "Part of a window title. Default: its main window.",
+        },
+        part: { type: "string", enum: ["window", "menus"] },
+        query: { type: "string", description: "Words a control must contain, such as: export." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "press",
+    description: `Work an app's controls directly, by their numbers in the latest controls list. The mouse does not move and the app can stay in the background. Steps run in order; then the app's controls are listed again with a new view id.
+
+Actions: press (default), set_text (replaces everything in the field), set_value (a slider), focus, select, expand, collapse, open, confirm, menu (its right-click menu), increment, decrement, scroll_to.
+
+A step is refused if the app changed since you read it: read the new list and decide again.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        view: { type: "string", description: "The view id the numbers come from." },
+        steps: {
+          type: "array",
+          minItems: 1,
+          maxItems: MAX_STEPS,
+          items: {
+            type: "object",
+            properties: {
+              control: { type: "integer" },
+              action: {
+                type: "string",
+                enum: [
+                  "press",
+                  "set_text",
+                  "set_value",
+                  "focus",
+                  "select",
+                  "expand",
+                  "collapse",
+                  "open",
+                  "confirm",
+                  "menu",
+                  "increment",
+                  "decrement",
+                  "scroll_to",
+                ],
+              },
+              text: { type: "string" },
+            },
+            required: ["control"],
+            additionalProperties: false,
+          },
+        },
+        query: { type: "string", description: "List only matching controls afterwards." },
+      },
+      required: ["view", "steps"],
+      additionalProperties: false,
+    },
+  },
+];
+
+interface ControlStep {
+  readonly control: number;
+  readonly action?: string;
+  readonly text?: string;
+}
+
+/** The window a click at this point would land on. */
+function windowAt(screen: ScreenState, at: Point) {
+  return screen.windows.find(
+    (window) =>
+      at.x >= window.x &&
+      at.y >= window.y &&
+      at.x < window.x + window.width &&
+      at.y < window.y + window.height,
+  );
+}
+
 interface Step {
   readonly action: string;
   readonly coordinate?: ReadonlyArray<number>;
@@ -221,12 +314,18 @@ function stringArg(args: Readonly<Record<string, unknown>>, key: string) {
 }
 
 /** One computer-use session: remembers which Stop and which Esc it has seen. */
-export function makeComputerTools(driver: DesktopDriver, control: ControlChannel) {
+export function makeComputerTools(
+  driver: DesktopDriver,
+  control: ControlChannel,
+  controls?: AppControls,
+) {
   let seenStop = control.stopAt();
   let seenTakeover = control.takeoverAt?.() ?? 0;
   /** When Claude itself last pressed Escape, so that press is not taken as the user's. */
   let ownEscape: { readonly from: number; readonly until: number } | undefined;
   let imageSize: { width: number; height: number } | undefined;
+  /** The screen when Claude last saw it; undefined once Claude has acted since. */
+  let look: { readonly at: number; readonly screen: ScreenState } | undefined;
 
   const screenScale = async () => {
     const screen = await driver.screenSize();
@@ -267,6 +366,32 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
       return undefined;
     }
     return `${COMPUTER_CONTROL_PAUSED_MARKER} The user pressed Esc and took over. Stop, tell them where you got to, and ask before you use the mouse or keyboard again.`;
+  };
+
+  /** Why coordinates from the last screenshot can no longer be trusted, if they cannot. */
+  const outdated = async (points: ReadonlyArray<Point>) => {
+    if (controls === undefined || points.length === 0) return undefined;
+    const now = await controls.screen().catch(() => undefined);
+    if (now === undefined) return undefined;
+    if (look === undefined) return "you have not seen the screen since the last action";
+    if (Date.now() - look.at > LOOK_TRUST_MS) return "your last screenshot is too old";
+    for (const point of points) {
+      const before = windowAt(look.screen, point);
+      const after = windowAt(now, point);
+      if (
+        before?.id !== after?.id ||
+        before?.x !== after?.x ||
+        before?.y !== after?.y ||
+        before?.width !== after?.width ||
+        before?.height !== after?.height
+      ) {
+        return "a different window is there now, or it moved";
+      }
+      if (now.lastInputAt > look.at && after?.pid === now.frontPid) {
+        return "the user has used that app since your screenshot";
+      }
+    }
+    return undefined;
   };
 
   const pressKey = async (combo: string) => {
@@ -324,6 +449,12 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
 
   const screenshot = async (region?: Rect): Promise<ReadonlyArray<McpContent>> => {
     const scale = await screenScale();
+    if (controls !== undefined && region === undefined) {
+      // Read first: a window that changes during the capture then counts as changed.
+      const at = Date.now();
+      const screen = await controls.screen().catch(() => undefined);
+      look = screen === undefined ? undefined : { at, screen };
+    }
     const shot = await driver.capture(
       region === undefined ? scale.image : fitForModel(region.width, region.height),
       region,
@@ -345,6 +476,8 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
     if (steps.length === 0) control.activity(false);
     if (steps.length > 0) {
       control.activity(true);
+      // Steps after the first action were planned knowing what it does.
+      let acted = false;
       try {
         for (const [index, step] of steps.entries()) {
           const stop = await interruption();
@@ -352,6 +485,20 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
             return { content: [text(`Did ${index} of ${steps.length} steps. ${stop}`)] };
           }
           try {
+            if (!acted && step.action !== "wait") {
+              const points = [
+                await toScreen(step.coordinate, step.action),
+                await toScreen(step.to, "drag to"),
+              ].filter((point) => point !== undefined);
+              const why = await outdated(points);
+              if (why !== undefined) {
+                throw new Error(
+                  `${why}, so nothing was clicked. Check the new screenshot and decide again`,
+                );
+              }
+              acted = true;
+              look = undefined;
+            }
             await runStep(step);
           } catch (error) {
             lines.push(
@@ -427,8 +574,83 @@ export function makeComputerTools(driver: DesktopDriver, control: ControlChannel
     }
   };
 
+  const listControls = async (
+    app: AppControls,
+    args: Readonly<Record<string, unknown>>,
+  ): Promise<McpToolResult> => {
+    // Looking shows the bar too, so the approval for the first press can be answered on it.
+    control.activity(false);
+    const view = await app.read({
+      app: stringArg(args, "app"),
+      window: stringArg(args, "window"),
+      part: stringArg(args, "part"),
+    });
+    return { content: [text(controlOutline(view, stringArg(args, "query")))] };
+  };
+
+  const press = async (
+    app: AppControls,
+    args: Readonly<Record<string, unknown>>,
+  ): Promise<McpToolResult> => {
+    const view = stringArg(args, "view");
+    const steps = Array.isArray(args.steps) ? (args.steps as ReadonlyArray<ControlStep>) : [];
+    if (view === undefined || steps.length === 0) throw new Error("press needs view and steps.");
+    if (steps.length > MAX_STEPS) throw new Error(`At most ${MAX_STEPS} steps in one call.`);
+    const lines: Array<string> = [];
+    let done = 0;
+    control.activity(true);
+    try {
+      for (const step of steps) {
+        const stop = await interruption();
+        if (stop !== undefined) {
+          return { content: [text(`Did ${done} of ${steps.length} steps. ${stop}`)] };
+        }
+        const action = step.action ?? "press";
+        // What a press changes on screen makes the last screenshot outdated.
+        look = undefined;
+        try {
+          const { confirmed } = await app.act({
+            view,
+            control: step.control,
+            action,
+            text: step.text,
+          });
+          done++;
+          if (!confirmed) {
+            lines.push(
+              `Step ${done} (${action}) was sent, but the app has not answered, as when a dialog opens. Check below before you repeat it.`,
+            );
+            break;
+          }
+        } catch (error) {
+          lines.push(
+            `Step ${done + 1} (${action} [${step.control}]) did not run: ${error instanceof Error ? error.message : String(error)} Later steps did not run.`,
+          );
+          break;
+        }
+      }
+      lines.unshift(`Did ${done} of ${steps.length} steps.`);
+      await driver.sleep(DEFAULT_SETTLE_MS);
+      try {
+        lines.push(controlOutline(await app.finish(view), stringArg(args, "query")));
+      } catch (error) {
+        lines.push(
+          `Could not list the controls again: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      return { content: [text(lines.join("\n"))] };
+    } finally {
+      control.activity(false);
+    }
+  };
+
   return {
+    tools: controls === undefined ? COMPUTER_TOOLS : [...COMPUTER_TOOLS, ...CONTROL_TOOLS],
     call: (name: string, args: Readonly<Record<string, unknown>>) => {
+      if (controls !== undefined) {
+        if (name === "controls") return listControls(controls, args);
+        if (name === "press") return press(controls, args);
+      }
       switch (name) {
         case "computer":
           return computer(args);

@@ -6,12 +6,15 @@ import { claudeRuntimeQueryPolicyForRuntimePolicy } from "./ClaudeAdapterV2.ts";
 import {
   claudeComputerUse,
   computerUseAllowedInPermissionMode,
+  computerUseInstructions,
   computerUseServerConfig,
 } from "./ClaudeComputerUse.ts";
 
 const COMPUTER = "mcp__vzn-computer__computer";
 const APPS = "mcp__vzn-computer__apps";
 const CONFIRM = "mcp__vzn-computer__confirm";
+const PRESS = "mcp__vzn-computer__press";
+const CONTROLS = "mcp__vzn-computer__controls";
 const LOOK = { steps: [] };
 const CLICK = { steps: [{ action: "click", coordinate: [10, 10] }] };
 
@@ -75,6 +78,13 @@ describe("Claude computer use approval", () => {
     const hooks = session();
     assert.include(await hooks.before("list", { action: "list" }, APPS), ALLOW);
     assert.include(await hooks.before("open", { action: "open", name: "Notes" }, APPS), ASK);
+  });
+
+  it("asks before pressing an app's button but not before listing them", async () => {
+    const hooks = session();
+    const press = { view: "v1", steps: [{ control: 1 }] };
+    assert.include(await hooks.before("list", { app: "Notes" }, CONTROLS), ALLOW);
+    assert.include(await hooks.before("press", press, PRESS), ASK);
   });
 
   it("runs later actions without asking once the user approved one", async () => {
@@ -245,6 +255,17 @@ describe("Claude computer use server", () => {
     assert.isDefined(server);
     assert.include(JSON.stringify(server), "computer-use-server.ts");
     assert.notInclude(JSON.stringify(server), "npx");
+  });
+
+  it("mentions an app's own controls only when the build can read them", () => {
+    const helper = "/VZN.app/Contents/Resources/mac-controls/vzn-mac-controls";
+    const entry = "/VZN.app/Contents/Resources/app.asar/apps/server/dist/";
+    const config = (files: ReadonlyArray<string>) =>
+      computerUseServerConfig("/VZN", `file://${entry}bin.mjs`, (path) => files.includes(path))!;
+    const mac = config([`${entry}computer-use-server.mjs`, helper]);
+    assert.include(JSON.stringify(mac), helper);
+    assert.include(computerUseInstructions(mac), PRESS);
+    assert.notInclude(computerUseInstructions(config([`${entry}computer-use-server.mjs`])), PRESS);
   });
 
   it("is absent when the build lacks the server", () => {
