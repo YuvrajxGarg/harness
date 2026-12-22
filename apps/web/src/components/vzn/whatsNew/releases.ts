@@ -66,6 +66,27 @@ export interface WhatsNewRelease {
  */
 export const WHATS_NEW_RELEASES: ReadonlyArray<WhatsNewRelease> = [
   {
+    version: "0.5.20",
+    steps: [
+      {
+        id: "claude-5-6",
+        icon: BotIcon,
+        title: msg("Claude Opus 5.6 and Sonnet 5.6"),
+        body: msg(
+          "New chats start on Opus 5.6, and agents set to opus or sonnet use the 5.6 models. Models you already picked stay as they are. In Settings > Threads > Orchestrator mode, press Use recommended again to move to 5.6. You need Claude Code 2.1.354 or newer.",
+        ),
+      },
+      {
+        id: "codex-gpt-6-3",
+        icon: RocketIcon,
+        title: msg("GPT-6.3 Astra and more for Codex"),
+        body: msg(
+          "GPT-6.3 Astra is the new Codex default, with GPT-6.2 Sol and GPT-6.1 Terra beside it. Choose Persistent under Reasoning to let Astra keep working on a long task. It can use up your limits faster. Astra needs Codex 0.177.3 or newer.",
+        ),
+      },
+    ],
+  },
+  {
     version: "0.5.19",
     steps: [
       {

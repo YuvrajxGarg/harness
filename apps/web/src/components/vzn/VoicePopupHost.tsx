@@ -6,6 +6,7 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import {
+  CLAUDE_FAMILY_MODELS,
   ProviderInstanceId,
   type DesktopVoicePopupEvent,
   type DesktopVoicePopupState,
@@ -282,7 +283,7 @@ function VoicePopupController({
     const createdAt = new Date().toISOString();
     const modelSelection = defaultModel ?? {
       instanceId: CLAUDE_INSTANCE,
-      model: "claude-opus-5-5",
+      model: CLAUDE_FAMILY_MODELS.opus,
     };
     const created = await createThread({
       environmentId: project.environmentId,
@@ -322,7 +323,7 @@ function VoicePopupController({
         message: { messageId: newMessageId(), role: "user", attachments: [], text },
         modelSelection: thread.modelSelection ?? {
           instanceId: CLAUDE_INSTANCE,
-          model: defaultModel?.model ?? "claude-opus-5-5",
+          model: defaultModel?.model ?? CLAUDE_FAMILY_MODELS.opus,
         },
         runtimeMode: thread.runtimeMode ?? defaultRuntimeMode,
         interactionMode: DEFAULT_INTERACTION_MODE,

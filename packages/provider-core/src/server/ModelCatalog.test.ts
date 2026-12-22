@@ -92,6 +92,18 @@ describe("applyCatalogDefault", () => {
     );
   });
 
+  it("does not make a user's custom entry the default", () => {
+    const catalog: ModelCatalog.ProviderCatalog = {
+      models: [catalogModel("model-new", "current")],
+      defaultChatModel: "model-new",
+    };
+    const models = [
+      model({ slug: "model-old", isDefault: true }),
+      model({ slug: "model-new", isCustom: true }),
+    ];
+    assert.deepStrictEqual(ModelCatalog.applyCatalogDefault(models, catalog), models);
+  });
+
   it("resolves the catalog default to a qualified discovered model", () => {
     const catalog: ModelCatalog.ProviderCatalog = {
       models: [],

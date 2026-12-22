@@ -1,5 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
-import { type ModelSelection, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  CLAUDE_FAMILY_MODELS,
+  type ModelSelection,
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@t3tools/contracts";
 
 import { resolveProviderCatalog, type ModelManifestData } from "./ModelManifest.ts";
 import {
@@ -76,6 +81,12 @@ const catalogFromManifest = (data: ModelManifestData) =>
   resolveClaudeModelCatalog(resolveProviderCatalog(data, CLAUDE) ?? undefined);
 
 describe("Claude model catalog", () => {
+  it("keeps the family models clients start with in step with the bundled aliases", () => {
+    for (const [family, slug] of Object.entries(CLAUDE_FAMILY_MODELS)) {
+      assert.strictEqual(resolveClaudeModelSlug(BUNDLED_CLAUDE_MODEL_CATALOG, family), slug);
+    }
+  });
+
   it("resolves capacity from selected options and fixed catalog windows without guessing custom models", () => {
     const source = manifest();
     const profile = source.providers!.claudeAgent!.profiles.synthetic!;
